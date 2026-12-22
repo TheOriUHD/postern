@@ -279,6 +279,7 @@ extension MailModel {
                     Task {
                         do {
                             let draft = try await self.store.api.cancelOutbox(item.id)
+                            await SendActivities.end(item.id, phase: .canceled)
                             try? await self.store.api.deleteDraft(draft.id)
                             self.store.forgetDraft(draft.id)
                         } catch {

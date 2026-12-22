@@ -28,6 +28,14 @@ enum SystemBridge {
         if let share = PendingShares.all().last { LinkRouter.shared.link = .share(id: share.id) }
     }
 
+    /// After a push: the window that normally calls `attach` may not exist.
+    static func refreshWidgets(_ store: MailStore) async {
+        let writer = SharedSnapshotWriter.shared
+        writer.contentHidden = { AppLock.shared.enabled }
+        await store.refreshCounts()
+        await writer.refresh(store)
+    }
+
     static func detach(signedOut: Bool) {
         SharedSnapshotWriter.shared.detach(signedOut: signedOut)
         SpotlightIndex.shared.detach()
@@ -247,6 +255,23 @@ enum SendActivities {
         for a in Activity<SendActivityAttributes>.activities where a.attributes.outboxId == outboxId {
             let state = SendActivityAttributes.ContentState(sendAt: a.content.state.sendAt, phase: phase)
             await a.end(ActivityContent(state: state, staleDate: nil), dismissalPolicy: .after(Date().addingTimeInterval(phase == .canceled ? 4 : 8)))
+        }
+    }
+
+    /// Matches the countdowns to the Hub's outbox: a message cancelled or failed (here or on
+    /// another device) takes its countdown away, a new time moves it.
+    static func reconcile(_ outbox: [OutboxItem]) async {
+        for a in Activity<SendActivityAttributes>.activities where a.content.state.phase == .waiting {
+            let item = outbox.first { $0.id == a.attributes.outboxId }
+            guard a.content.state.sendAt.timeIntervalSinceNow > 1 else { continue }
+            switch item?.status {
+            case .scheduled, .sending:
+                guard let item, abs(item.sendAt.timeIntervalSince(a.content.state.sendAt)) > 1 else { continue }
+                let state = SendActivityAttributes.ContentState(sendAt: item.sendAt, phase: .waiting)
+                await a.update(ActivityContent(state: state, staleDate: item.sendAt))
+            default:
+                await a.end(nil, dismissalPolicy: .immediate)
+            }
         }
     }
 

@@ -601,7 +601,10 @@ struct SendSplitButton: View {
         Menu {
             Section("Send Later") {
                 ForEach(TimePresets.sendLater()) { p in
-                    Button("\(p.label) — \(p.date.formatted(.dateTime.weekday(.abbreviated).hour().minute()))") { model.sendAt = p.date }
+                    Button("\(p.label) — \(p.date.formatted(.dateTime.weekday(.abbreviated).hour().minute()))") {
+                        model.sendAt = p.date
+                        send()
+                    }
                 }
                 Button("Pick a Date and Time…") { custom = true }
                 if model.canSendAndArchive {
@@ -630,6 +633,7 @@ struct SendSplitButton: View {
             WhenPicker(title: "Send Later", presets: TimePresets.sendLater(), current: model.sendAt) { d in
                 model.sendAt = d
                 custom = false
+                send()
             }
         }
     }

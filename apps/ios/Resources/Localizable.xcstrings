@@ -1,6 +1,36 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Schedule Send" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senden planen"
+          }
+        }
+      }
+    },
+    "Use This Time" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Zeit verwenden"
+          }
+        }
+      }
+    },
+    "Remove Schedule" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planung entfernen"
+          }
+        }
+      }
+    },
     "Badges are turned off in the Settings app, so the app icon shows no unread number." : {
       "localizations" : {
         "de" : {

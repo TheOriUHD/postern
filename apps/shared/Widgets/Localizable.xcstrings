@@ -331,6 +331,16 @@
         }
       }
     },
+    "Send time reached" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sendezeit erreicht"
+          }
+        }
+      }
+    },
     "Sending…" : {
       "localizations" : {
         "de" : {

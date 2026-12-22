@@ -35,6 +35,9 @@ struct SessionBridges: ViewModifier {
 
     func body(content: Content) -> some View {
         second(first(content))
+            // Cancelled or moved on another device while this one is open.
+            .onChange(of: store.outbox) { Task { await SendActivities.reconcile(store.outbox) } }
+            .onChange(of: store.locked) { Task { await push.dismissStale(store, onDevice: session.onDevice) } }
             .onChange(of: store.hubOnline) {
                 if store.hubOnline, store.deviceSettings.notifications { Task { await push.enable(store, prompt: false) } }
             }
@@ -51,6 +54,8 @@ struct SessionBridges: ViewModifier {
         Task {
             await push.refreshStatus()
             await push.dismissStale(store, onDevice: session.onDevice)
+            await store.refreshOutbox()
+            await SendActivities.reconcile(store.outbox)
             // A photo may have changed in Contacts meanwhile.
             if !session.isDemo { await SenderPictures.shared.loadContacts() }
         }

@@ -92,6 +92,69 @@ struct TimeList: View {
     }
 }
 
+/// Send later: choose a time, then one button that says what will happen and when.
+struct SendLaterList: View {
+    let current: Date?
+    /// The message can go: the button schedules it. Without a recipient it only keeps the time.
+    let ready: Bool
+    /// "Archive after sending" for replies and forwards.
+    let archive: Binding<Bool>?
+    /// nil removes the time.
+    let pick: (Date?) -> Void
+    private let presets = TimePresets.sendLater()
+    @State private var chosen: Date?
+    @State private var custom = Date.now.addingTimeInterval(86_400)
+
+    private var time: Date {
+        chosen ?? current ?? presets.first { $0.id == "tomorrowMorning" }?.date ?? presets.first?.date ?? custom
+    }
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(presets) { p in
+                    Button { chosen = p.date } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(p.label)
+                                Text(MailDate.long(p.date)).font(.footnote).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint)
+                                .opacity(time == p.date ? 1 : 0)
+                        }
+                        .contentShape(.rect)
+                    }
+                    .foregroundStyle(.primary)
+                    .accessibilityAddTraits(time == p.date ? .isSelected : [])
+                }
+                DatePicker("Pick a time", selection: $custom, in: Date.now...)
+                    .onChange(of: custom) { chosen = custom }
+            }
+            if let archive {
+                Section { Toggle("Archive after sending", isOn: archive) }
+            }
+            if current != nil {
+                Button("Remove Schedule", role: .destructive) { pick(nil) }
+            }
+        }
+        .navigationTitle("Send Later")
+        .safeAreaInset(edge: .bottom) {
+            Button { pick(time) } label: {
+                VStack(spacing: 2) {
+                    Text(ready ? "Schedule Send" : "Use This Time").font(.headline)
+                    Text(MailDate.long(time)).font(.subheadline)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .padding()
+        }
+        .onAppear { if let current { custom = current } }
+    }
+}
+
 /// Recent folders first, then every mailbox's folders (the conversations' own first; moving to
 /// another mailbox copies the mail there), searchable, and a new folder made on the spot.
 private struct MoveList: View {

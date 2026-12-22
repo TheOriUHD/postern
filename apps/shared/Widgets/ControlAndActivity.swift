@@ -98,7 +98,7 @@ private struct SendActivityView: View {
         switch context.state.phase {
         case .canceled: "arrow.uturn.backward.circle.fill"
         case .sent: "checkmark.circle.fill"
-        case .waiting: context.isStale ? "checkmark.circle.fill" : "paperplane.fill"
+        case .waiting: context.isStale ? "clock.fill" : "paperplane.fill"
         }
     }
 
@@ -107,7 +107,7 @@ private struct SendActivityView: View {
         case .canceled: String(localized: "Not sent. Back in Drafts.")
         case .sent: String(localized: "Sent")
         case .waiting:
-            context.isStale ? String(localized: "Sent")
+            context.isStale ? String(localized: "Send time reached")
                 : (context.attributes.undoWindow ? String(localized: "Sending…") : String(localized: "Sends at \(context.state.sendAt.formatted(date: .omitted, time: .shortened))"))
         }
     }

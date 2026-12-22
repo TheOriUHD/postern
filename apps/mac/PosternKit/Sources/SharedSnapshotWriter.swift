@@ -43,6 +43,15 @@ public final class SharedSnapshotWriter {
         listenForActions()
     }
 
+    /// New mail arrived while the app was in the background: the widgets get it before iOS
+    /// pauses the app again, without waiting for `schedule`.
+    public func refresh(_ store: MailStore) async {
+        attach(store, demo: false)
+        guard let inbox else { return }
+        if inbox.loaded { await inbox.refresh() } else { await inbox.load() }
+        writeNow()
+    }
+
     /// Stops following; `signedOut` also removes everything the widgets had.
     public func detach(signedOut: Bool) {
         inbox?.close()

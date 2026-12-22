@@ -98,6 +98,7 @@ struct ScheduledView: View {
         Task {
             do {
                 let draft = try await model.store.api.cancelOutbox(id)
+                await SendActivities.end(id, phase: .canceled)
                 model.store.noteDraft(draft)
                 await model.store.refreshOutbox()
                 model.open(draft: draft.id)

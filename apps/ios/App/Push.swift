@@ -114,12 +114,19 @@ final class PushCenter {
     func dismissStale(_ store: MailStore, onDevice: Bool) async {
         guard store.loaded, store.connection == .online else { return }
         let center = UNUserNotificationCenter.current()
-        let delivered = await center.deliveredNotifications().compactMap { n -> (String, MailTarget, Date)? in
+        // Reached the Hub, so it isn't locked (any more).
+        if !store.locked { center.removeDeliveredNotifications(withIdentifiers: ["unlock"]) }
+        let all = await center.deliveredNotifications()
+        let delivered = all.compactMap { n -> (String, MailTarget, Date)? in
             guard let t = MailTarget(userInfo: n.request.content.userInfo) else { return nil }
             return (n.request.identifier, t, n.date)
         }
         let nothingUnread = store.counts.unread(view: "inbox") == 0
         var stale: [String] = []
+        // "12 more new messages" names no conversation: old news once everything is read.
+        if nothingUnread {
+            stale += all.filter { AppDelegate.isSummary($0.request.content.userInfo) && $0.date.timeIntervalSinceNow < -60 }.map(\.request.identifier)
+        }
         for (identifier, target, date) in delivered {
             if nothingUnread {
                 // Too new to judge by the count: this device may not have the mail yet.
@@ -145,12 +152,14 @@ extension PushCenter {
         guard let store = session.store else { return nil }
         store.reconnectIfNeeded()
         await store.pull()
+        await SendActivities.reconcile(store.outbox)
         return store
     }
 
     /// New mail: fetched now, so opening Postern shows it at once.
     func fetch(_ target: MailTarget?, _ session: AppSession) async -> Bool {
         guard let store = await catchUp(session) else { return false }
+        await SystemBridge.refreshWidgets(store)
         guard let target, let thread = await target.resolve(in: store, onDevice: session.onDevice),
               let detail = try? await store.api.thread(thread) else { return true }
         for message in detail.messages.filter({ !$0.seen }).suffix(3) {
@@ -163,7 +172,7 @@ extension PushCenter {
     /// may take a few seconds to learn of it, so it looks more than once.
     func clearRead(_ session: AppSession) async -> Bool {
         let center = UNUserNotificationCenter.current()
-        guard await !center.deliveredNotifications().isEmpty, let store = await catchUp(session) else { return false }
+        guard let store = await catchUp(session) else { return false }
         for wait in [0, 4, 6, 8] {
             try? await Task.sleep(for: .seconds(wait))
             await store.pull()
@@ -171,6 +180,7 @@ extension PushCenter {
             await dismissStale(store, onDevice: session.onDevice)
             if await center.deliveredNotifications().isEmpty { break }
         }
+        await SystemBridge.refreshWidgets(store)
         return true
     }
 }

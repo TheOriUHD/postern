@@ -110,6 +110,8 @@ final class SystemIntegration: NSObject {
         applyTheme(store.settings.theme)
         inboxUnread = store.counts.unread(view: "inbox")
         if inboxUnread == 0 { clearReadNotifications() }
+        // Reached the Hub and not locked: "Your mail is locked" is over.
+        if store.connection == .online, !store.locked { UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ["unlock"]) }
         applyBadge()
         refreshRecent()
     }
@@ -148,10 +150,16 @@ final class SystemIntegration: NSObject {
         Task {
             let center = UNUserNotificationCenter.current()
             let stale = await center.deliveredNotifications()
-                .filter { $0.request.content.categoryIdentifier == Self.mailCategory && $0.date.timeIntervalSinceNow < -60 }
+                // New mail, and the summary of more of it ("12 more new messages").
+                .filter { ($0.request.content.categoryIdentifier == Self.mailCategory || Self.isSummary($0.request.content.userInfo)) && $0.date.timeIntervalSinceNow < -60 }
                 .map(\.request.identifier)
             if !stale.isEmpty { center.removeDeliveredNotifications(withIdentifiers: stale) }
         }
+    }
+
+    private nonisolated static func isSummary(_ info: [AnyHashable: Any]) -> Bool {
+        let count = info["count"] ?? (info["body"] as? [String: Any])?["count"]
+        return (count.flatMap { ($0 as? NSNumber)?.intValue ?? Int("\($0)") } ?? 0) > 0
     }
 
     // MARK: Theme

@@ -38,6 +38,9 @@ struct ComposeSheet: View {
     /// The address fields and the body are UIKit's own, which `FocusState` can't drive.
     @State private var addressFocus: Field?
 
+    /// "Schedule Send" was tapped in the sheet.
+    @State private var scheduleNow = false
+
     enum Field: Hashable { case to, cc, bcc, subject, body }
     enum Scheduling: String, Identifiable { case sendLater, followUp; var id: String { rawValue } }
 
@@ -190,14 +193,19 @@ struct ComposeSheet: View {
                 }
             }
         }
-        .sheet(item: $scheduling) { kind in
+        // Sent once the sheet is gone, so a question about the message can show.
+        .sheet(item: $scheduling, onDismiss: {
+            guard scheduleNow else { return }
+            scheduleNow = false
+            trySend(archive: false)
+        }) { kind in
             NavigationStack {
                 Group {
                     switch kind {
                     case .sendLater:
-                        TimeList(title: String(localized: "Send Later"), presets: TimePresets.sendLater(), remove: model.sendAt == nil ? nil : String(localized: "Send Now Instead"),
-                                 archive: model.canSendAndArchive ? $model.archiveAfterSending : nil) {
+                        SendLaterList(current: model.sendAt, ready: model.canSend, archive: model.canSendAndArchive ? $model.archiveAfterSending : nil) {
                             model.sendAt = $0
+                            scheduleNow = $0 != nil && model.canSend
                             scheduling = nil
                         }
                     case .followUp:
@@ -209,7 +217,7 @@ struct ComposeSheet: View {
                 }
                 .pickerBar { scheduling = nil }
             }
-            .presentationDetents([.medium, .large])
+            .presentationDetents(kind == .sendLater ? [.large] : [.medium, .large])
         }
         .alert(oversizedTitle, isPresented: Binding(get: { model.oversized != nil }, set: { if !$0 { model.oversized = nil } }), presenting: model.oversized) { o in
             switch o.offer {
@@ -232,7 +240,7 @@ struct ComposeSheet: View {
         }
         .sheet(item: $consent, onDismiss: { Task { await mail.store.pull() } }) { SafariView(url: $0).ignoresSafeArea() }
         .alert(asking.first?.title ?? "", isPresented: Binding(get: { !asking.isEmpty }, set: { if !$0 { asking = [] } })) {
-            Button("Send") { answered() }
+            Button(model.sendAt == nil ? "Send" : "Schedule Send") { answered() }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(asking.first?.message ?? "")
@@ -394,7 +402,10 @@ struct ComposeSheet: View {
     @ViewBuilder
     private var notices: some View {
         Group {
-            if let d = model.sendAt { Chip(text: String(localized: "Sends \(MailDate.long(d))"), color: .accentColor, symbol: "clock") }
+            if let d = model.sendAt {
+                Button { scheduling = .sendLater } label: { Chip(text: String(localized: "Sends \(MailDate.long(d))"), color: .accentColor, symbol: "clock") }
+                    .buttonStyle(.plain)
+            }
             if let d = model.followUpAt { Chip(text: String(localized: "Reminds you \(MailDate.long(d)) if nobody replies"), color: .orange, symbol: "bell") }
             if model.isPlain {
                 Label("Plain text", systemImage: "text.alignleft").font(.footnote).foregroundStyle(.secondary)
@@ -510,6 +521,8 @@ struct ComposeSheet: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        // No room for a title beside the buttons: it would show as "New Mes…".
+        ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
         ToolbarItem(placement: .cancellationAction) {
             Button("Close", systemImage: "xmark") {
                 model.commitRecipients()
@@ -535,6 +548,8 @@ struct ComposeSheet: View {
                 }
         }
         ToolbarItemGroup(placement: .primaryAction) {
+            // In sight beside Send, not tucked into More.
+            Button("Send Later", systemImage: "clock") { scheduling = .sendLater }
             Menu("Add", systemImage: "paperclip") {
                 Button("Photos", systemImage: "photo") { pickingPhotos = true }
                 if UIImagePickerController.isSourceTypeAvailable(.camera) {
@@ -553,7 +568,6 @@ struct ComposeSheet: View {
                 if mail.store.can(MailCapability.readReceipts) {
                     Toggle("Request Read Receipt", systemImage: "envelope.badge", isOn: $model.requestReadReceipt)
                 }
-                Button("Send Later…", systemImage: "clock") { scheduling = .sendLater }
                 Button("Remind Me If No Reply…", systemImage: "bell") { scheduling = .followUp }
                 Divider()
                 if model.isPlain {
@@ -572,8 +586,8 @@ struct ComposeSheet: View {
             }
         }
         ToolbarItem(placement: .confirmationAction) {
-            Button("Send", systemImage: "arrow.up") { trySend(archive: false) }
-                .disabled(!model.canSend)
+            Button(model.sendAt == nil ? "Send" : "Schedule Send", systemImage: model.sendAt == nil ? "arrow.up" : "clock.badge.checkmark") { trySend(archive: false) }
+            .disabled(!model.canSend)
         }
     }
 
@@ -624,24 +638,22 @@ struct ComposeSheet: View {
             SendActivities.start(item)
             // The conversation beside the message goes as after archiving it.
             if item.archive, !scheduled, let thread = model.threadId { mail.leaveArchived(threadId: thread) }
-            if item.isUndoWindow {
-                let mail = mail
-                toasts.show(String(localized: "Sending…"), undo: {
-                    Task {
-                        do {
-                            let draft = try await mail.store.api.cancelOutbox(item.id)
-                            mail.store.noteDraft(draft)
-                            await SendActivities.end(item.id, phase: .canceled)
-                            mail.open(draft: draft.id)
-                            if item.archive { await mail.list.refresh() }
-                        } catch {
-                            mail.toasts.show(String(localized: "Too late, it was already sent."))
-                        }
+            let mail = mail
+            let text = item.isUndoWindow ? String(localized: "Sending…") : String(localized: "Will send \(MailDate.long(item.sendAt))")
+            toasts.show(text, undo: {
+                Task {
+                    do {
+                        let draft = try await mail.store.api.cancelOutbox(item.id)
+                        mail.store.noteDraft(draft)
+                        await SendActivities.end(item.id, phase: .canceled)
+                        await mail.store.refreshOutbox()
+                        mail.open(draft: draft.id)
+                        if item.archive { await mail.list.refresh() }
+                    } catch {
+                        mail.toasts.show(String(localized: "Too late, it was already sent."))
                     }
-                }, seconds: Double(mail.store.settings.undoSendSeconds))
-            } else {
-                toasts.show(String(localized: "Will send \(MailDate.long(item.sendAt))"))
-            }
+                }
+            }, seconds: item.isUndoWindow ? Double(mail.store.settings.undoSendSeconds) : 8)
         }
     }
 }
