@@ -19,6 +19,9 @@ import { openRow, openRowKey, rowSummary, splitRows } from "./rows";
  * last "Archived · Undo", not a pile of five. Z / ⌘Z still undoes them one after another.
  */
 const ACTION_TOAST = "mail-action";
+/** "Mark all as read" can touch thousands of messages: the Undo stays longer, and goes out in pieces. */
+const MARK_ALL_UNDO_MS = 15_000;
+const UNDO_CHUNK = 500;
 const UNDO_MS = 6000;
 
 const count = (ids: ID[], one: string, many: string) => (ids.length === 1 ? t(one) : plural(ids.length, one, many));
@@ -432,9 +435,14 @@ export function useMarkAllRead(): (() => void) | null {
   });
   if (!plan) return null;
   return () => {
-    if (plan.kind === "folder") mc.commands.markFolderRead(plan.folderId);
-    else if (plan.kind === "folders") for (const id of plan.folderIds) mc.commands.markFolderRead(id);
-    else mc.commands.markViewRead(plan.query);
-    toast(t("Marked all as read"), { id: ACTION_TOAST });
+    const handles =
+      plan.kind === "folder" ? [mc.commands.markFolderRead(plan.folderId)] : plan.kind === "folders" ? plan.folderIds.map((id) => mc.commands.markFolderRead(id)) : [mc.commands.markViewRead(plan.query)];
+    // Undo sets unread exactly what the Hub read: it answers with those messages' ids.
+    const undo = async () => {
+      await Promise.all(handles.map((h) => h.undo())); // drops a command that wasn't sent yet
+      const ids = (await Promise.all(handles.map((h) => h.done))).flatMap((r) => (r.ok ? ((r.data as { messageIds?: string[] } | undefined)?.messageIds ?? []) : []));
+      for (let i = 0; i < ids.length; i += UNDO_CHUNK) mc.commands.markMessagesRead(ids.slice(i, i + UNDO_CHUNK), false);
+    };
+    toast(t("Marked all as read"), { id: ACTION_TOAST, duration: MARK_ALL_UNDO_MS, action: { label: t("Undo"), onClick: () => void undo() } });
   };
 }

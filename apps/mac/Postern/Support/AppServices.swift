@@ -24,11 +24,11 @@ final class ToastCenter {
 
     static let undoDuration: Duration = .seconds(6)
 
-    func show(_ text: String, actionTitle: String? = nil, undo: (@MainActor () async -> Void)? = nil) {
+    func show(_ text: String, actionTitle: String? = nil, stays: Duration? = nil, undo: (@MainActor () async -> Void)? = nil) {
         self.undo = undo
         toast = Toast(text: text, hasUndo: undo != nil, actionTitle: actionTitle)
         hideTask?.cancel()
-        let duration: Duration = undo != nil ? Self.undoDuration : .seconds(3)
+        let duration: Duration = stays ?? (undo != nil ? Self.undoDuration : .seconds(3))
         hideTask = Task { [weak self] in
             try? await Task.sleep(for: duration)
             guard !Task.isCancelled else { return }

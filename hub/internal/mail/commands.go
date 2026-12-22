@@ -632,14 +632,14 @@ func (s *Service) applyCommand(ctx context.Context, tx *store.Tx, userID string,
 		if err != nil {
 			return nil, err
 		}
-		return nil, s.applyToMessages(ctx, tx, userID, c.ID, msgs, provider.OpSetSeen, opParams{Value: true})
+		return markedRead(msgs), s.applyToMessages(ctx, tx, userID, c.ID, msgs, provider.OpSetSeen, opParams{Value: true})
 
 	case "view.markAllRead":
 		msgs, err := s.viewUnreadMessages(ctx, tx, userID, c)
 		if err != nil {
 			return nil, err
 		}
-		return nil, s.applyToMessages(ctx, tx, userID, c.ID, msgs, provider.OpSetSeen, opParams{Value: true})
+		return markedRead(msgs), s.applyToMessages(ctx, tx, userID, c.ID, msgs, provider.OpSetSeen, opParams{Value: true})
 
 	case "sender.vip", "sender.block", "sender.allowImages", "sender.screen":
 		u, err := senderCommandUpdate(c)
@@ -652,6 +652,16 @@ func (s *Service) applyCommand(ctx context.Context, tx *store.Tx, userID string,
 		return s.afterSenderCommand(ctx, tx, userID, c)
 	}
 	return nil, badCmd("Unknown command type " + c.Type)
+}
+
+// markedRead is the result of a "mark all as read": the messages it read, which
+// an undo sets unread again (message.markRead).
+func markedRead(msgs []*msgRow) any {
+	ids := make([]string, len(msgs))
+	for i, m := range msgs {
+		ids[i] = m.ID
+	}
+	return map[string]any{"messageIds": ids}
 }
 
 // viewUnreadMessages returns the unread messages of a list as the thread

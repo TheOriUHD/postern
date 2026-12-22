@@ -128,6 +128,8 @@ public sealed partial class MailPage : UserControl
         var broken = _s.State.Mailboxes.FirstOrDefault(m => m.Status == "auth_error");
         if (_restarting)
             ShowBar(InfoBarSeverity.Warning, Loc.Get("MailBar_ReconnectingTitle"), Loc.Get("MailBar_ReconnectingMessage"), null);
+        else if (_s.IsUpdatingHub)
+            ShowBar(InfoBarSeverity.Informational, Loc.Get("MailBar_HubUpdatingTitle"), "", null);
         else if (!_s.HubOnline)
             ShowBar(InfoBarSeverity.Informational, Loc.Get("MailBar_HubOfflineTitle"), Loc.Get("MailBar_HubOfflineMessage"), null);
         else if (broken is not null)

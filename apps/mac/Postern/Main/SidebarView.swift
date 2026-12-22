@@ -398,6 +398,9 @@ struct SyncStatusFooter: View {
             let pct = Int((loading.map(\.backfillProgress).reduce(0, +) / Double(loading.count)) * 100)
             return (String(localized: "Downloading mail… \(pct)%"), "arrow.down.circle", .secondary)
         }
+        if store.isUpdatingHub {
+            return (String(localized: "Updating your Hub…"), "arrow.triangle.2.circlepath", .secondary)
+        }
         if !store.hubOnline {
             return (String(localized: "Hub unreachable – working offline"), "icloud.slash", .secondary)
         }

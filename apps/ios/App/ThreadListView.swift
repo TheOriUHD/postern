@@ -299,10 +299,24 @@ struct ThreadListView: View {
             .foregroundStyle(.orange)
             .glassEffect(.regular.interactive(), in: Capsule())
             .transition(.opacity)
+        } else if store.isUpdatingHub {
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.small)
+                Text("Updating…")
+            }
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .glassEffect(.regular, in: Capsule())
+            .transition(.opacity)
+            .accessibilityElement(children: .combine)
         } else if offline || !store.hubOnline {
             // A small pill in the navigation bar, centred between its buttons: the list keeps its
             // place and the title stays where it is.
-            Label(offline ? "Reconnecting…" : "Hub offline · changes sync later",
+            Label(offline ? "Reconnecting…" : "Hub offline",
                   systemImage: offline ? "arrow.triangle.2.circlepath" : "icloud.slash")
                 .labelStyle(.titleAndIcon)
                 .font(.footnote.weight(.medium))
@@ -366,7 +380,7 @@ struct ThreadListView: View {
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .principal) {
             ZStack { banner }
-                .animation(.snappy(duration: 0.25), value: [longOffline && store.connection != .online, store.hubOnline, store.locked])
+                .animation(.snappy(duration: 0.25), value: [longOffline && store.connection != .online, store.hubOnline, store.locked, store.isUpdatingHub])
         }
         if selecting {
             ToolbarItem(placement: .topBarLeading) { selectMenu }

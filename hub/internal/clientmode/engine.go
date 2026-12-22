@@ -137,6 +137,8 @@ type Engine struct {
 	vaultKick chan struct{}
 
 	hubOnline atomic.Bool
+	// hubRestartAt: when the Hub last said it is about to restart (UnixNano).
+	hubRestartAt atomic.Int64
 	// hubInfoGen counts writes of the mirrored HubInfo from the feed and the
 	// bootstrap: an /info answer older than one of them is not stored.
 	hubInfoGen atomic.Int64

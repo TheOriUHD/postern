@@ -59,6 +59,9 @@ public sealed class AppSession : IAsyncDisposable
     public string ProblemTechnical { get; private set; } = "";
     public bool HubOnline { get; private set; } = true;
     public bool IsLive { get; private set; }
+    private DateTime _restartNotice;
+    /// <summary>The Hub announced a restart and is away right now: an update, not an outage.</summary>
+    public bool IsUpdatingHub => !HubOnline && DateTime.UtcNow - _restartNotice < TimeSpan.FromSeconds(30);
 
     public event Action? StatusChanged;
     public event Action? NavigationChanged;
@@ -320,8 +323,16 @@ public sealed class AppSession : IAsyncDisposable
         });
         _live.Hello += _ => OnUi(async () => await PullChangesAsync());
         _live.ChangesAvailable += _ => OnUi(async () => await PullChangesAsync());
+        _live.HubUpdating += on => OnUi(() =>
+        {
+            _restartNotice = on ? DateTime.UtcNow : default;
+            ConnectionChanged?.Invoke();
+            // Still away after the patience: the bar says so like any outage.
+            if (on) _ = Task.Delay(TimeSpan.FromSeconds(31)).ContinueWith(_ => OnUi(() => ConnectionChanged?.Invoke()));
+        });
         _live.EngineStatus += s => OnUi(() =>
         {
+            if (s.HubOnline && !HubOnline) _restartNotice = default;
             HubOnline = s.HubOnline;
             ConnectionChanged?.Invoke();
         });

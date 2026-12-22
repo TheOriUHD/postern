@@ -47,6 +47,7 @@ namespace Postern.Core.Json;
 [JsonSerializable(typeof(WsNotification))]
 [JsonSerializable(typeof(WsPairingRequest))]
 [JsonSerializable(typeof(WsEngineStatus))]
+[JsonSerializable(typeof(WsHubUpdating))]
 [JsonSerializable(typeof(WsError))]
 [JsonSerializable(typeof(WsAuth))]
 [JsonSerializable(typeof(WsPing))]

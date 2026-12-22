@@ -423,3 +423,17 @@ public enum MarkAllRead {
         return ids.isEmpty ? nil : ids.map { .folderMarkAllRead(folderId: $0) }
     }
 }
+
+public extension MailCommand {
+    /// The undo of a "mark all as read": what the Hub answers it read, unread again (in pieces,
+    /// since it can be thousands of messages).
+    static func unreadAgain(_ result: CommandBatchResult) -> [MailCommand] {
+        let ids: [ID] = result.results.flatMap { r -> [ID] in
+            guard r.ok, case .object(let o)? = r.data, case .array(let a)? = o["messageIds"] else { return [] }
+            return a.compactMap { if case .string(let s) = $0 { s } else { nil } }
+        }
+        return stride(from: 0, to: ids.count, by: 500).map {
+            .messageMarkRead(messageIds: Array(ids[$0..<min($0 + 500, ids.count)]), read: false)
+        }
+    }
+}

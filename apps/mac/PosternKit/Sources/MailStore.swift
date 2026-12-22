@@ -40,6 +40,23 @@ public final class MailStore {
     public private(set) var connection: Connection = .connecting
     /// Engine mode: whether the engine reaches its Hub right now.
     public private(set) var hubOnline = true
+    /// The Hub said it is restarting: a short loss of it is that, not an outage. Cleared once
+    /// it is back, or after half a minute.
+    public private(set) var hubRestarting = false
+    @ObservationIgnored private var restartTimeout: Task<Void, Never>?
+
+    /// The restart is on screen: announced, and the Hub is away right now.
+    public var isUpdatingHub: Bool { hubRestarting && (connection != .online || !hubOnline) }
+
+    private func setHubRestarting(_ on: Bool) {
+        restartTimeout?.cancel()
+        hubRestarting = on
+        guard on else { return }
+        restartTimeout = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(30))
+            if !Task.isCancelled { self?.hubRestarting = false }
+        }
+    }
     public private(set) var pendingChanges = 0
     public private(set) var loaded = false
     /// Zero-access: the Hub keeps this account's data locked and this device can't open it by
@@ -178,6 +195,7 @@ public final class MailStore {
     private func handle(_ event: LiveUpdates.Event) async {
         switch event {
         case .connected:
+            if connection != .online { setHubRestarting(false) }
             connection = .online
             if wasOnline { emit(.invalidate) } // missed hints while away
             wasOnline = true
@@ -194,7 +212,10 @@ public final class MailStore {
                 noteLocked()
             case .accountUnlocked:
                 noteUnlocked()
+            case .hubUpdating(let on):
+                setHubRestarting(on)
             case .engineStatus(let online, let pending):
+                if online, !hubOnline { setHubRestarting(false) }
                 hubOnline = online
                 pendingChanges = pending
             case .sessionRevoked:

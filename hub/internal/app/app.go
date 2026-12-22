@@ -241,6 +241,10 @@ func Run(ctx context.Context, cfg *config.Config) error {
 	case runErr = <-errc:
 	}
 	log.Info("shutting down")
+	// Tell connected apps first, so a restart reads as one and not as a lost Hub.
+	// The pause lets the message leave before the connections close.
+	h.Platform.AnnounceUpdating(version.Version, true)
+	time.Sleep(200 * time.Millisecond)
 	cancel()
 	shCtx, shCancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer shCancel()

@@ -3521,6 +3521,9 @@
   <data name="MailBar_HubOfflineMessage" xml:space="preserve">
     <value>Neue Mails kommen weiterhin auf diesem Computer an. Änderungen werden gespeichert und synchronisiert, sobald der Hub wieder erreichbar ist.</value>
   </data>
+  <data name="MailBar_HubUpdatingTitle" xml:space="preserve">
+    <value>Hub wird aktualisiert…</value>
+  </data>
   <data name="MailBar_HubOfflineTitle" xml:space="preserve">
     <value>Dein Hub ist nicht erreichbar</value>
   </data>

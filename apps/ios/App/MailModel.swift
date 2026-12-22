@@ -542,10 +542,23 @@ final class MailModel {
         guard let commands = markAllReadCommands else { return }
         let shown = list.threads.filter(\.isUnread).map(\.id)
         if !shown.isEmpty { store.applyOptimistic([.markRead(threadIds: shown, read: true)]) }
-        act(commands, note: String(localized: "Marked all as read"))
+        act(commands, onResult: { [weak self] result in self?.offerUnread(result) })
     }
 
-    func act(_ commands: [MailCommand], note: String? = nil) {
+    /// The Undo of "mark all as read": exactly what was read, unread again.
+    private func offerUnread(_ result: CommandBatchResult) {
+        let unread = MailCommand.unreadAgain(result)
+        var undo: (@MainActor () -> Void)?
+        if !unread.isEmpty {
+            undo = { [weak self] in
+                self?.act(unread)
+                self?.list.refreshSoon()
+            }
+        }
+        toasts.show(String(localized: "Marked all as read"), undo: undo, seconds: 15)
+    }
+
+    func act(_ commands: [MailCommand], note: String? = nil, onResult: (@MainActor (CommandBatchResult) -> Void)? = nil) {
         let inverse = note == nil && !(undoManager?.isUndoing ?? false) && !(undoManager?.isRedoing ?? false) ? nil : store.inverse(for: commands)
         let keys = list.threads.map(\.rowKey)
         let openIndex = selectedRow.flatMap { keys.firstIndex(of: $0) }
@@ -568,7 +581,8 @@ final class MailModel {
         let l = list
         Task {
             do {
-                try await store.run(commands)
+                let result = try await store.run(commands)
+                onResult?(result)
                 // A message list can't follow every change itself: it is read again.
                 if messageList { l.refreshSoon() }
             } catch {

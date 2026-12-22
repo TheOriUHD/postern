@@ -715,9 +715,8 @@ export function ThreadList() {
                 </span>
               )}
             </div>
-            {route.view !== "search" && (
-              <FilterMenu mailboxes={sortedMailboxes} mailbox={route.mailbox} onMailbox={(id) => route.setFilter({ mailbox: id })} filters={power ? filters : null} />
-            )}
+            {route.view !== "search" && sortedMailboxes.length > 1 && <AccountMenu mailboxes={sortedMailboxes} active={route.mailbox} onPick={(id) => route.setFilter({ mailbox: id })} />}
+            {route.view !== "search" && power && <FilterMenu filters={filters} />}
             {route.view !== "search" && power && <SortMenu />}
             {ids.length > 0 && <MarkAllReadButton />}
             {route.view === "search" && <SaveSearchButton query={route.q ?? ""} />}
@@ -757,7 +756,12 @@ export function ThreadList() {
             </button>
           </div>
         )}
-        <ActiveFilters mailbox={filterMailbox} onClearMailbox={() => route.setFilter({ mailbox: null })} filters={power ? filters : []} />
+        {route.view === "search" && filterMailbox && sortedMailboxes.length > 1 && (
+          <div className="filter-row">
+            <AccountMenu mailboxes={sortedMailboxes} active={route.mailbox} onPick={(id) => route.setFilter({ mailbox: id })} />
+          </div>
+        )}
+        <ActiveFilters filters={power ? filters : []} />
         {emptyable && selection.size === 0 && (
           <div className="empty-folder-bar">
             <EmptyFolderButton view={route.view as "trash" | "spam"} mailbox={route.mailbox} total={total} complete={meta.complete} />
@@ -922,63 +926,60 @@ const QUICK_FILTERS: Array<{ value: QuickFilter; label: string }> = [
   { value: "vip", label: N_("VIPs") },
 ];
 
-/**
- * One button for everything that narrows the list: the account and the quick filters. What is on
- * shows as removable tokens under the title, so an unfiltered list has nothing extra above it.
- */
-function FilterMenu({ mailboxes, mailbox, onMailbox, filters }: { mailboxes: Mailbox[]; mailbox?: string; onMailbox: (id: ID | null) => void; filters: readonly QuickFilter[] | null }) {
-  const on = !!mailbox || !!filters?.length;
-  if (!filters && mailboxes.length < 2) return null;
-  const tick = (checked: boolean) => (checked ? <Check /> : <span className="menu-icon-space" />);
+/** Which account the list shows: a button of its own, named, where it is looked for. */
+function AccountMenu({ mailboxes, active, onPick }: { mailboxes: Mailbox[]; active?: ID; onPick: (id: ID | null) => void }) {
+  const current = mailboxes.find((m) => m.id === active);
+  const names = spectrumNames(mailboxes);
   return (
     <Menu>
       <MenuTrigger asChild>
-        <IconButton size="sm" className={cx("filter-btn", on && "is-on")} label={t("Filter the list")}>
-          <ListFilter />
-        </IconButton>
+        <button type="button" className={cx("account-menu-btn", current && "is-on")} aria-label={t("Account: {name}", { name: current ? current.email : t("All accounts") })}>
+          {current && <span className="dot" style={{ "--dot": current.color } as React.CSSProperties} />}
+          <span className="account-menu-label">{current ? (names.get(current.id) ?? current.email) : t("All accounts")}</span>
+          <ChevronDown aria-hidden />
+        </button>
       </MenuTrigger>
       <MenuContent align="end">
-        {filters && (
-          <>
-            <MenuLabel>{t("Show only")}</MenuLabel>
-            {QUICK_FILTERS.map((f) => (
-              <MenuItem key={f.value} icon={tick(filters.includes(f.value))} onSelect={() => toggleQuickFilter(f.value)}>
-                {t(f.label)}
-              </MenuItem>
-            ))}
-          </>
-        )}
-        {mailboxes.length > 1 && (
-          <>
-            {filters && <MenuSep />}
-            <MenuLabel>{t("Account")}</MenuLabel>
-            <MenuItem icon={tick(!mailbox)} onSelect={() => onMailbox(null)}>
-              {t("All accounts")}
-            </MenuItem>
-            {mailboxes.map((m) => (
-              <MenuItem key={m.id} icon={mailbox === m.id ? <Check /> : <span className="dot" style={{ "--dot": m.color } as React.CSSProperties} />} onSelect={() => onMailbox(m.id)}>
-                {m.email}
-              </MenuItem>
-            ))}
-          </>
-        )}
+        <MenuItem icon={!current ? <Check /> : <span className="menu-icon-space" />} onSelect={() => onPick(null)}>
+          {t("All accounts")}
+        </MenuItem>
+        <MenuSep />
+        {mailboxes.map((m) => (
+          <MenuItem key={m.id} icon={current?.id === m.id ? <Check /> : <span className="dot" style={{ "--dot": m.color } as React.CSSProperties} />} onSelect={() => onPick(m.id)}>
+            {m.email}
+          </MenuItem>
+        ))}
       </MenuContent>
     </Menu>
   );
 }
 
-/** What is narrowing the list right now, each removable. */
-function ActiveFilters({ mailbox, onClearMailbox, filters }: { mailbox?: Mailbox; onClearMailbox: () => void; filters: readonly QuickFilter[] }) {
-  if (!mailbox && !filters.length) return null;
+/** The quick filters. What is on shows as removable tokens under the title. */
+function FilterMenu({ filters }: { filters: readonly QuickFilter[] }) {
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <IconButton size="sm" className={cx("filter-btn", filters.length > 0 && "is-on")} label={t("Filter the list")}>
+          <ListFilter />
+        </IconButton>
+      </MenuTrigger>
+      <MenuContent align="end">
+        <MenuLabel>{t("Show only")}</MenuLabel>
+        {QUICK_FILTERS.map((f) => (
+          <MenuItem key={f.value} icon={filters.includes(f.value) ? <Check /> : <span className="menu-icon-space" />} onSelect={() => toggleQuickFilter(f.value)}>
+            {t(f.label)}
+          </MenuItem>
+        ))}
+      </MenuContent>
+    </Menu>
+  );
+}
+
+/** The quick filters that are on, each removable. */
+function ActiveFilters({ filters }: { filters: readonly QuickFilter[] }) {
+  if (!filters.length) return null;
   return (
     <div className="filter-row">
-      {mailbox && (
-        <button type="button" className="filter-token" onClick={onClearMailbox} aria-label={t("Show all mailboxes")}>
-          <span className="dot" style={{ "--dot": mailbox.color } as React.CSSProperties} />
-          <span className="filter-token-label">{mailbox.email}</span>
-          <X aria-hidden />
-        </button>
-      )}
       {QUICK_FILTERS.filter((f) => filters.includes(f.value)).map((f) => (
         <button key={f.value} type="button" className="filter-token" onClick={() => toggleQuickFilter(f.value)} aria-label={t("Clear the filter")}>
           <span className="filter-token-label">{t(f.label)}</span>

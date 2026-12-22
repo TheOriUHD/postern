@@ -138,6 +138,9 @@ func (e *Engine) wsLoop(ctx context.Context) {
 		case <-t.C:
 		}
 		backoff = min(backoff*2, maxBackoff)
+		if time.Since(time.Unix(0, e.hubRestartAt.Load())) < 30*time.Second {
+			backoff = time.Second
+		}
 	}
 }
 
@@ -233,6 +236,10 @@ func (e *Engine) wsSession(ctx context.Context) error {
 				e.noteHubLocked()
 			}
 			e.kickPull()
+		case "hub.updating":
+			// The Hub restarts in a moment: the apps show that, and we come back quickly.
+			e.hubRestartAt.Store(time.Now().UnixNano())
+			e.ws.broadcast(data)
 		case "notification", "pairing.request":
 			e.ws.broadcast(data)
 		case "session.revoked":

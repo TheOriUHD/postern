@@ -615,10 +615,16 @@ final class WindowModel {
         guard let commands = folder.map({ [MailCommand.folderMarkAllRead(folderId: $0)] }) ?? markAllReadCommands else { return }
         let shown = list.threads.filter { $0.isUnread && (folder == nil || $0.folderIds.contains(folder!)) }.map(\.id)
         if !shown.isEmpty { store.applyOptimistic([.markRead(threadIds: shown, read: true)]) }
-        act(commands, label: String(localized: "Marked all as read"), undoable: false)
+        act(commands, label: nil, undoable: false, onResult: { [weak self] result in
+            let unread = MailCommand.unreadAgain(result)
+            ToastCenter.shared.show(String(localized: "Marked all as read"), stays: .seconds(15), undo: unread.isEmpty ? nil : { @MainActor [weak self] in
+                self?.act(unread, label: nil, undoable: false)
+                self?.list.refreshSoon()
+            })
+        })
     }
 
-    func act(_ commands: [MailCommand], label: String?, undoable: Bool = true, note: String? = nil, onDone: (@MainActor () -> Void)? = nil) {
+    func act(_ commands: [MailCommand], label: String?, undoable: Bool = true, note: String? = nil, onDone: (@MainActor () -> Void)? = nil, onResult: (@MainActor (CommandBatchResult) -> Void)? = nil) {
         let before = selection
         let ids = list.threads.map(\.rowKey)
         let firstIndex = ids.firstIndex { before.contains($0) } ?? 0
@@ -641,7 +647,8 @@ final class WindowModel {
         let refetch = commands.contains { !$0.isThreadCommand } && messageMode
         Task {
             do {
-                try await store.run(commands)
+                let result = try await store.run(commands)
+                onResult?(result)
             } catch {
                 ToastCenter.shared.show(String(localized: "Couldn't change the conversation: \(error.localizedDescription)"))
                 await list.refresh()

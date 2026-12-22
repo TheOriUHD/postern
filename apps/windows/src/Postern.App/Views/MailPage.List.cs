@@ -719,7 +719,7 @@ public sealed partial class MailPage
             var shown = q.Equals(_query) ? _threads?.Where(t => !t.IsHeader && t.Summary.UnreadCount > 0).Select(t => t.Summary.Id).ToList() ?? [] : [];
             var withRows = commands.Select((c, i) => i == 0 ? c with { ThreadIds = shown } : c).ToList();
             Log.Info($"nav: mark all as read in {key}");
-            await RunAsync(Loc.Get("MailList_MarkedAllRead"), withRows, undoable: false);
+            await RunMarkAllReadAsync(withRows);
         };
         return read;
     }
@@ -730,7 +730,20 @@ public sealed partial class MailPage
         if (MarkAllReadCommands() is not { } commands) return;
         var shown = _threads?.Where(t => !t.IsHeader && t.Summary.UnreadCount > 0).Select(t => t.Summary.Id).ToList() ?? [];
         var withRows = commands.Select((c, i) => i == 0 ? c with { ThreadIds = shown } : c).ToList();
-        await RunAsync(Loc.Get("MailList_MarkedAllRead"), withRows, undoable: false);
+        await RunMarkAllReadAsync(withRows);
+    }
+
+    /// <summary>"Mark all as read" with an Undo: the Hub says which messages it read.</summary>
+    private async Task RunMarkAllReadAsync(IReadOnlyList<MailCommand> commands)
+    {
+        var (_, result) = await _runner.RunAsync(Loc.Get("MailList_MarkedAllRead"), commands, undoable: false);
+        if (result is null) return;
+        var unread = MailCommand.UnreadAgain(result);
+        ShowNote(Loc.Get("MailList_MarkedAllRead"), ms: 15000, action: unread.Count == 0 ? null : async () =>
+        {
+            await RunAsync("", unread, undoable: false);
+            await ReloadListAsync(keepSelection: true);
+        });
     }
 
     /// <summary>The menu gives the focus back to the select button, which the bulk header may just have hidden: the list takes it.</summary>

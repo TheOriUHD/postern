@@ -1,6 +1,7 @@
 package updates
 
 import (
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -78,6 +79,17 @@ func (v Version) Compare(o Version) int {
 			return sign(d)
 		}
 	}
+	// A build some commits after a tag (git describe: 1.2.3-14-gabc1234) is
+	// newer than that tag, not a prerelease of it: it must not be "updated"
+	// back to the release it grew from.
+	va, vAhead := v.sinceTag()
+	oa, oAhead := o.sinceTag()
+	if vAhead > 0 || oAhead > 0 {
+		if c := va.Compare(oa); c != 0 {
+			return c
+		}
+		return sign(vAhead - oAhead)
+	}
 	switch {
 	case len(v.Pre) == 0 && len(o.Pre) == 0:
 		return 0
@@ -106,6 +118,28 @@ func (v Version) Compare(o Version) int {
 		}
 	}
 	return sign(len(v.Pre) - len(o.Pre))
+}
+
+var describeSuffix = regexp.MustCompile(`(^|-)([0-9]+)-g[0-9a-f]{4,40}(-dirty)?$`)
+
+// sinceTag splits a git describe version into the tagged version and the
+// number of commits after it (0 for any other version).
+func (v Version) sinceTag() (Version, int) {
+	pre := strings.Join(v.Pre, ".")
+	m := describeSuffix.FindStringSubmatchIndex(pre)
+	if m == nil {
+		return v, 0
+	}
+	n, err := strconv.Atoi(pre[m[4]:m[5]])
+	if err != nil || n <= 0 {
+		return v, 0
+	}
+	base := v
+	base.Pre = nil
+	if m[0] > 0 {
+		base.Pre = strings.Split(pre[:m[0]], ".")
+	}
+	return base, n
 }
 
 func numeric(s string) (int, bool) {

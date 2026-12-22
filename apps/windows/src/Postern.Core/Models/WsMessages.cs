@@ -36,6 +36,7 @@ public abstract record ServerWsMessage
                 "session.revoked" => new WsSessionRevoked(),
                 "pong" => new WsPong(),
                 "engine.status" => root.Deserialize(ctx.WsEngineStatus),
+                "hub.updating" => root.Deserialize(ctx.WsHubUpdating),
                 "error" => root.Deserialize(ctx.WsError),
                 "account.locked" => new WsAccountLocked(),
                 "account.unlocked" => new WsAccountUnlocked(),
@@ -80,6 +81,12 @@ public sealed record WsPairingRequest : ServerWsMessage
 }
 
 public sealed record WsSessionRevoked : ServerWsMessage;
+
+/// <summary>The Hub is about to restart (an update, usually), or won't after all.</summary>
+public sealed record WsHubUpdating : ServerWsMessage
+{
+    public bool Updating { get; init; }
+}
 
 /// <summary>Zero-access: the Hub is locked and the engine can't unlock it (no account key, or a stale one). Ask for the password.</summary>
 public sealed record WsAccountLocked : ServerWsMessage;

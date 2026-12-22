@@ -1855,30 +1855,38 @@ export class FakeHub {
       }
       case "folder.markAllRead": {
         const tids = new Set<ID>();
+        const messageIds: ID[] = [];
         for (const m of this.messages.values()) {
           if (m.folderIds.includes(cmd.folderId) && !m.seen) {
             this.messages.set(m.id, { ...m, seen: true });
             tids.add(m.threadId);
+            messageIds.push(m.id);
           }
         }
         touched = [...tids];
-        break;
+        this.recountFolders();
+        for (const tid of touched) this.emitThread(tid);
+        return { id: cmd.id, ok: true, data: { messageIds } };
       }
       case "view.markAllRead": {
         const q = { view: cmd.view, split: cmd.split, space: cmd.space, mailbox: cmd.mailbox } as ThreadListQuery;
         const tids = this.allSummaries().filter((t) => t.unreadCount > 0 && matchesQuery(t, q, this.ctx()) === true).map((t) => t.id);
         const inbox = cmd.view === "inbox" || cmd.view === "screener";
         const folder = cmd.view.startsWith("folder:") ? cmd.view.slice(7) : null;
+        const messageIds: ID[] = [];
         for (const tid of tids) {
           for (const m of this.threadMessages(tid)) {
             if (m.seen) continue;
             if (inbox && !m.folderIds.some((f) => this.roleIs(f, "inbox"))) continue;
             if (folder && !m.folderIds.includes(folder)) continue;
             this.messages.set(m.id, { ...m, seen: true });
+            messageIds.push(m.id);
           }
         }
         touched = tids;
-        break;
+        this.recountFolders();
+        for (const tid of touched) this.emitThread(tid);
+        return { id: cmd.id, ok: true, data: { messageIds } };
       }
       case "sender.vip":
       case "sender.block":

@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Postern.Core.Models;
 
+using System.Text.Json;
 namespace Postern.Core.Commands;
 
 /// <summary>
@@ -66,6 +67,20 @@ public sealed record MailCommand
     public static MailCommand ReportPhishing(IReadOnlyList<string> t) => new() { Type = "thread.reportPhishing", ThreadIds = t };
     public static MailCommand FollowUp(IReadOnlyList<string> t, DateTimeOffset? at) => new() { Type = "thread.followUp", ThreadIds = t, When = at };
     public static MailCommand Unsubscribe(string threadId) => new() { Type = "thread.unsubscribe", ThreadId = threadId };
+    /// <summary>The undo of a "mark all as read": what the Hub answers it read, unread again
+    /// (in pieces, since it can be thousands of messages).</summary>
+    public static IReadOnlyList<MailCommand> UnreadAgain(CommandBatchResult? result)
+    {
+        var ids = new List<string>();
+        foreach (var r in result?.Results ?? [])
+        {
+            if (!r.Ok || r.Data is not { ValueKind: JsonValueKind.Object } data) continue;
+            if (!data.TryGetProperty("messageIds", out var list) || list.ValueKind != JsonValueKind.Array) continue;
+            ids.AddRange(list.EnumerateArray().Select(e => e.GetString()).OfType<string>());
+        }
+        return ids.Chunk(500).Select(c => MarkMessagesRead(c, false)).ToList();
+    }
+
     public static MailCommand MarkMessagesRead(IReadOnlyList<string> m, bool read) => new() { Type = "message.markRead", MessageIds = m, Value = read };
     public static MailCommand FlagMessages(IReadOnlyList<string> m, bool flagged) => new() { Type = "message.flag", MessageIds = m, Value = flagged };
     public static MailCommand TrashMessages(IReadOnlyList<string> m) => new() { Type = "message.trash", MessageIds = m };

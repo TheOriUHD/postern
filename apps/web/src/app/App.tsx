@@ -1,4 +1,4 @@
-import { LogIn, WifiOff, X } from "lucide-react";
+import { LogIn, RefreshCw, WifiOff, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams, useSearchParams, type Location } from "react-router";
 import { Toaster, toast } from "sonner";
@@ -271,6 +271,8 @@ function OAuthReturn() {
   return null;
 }
 
+const RESTART_PATIENCE_MS = 30_000;
+
 /** "You're offline" / "Can't reach your Hub": says it once, can be put away, never blocks a click behind it. */
 function ConnectionBanner() {
   const conn = useConnection();
@@ -286,10 +288,34 @@ function ConnectionBanner() {
     const id = setTimeout(() => setStuck(true), 20_000);
     return () => clearTimeout(id);
   }, [conn.status, conn.live]);
+  // The Hub announces a restart (an update, usually): a short loss after that is not an outage.
+  const mc = useMC();
+  const [restarting, setRestarting] = useState(false);
+  const wasAway = useRef(false);
+  useEffect(() => mc.sync.events.on("hubUpdating", ({ updating }) => setRestarting(updating)), [mc]);
+  useEffect(() => {
+    if (!restarting) return;
+    const id = setTimeout(() => setRestarting(false), RESTART_PATIENCE_MS);
+    return () => clearTimeout(id);
+  }, [restarting]);
+  useEffect(() => {
+    if (!conn.live) wasAway.current = restarting;
+    else if (wasAway.current) {
+      wasAway.current = false;
+      setRestarting(false);
+    }
+  }, [conn.live, restarting]);
   const away = status === "signedIn" && (conn.status === "offline" || stuck);
   useEffect(() => {
     if (!away) setDismissed(false);
   }, [away]);
+  if (status === "signedIn" && restarting && !conn.live)
+    return (
+      <div className="offline-pill conn-pill is-updating" role="status">
+        <RefreshCw className="spin-slow" aria-hidden />
+        <span className="conn-pill-text">{t("Updating your Hub…")}</span>
+      </div>
+    );
   if (!away || dismissed) return null;
   const noNetwork = typeof navigator !== "undefined" && navigator.onLine === false;
   return (

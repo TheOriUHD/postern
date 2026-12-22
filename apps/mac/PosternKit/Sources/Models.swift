@@ -945,6 +945,8 @@ public enum ServerMessage: Sendable, Equatable {
     case hello(cursor: Int64, deviceId: ID, locked: Bool = false)
     case changes(cursor: Int64)
     case engineStatus(hubOnline: Bool, pendingChanges: Int)
+    /// The Hub is about to restart (an update, usually), or won't after all.
+    case hubUpdating(Bool)
     case sessionRevoked
     case notification(MailNotification)
     /// Someone used a "Connect a device" code: approve or deny it (shown wherever the user is).
@@ -966,8 +968,9 @@ public enum ServerMessage: Sendable, Equatable {
         var message: String?
         var notification: MailNotification?
         var locked: Bool?
+        var updating: Bool?
 
-        enum CodingKeys: String, CodingKey { case type, cursor, deviceId, hubOnline, pendingChanges, code, message, notification, locked }
+        enum CodingKeys: String, CodingKey { case type, cursor, deviceId, hubOnline, pendingChanges, code, message, notification, locked, updating }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -980,6 +983,7 @@ public enum ServerMessage: Sendable, Equatable {
             message = try? c.decodeIfPresent(String.self, forKey: .message)
             notification = try? c.decodeIfPresent(MailNotification.self, forKey: .notification)
             locked = try? c.decodeIfPresent(Bool.self, forKey: .locked)
+            updating = try? c.decodeIfPresent(Bool.self, forKey: .updating)
         }
     }
 
@@ -994,6 +998,7 @@ public enum ServerMessage: Sendable, Equatable {
         case "changes": return .changes(cursor: r.cursor ?? 0)
         case "engine.status": return .engineStatus(hubOnline: r.hubOnline ?? false, pendingChanges: r.pendingChanges ?? 0)
         case "session.revoked": return .sessionRevoked
+        case "hub.updating": return .hubUpdating(r.updating ?? false)
         case "notification": return r.notification.map(ServerMessage.notification) ?? .other(type: r.type)
         case "pong": return .pong
         case "error": return .error(code: r.code ?? "", message: r.message ?? "")
