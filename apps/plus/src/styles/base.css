@@ -182,6 +182,13 @@ select:focus-visible {
   opacity: 0.5;
 }
 
+.btn-primary:disabled:not(.is-busy) {
+  background: var(--surface-2);
+  color: var(--faint);
+  box-shadow: inset 0 0 0 1px var(--line);
+  opacity: 1;
+}
+
 .btn.is-busy {
   opacity: 0.8;
 }

@@ -160,7 +160,10 @@
   overflow-y: auto;
   overflow-x: hidden;
   margin: 0 -4px;
-  padding: 0 4px 12px;
+  padding: 0 4px 28px;
+  /* More below fades out instead of being cut through the middle of a line. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
 }
 
 .nav-group {
@@ -1349,8 +1352,8 @@ mark.hl {
 .row-hover {
   position: absolute;
   right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
+  /* Over the end of the preview, never over the subject. */
+  bottom: 6px;
   display: flex;
   animation: fade-in var(--dur-1) ease;
   gap: 1px;
@@ -1363,7 +1366,6 @@ mark.hl {
 .row-hover.is-visible {
   display: flex;
   position: static;
-  transform: none;
   box-shadow: none;
   background: none;
   align-self: center;

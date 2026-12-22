@@ -130,7 +130,7 @@
                     </ItemsControl>
                 </StackPanel>
                 <!-- Quick actions while the pointer rests on the row (web ThreadRow RowActions); shown from code. -->
-                <Border x:Name="RowHover" Grid.ColumnSpan="3" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed"
+                <Border x:Name="RowHover" Grid.ColumnSpan="3" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,4" Visibility="Collapsed"
                         Padding="2" CornerRadius="6" BorderThickness="1" Canvas.ZIndex="5"
                         Background="{ThemeResource SolidBackgroundFillColorTertiaryBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}">
                     <StackPanel Orientation="Horizontal" Spacing="1">

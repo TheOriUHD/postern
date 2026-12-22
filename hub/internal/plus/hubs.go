@@ -448,7 +448,7 @@ func (s *Service) planFor(ctx context.Context, hubID string) (*hubPlan, error) {
 	if sub.PeriodEndsAt.Valid {
 		hp.PeriodEndsAt = sub.PeriodEndsAt.String
 	}
-	hp.Limits.Users, hp.Limits.Mailboxes, hp.Limits.StorageBytes = pl.People, pl.Mailboxes, int64(pl.StorageGB)<<30
+	hp.Limits.Users, hp.Limits.Mailboxes, hp.Limits.StorageBytes = pl.People, pl.Mailboxes, int64(pl.StorageGB)*1_000_000_000
 	return hp, nil
 }
 

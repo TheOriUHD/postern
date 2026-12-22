@@ -358,6 +358,8 @@ export const ThreadRow = memo(function ThreadRow({ id, active, posinset, setsize
       </span>
     ) : null;
 
+  const dueLabel = due && <span className={cx("row-due", due.overdue && "is-overdue")}>{due.text}</span>;
+
   return (
     <div className="row-wrap" role="presentation">
       {dx !== 0 && (
@@ -439,7 +441,8 @@ export const ThreadRow = memo(function ThreadRow({ id, active, posinset, setsize
                 {th.notifyReplies && !th.muted && <Bell className="row-icon" role="img" aria-label={t("Notifies about replies")} />}
                 {th.followUpAt && <BellRing className="row-icon" aria-hidden />}
                 {th.hasAttachments && <Paperclip className="row-icon" aria-hidden />}
-                {due && <span className={cx("row-due", due.overdue && "is-overdue")}>{due.text}</span>}
+                {/* A third line has room for it; up here it squeezed the sender's name away. */}
+                {(compact || lines === 0) && dueLabel}
                 {th.flagged &&
                   (flagColor !== undefined ? (
                     <Flag className="row-icon row-flag" style={{ color: FLAG_COLORS[flagColor], fill: FLAG_COLORS[flagColor] }} aria-hidden />
@@ -472,6 +475,7 @@ export const ThreadRow = memo(function ThreadRow({ id, active, posinset, setsize
                     <span className={cx("row-snippet", lines > 1 && "is-multi")} id={`row-snippet-${id}`} dir="auto" style={lines > 1 ? ({ "--lines": lines } as CSSProperties) : undefined}>
                       <Marked text={th.snippet} terms={terms} />
                     </span>
+                    {dueLabel}
                   </div>
                 )}
               </>

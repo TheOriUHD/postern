@@ -1569,3 +1569,8 @@
 .dialog {
   border-radius: var(--radius-xl);
 }
+
+/* A button on its own in a card keeps its own width. */
+.card > .btn {
+  justify-self: start;
+}

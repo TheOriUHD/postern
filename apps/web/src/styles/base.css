@@ -166,6 +166,14 @@ select.select:focus-visible,
   opacity: 0.5;
 }
 
+/* A faded accent still looks pressable: an unavailable main action is plain grey. */
+.btn-primary:disabled:not(.is-busy) {
+  --btn-bg: var(--surface-2);
+  --btn-fg: var(--faint);
+  --btn-border: var(--line);
+  opacity: 1;
+}
+
 .btn svg {
   width: 15px;
   height: 15px;
