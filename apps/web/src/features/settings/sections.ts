@@ -22,6 +22,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "devices", label: N_("Devices"), group: "You", keywords: "phone computer sessions" },
   { id: "mailboxes", label: N_("Mailboxes"), group: "Mail", keywords: "accounts gmail outlook imap" },
   { id: "identities", label: N_("Identities & signatures"), group: "Mail", keywords: "alias from address" },
+  { id: "certificates", label: N_("Digital signatures"), group: "Mail", keywords: "digital signature signatures smime s/mime p12 pfx zertifikat signatur signieren" },
   { id: "spaces", label: N_("Spaces"), group: "Mail" },
   { id: "tags", label: N_("Tags"), group: "Mail", keywords: "labels" },
   { id: "senders", label: N_("Senders"), group: "Mail", keywords: "vip blocked block unblock images always show screener screened let in contacts" },

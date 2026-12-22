@@ -95,6 +95,11 @@ Die Adressen, von denen du sendest, nach Postfach gruppiert. Jede hat **Name**, 
 Adressen, die nicht der Standard sind. **Adresse hinzufügen** fügt einen Alias hinzu.
 Einzelheiten unter [Verfassen](compose.md#identitäten-und-absenderadresse). Synchronisiert.
 
+### Digitale Signaturen
+
+Füge ein S/MIME-Zertifikat einmal hinzu, und deine Mail wird auf jedem Gerät und im Web
+signiert. Siehe [Eigene Mail signieren](compose.md#eigene-mail-signieren).
+
 ### Spaces
 
 Gruppen von Postfächern mit eigenem Posteingang und eigenen Zählern. **Neuer Space**,

@@ -1,4 +1,4 @@
-import { Archive, ArrowLeft, ArrowUpDown, Bell, BookOpen, FileDown, Palmtree, Columns3, FileText, History, Inbox, Send, Keyboard, Layers, MailMinus, MonitorSmartphone, Palette, Shield, Sparkles, Tag, User, UserCheck, UserCog, Wand2, Workflow } from "lucide-react";
+import { Archive, ArrowLeft, ArrowUpDown, Bell, BadgeCheck, BookOpen, FileDown, Palmtree, Columns3, FileText, History, Inbox, Send, Keyboard, Layers, MailMinus, MonitorSmartphone, Palette, Shield, Sparkles, Tag, User, UserCheck, UserCog, Wand2, Workflow } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link, Navigate, NavLink, useParams } from "react-router";
 import { openExternal } from "../../app/client";
@@ -11,6 +11,7 @@ import { hubStatusText } from "../../lib/hubStatus";
 import { formatCount, plural, t } from "../../lib/i18n";
 import { AccountSettings, DeviceSettings, SecuritySettings } from "./Account";
 import { AdminSettings } from "./Admin";
+import { CertificateSettings } from "./Certificates";
 import { AiSettings, AppearanceSettings, NotificationSettings, ReadingSettings, ShortcutSettings } from "./General";
 import { IdentitySettings, MailboxSettings, RuleSettings, SpaceSettings, SplitSettings, TagSettings, TemplateSettings } from "./Mail";
 import { ImportExportSettings } from "./ImportExport";
@@ -29,6 +30,7 @@ const VIEW: Record<string, { icon: ReactNode; el: ReactNode }> = {
   devices: { icon: <MonitorSmartphone />, el: <DeviceSettings /> },
   mailboxes: { icon: <Inbox />, el: <MailboxSettings /> },
   identities: { icon: <BookOpen />, el: <IdentitySettings /> },
+  certificates: { icon: <BadgeCheck />, el: <CertificateSettings /> },
   spaces: { icon: <Layers />, el: <SpaceSettings /> },
   tags: { icon: <Tag />, el: <TagSettings /> },
   rules: { icon: <Workflow />, el: <RuleSettings /> },

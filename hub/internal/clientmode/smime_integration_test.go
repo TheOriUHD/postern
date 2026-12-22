@@ -142,5 +142,12 @@ func TestIntegrationSMIMEDeviceSignsWithHubDown(t *testing.T) {
 	send()
 	hubSrv.CloseClientConnections()
 	hubSrv.Listener.Close()
+	var list struct {
+		Certificates []struct{ Emails []string }
+	}
+	eng.must("GET", "/api/v1/smime", nil, &list)
+	if len(list.Certificates) != 1 {
+		t.Fatalf("the device doesn't list its copy with the Hub down: %+v", list)
+	}
 	send()
 }

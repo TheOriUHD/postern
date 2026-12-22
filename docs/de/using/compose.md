@@ -128,6 +128,29 @@ Schaltflächen:
 
 Wenn du die Absenderadresse wechselst, wechselt auch die Signatur.
 
+## Eigene Mail signieren
+
+Eine digitale Signatur (S/MIME) zeigt den Empfängern, dass eine Nachricht wirklich von dir
+kommt und unterwegs nicht verändert wurde. Verschlüsselt wird dabei nichts.
+
+1. Besorge dir bei einem Zertifikatsanbieter ein E-Mail-Zertifikat für deine Adresse. Du
+   bekommst eine `.p12`- oder `.pfx`-Datei und ein Passwort.
+2. Öffne auf irgendeinem Gerät oder im Web **Einstellungen → Digitale Signaturen**, füge die
+   Datei hinzu und gib das Passwort ein.
+
+Das ist alles. Mail von dieser Adresse wird jetzt signiert, egal wo du sie schreibst, auch wenn
+sie später gesendet wird. Der Schalter **Signiert** neben **Von** schaltet das Signieren für eine
+einzelne Nachricht aus.
+
+- Dein Hub bewahrt das Zertifikat verschlüsselt auf und gibt es an die Apps weiter, in denen du
+  angemeldet bist. So können sie auch signieren, wenn der Hub nicht erreichbar ist.
+- Läuft ein Zertifikat ab, füge das neue hinzu; es ersetzt das alte.
+- Apple Mail, Outlook und Thunderbird zeigen die Signatur an. Privates Gmail zeigt sie meist nur
+  als Anhang `smime.p7s`. Mailinglisten, die eine Fußzeile anhängen, können sie als ungültig
+  erscheinen lassen.
+- Reaktionen, Lesebestätigungen, automatische Antworten und Mail aus Regeln werden nicht
+  signiert.
+
 ## Anhänge
 
 Hänge Dateien auf eine dieser Arten an:

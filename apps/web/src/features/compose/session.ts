@@ -124,7 +124,7 @@ function sameAddresses(a: readonly { email: string }[], b: readonly { email: str
 
 /** Is the draft the server holds what this request tried to store? */
 function matchesInput(d: Draft, input: DraftInput): boolean {
-  return d.html === input.html && d.subject.trim() === input.subject.trim() && sameAddresses(d.to, input.to) && sameAddresses(d.cc, input.cc) && sameAddresses(d.bcc, input.bcc);
+  return d.sign === input.sign && d.html === input.html && d.subject.trim() === input.subject.trim() && sameAddresses(d.to, input.to) && sameAddresses(d.cc, input.cc) && sameAddresses(d.bcc, input.bcc);
 }
 
 const noop = () => undefined;
@@ -411,6 +411,7 @@ export class ComposeSession {
         inReplyToHeader: input.inReplyToHeader,
         referencesHeader: input.referencesHeader,
         requestReadReceipt: input.requestReadReceipt ?? this.defaultReadReceipt(),
+        sign: input.sign,
       },
       // A new message gets the sender's signature.
       ...(parts.signature || parts.signatureRemoved
@@ -475,6 +476,7 @@ export class ComposeSession {
       inReplyToHeader: draft.inReplyToHeader,
       referencesHeader: draft.referencesHeader,
       requestReadReceipt: draft.requestReadReceipt,
+      sign: draft.sign,
     };
   }
 
@@ -713,6 +715,14 @@ export class ComposeSession {
     if (!!this.v.fields.requestReadReceipt === on) return;
     this.touched.add("options");
     this.patch({ fields: { ...this.v.fields, requestReadReceipt: on } });
+    this.bump();
+  }
+
+  /** The person's own choice for this message; until then the certificate decides. */
+  setSign(on: boolean): void {
+    if (this.v.fields.sign === on) return;
+    this.touched.add("options");
+    this.patch({ fields: { ...this.v.fields, sign: on }, sendError: null });
     this.bump();
   }
 
@@ -1024,6 +1034,8 @@ export class ComposeSession {
         includeOriginalAttachments: f.includeOriginalAttachments,
         inReplyToHeader: f.inReplyToHeader,
         referencesHeader: f.referencesHeader,
+        requestReadReceipt: f.requestReadReceipt,
+        sign: f.sign,
       };
     }
     const html = joinDraftHtml({ body: mapImageSources(this._body, this.inlineMap), signature: this.v.signature, signatureRemoved: this.v.signatureRemoved, signatureBelow: this.v.signatureBelow, quote: this.v.quote });
@@ -1043,6 +1055,7 @@ export class ComposeSession {
       inReplyToHeader: f.inReplyToHeader,
       referencesHeader: f.referencesHeader,
       requestReadReceipt: f.requestReadReceipt,
+      sign: f.sign,
     };
   }
 

@@ -35,6 +35,7 @@ import {
   type EntityName,
   type ErrorCode,
   type Folder,
+  type SmimeCertificate,
   type FolderPref,
   type FolderRole,
   type HubInfo,
@@ -132,7 +133,7 @@ export interface FakeHubOptions {
 }
 
 /** Hub-only routes (DIRECT-MODE.md §11): a device engine answers 503 provider_error while its Hub is away. */
-const HUB_ONLY = [/^\/account(\/|$)/, /^\/devices(\/|$)/, /^\/admin\//, /^\/pairing(\/|$)/, /^\/auth\/(app-code|invites|register|logout)/, /^\/mailboxes\/oauth\/start$/, /^\/mailboxes\/discover$/, /^\/vault\//, /^\/ai\//];
+const HUB_ONLY = [/^\/account(\/|$)/, /^\/devices(\/|$)/, /^\/admin\//, /^\/pairing(\/|$)/, /^\/auth\/(app-code|invites|register|logout)/, /^\/mailboxes\/oauth\/start$/, /^\/mailboxes\/discover$/, /^\/vault\//, /^\/ai\//, /^\/smime(\/|$)/];
 /** Control-plane writes a device engine applies locally and queues for the Hub while it's away. */
 const WRITE_BEHIND = [/^\/settings$/, /^\/identities/, /^\/spaces/, /^\/tags/, /^\/splits/, /^\/rules(\/(?!(test|activity|settings|captured|queue|import)$)[^/]+)?$/, /^\/templates/, /^\/drafts/, /^\/outbox/, /^\/uploads/, /^\/marks$/, /^\/senders$/, /^\/folders/, /^\/mailboxes(\/(?!check$)[^/]+(\/credentials)?)?$/];
 /** Commands whose state the Hub owns (written through as marks / senders). */
@@ -198,6 +199,8 @@ export class FakeHub {
   };
   splits = new Map<ID, Split>();
   templates = new Map<ID, Template>();
+  /** Signing certificates (docs/dev/SMIME.md). */
+  certificates = new Map<ID, SmimeCertificate>();
   drafts = new Map<ID, Draft>();
   outbox = new Map<ID, OutboxItem>();
   contacts = new Map<ID, Contact>();
@@ -1998,6 +2001,14 @@ export class FakeHub {
       return;
     }
     const identity = this.identities.get(draft.identityId ?? "") ?? [...this.identities.values()][0]!;
+    const usable = [...this.certificates.values()].some((c) => !this.certificateNow(c).expired && c.emails.some((e) => e.toLowerCase() === identity.email.toLowerCase()));
+    if (draft.sign === true && !usable) {
+      // Mail is never sent unsigned when signing was asked for.
+      const next = { ...item, status: "failed" as const, error: `There is no certificate for ${identity.email}. Add one in Settings, or turn signing off for this message.` };
+      this.outbox.set(item.id, next);
+      this.emit("outbox", "upsert", item.id, next);
+      return;
+    }
     const sent = this.folderByRole(identity.mailboxId, "sent");
     const all = this.folderByRole(identity.mailboxId, "all");
     const replyTo = draft.inReplyToMessageId ? this.messages.get(draft.inReplyToMessageId) : undefined;
@@ -2563,6 +2574,44 @@ export class FakeHub {
   private clientId(body: unknown, prefix: string): ID | undefined {
     const id = (body as { id?: unknown } | null)?.id;
     return typeof id === "string" && id.startsWith(`${prefix}_`) && id.length > prefix.length + 1 ? id : undefined;
+  }
+
+  // ───────────────────────────── signing certificates ──
+
+  private certificateNow(c: SmimeCertificate): SmimeCertificate {
+    return { ...c, expired: Date.parse(c.notAfter) < this.now() };
+  }
+
+  /**
+   * The demo takes any file with any password (an empty one is "wrong"). The certificate is for
+   * the address written in the file, if there is one, else for the default address.
+   */
+  private addCertificate(data: string, password: string): SmimeCertificate {
+    let text = "";
+    try {
+      text = atob(data);
+    } catch {
+      /* not base64: refused below */
+    }
+    if (!text) throw new HttpError(400, "invalid_request", "This isn't a certificate file Postern can read. Choose the .p12 or .pfx file that contains your private key.");
+    if (!password) throw new HttpError(400, "invalid_request", "That password doesn't open this certificate file.");
+    const identities = [...this.identities.values()];
+    const own = identities.find((i) => i.isDefault) ?? identities[0];
+    const email = /[\w.+-]+@[\w-]+(\.[\w-]+)+/.exec(text)?.[0] ?? own?.email ?? "you@example.com";
+    for (const c of [...this.certificates.values()]) if (c.emails.some((e) => e.toLowerCase() === email.toLowerCase())) this.certificates.delete(c.id);
+    const cert: SmimeCertificate = {
+      id: this.nid("smime"),
+      emails: [email],
+      name: identities.find((i) => i.email.toLowerCase() === email.toLowerCase())?.name || email,
+      issuer: "Demo Certificate Authority",
+      notBefore: iso(this.now() - 86_400_000),
+      notAfter: iso(this.now() + 365 * 86_400_000),
+      expired: false,
+      signByDefault: true,
+      fingerprint: Array.from({ length: 32 }, (_, i) => ((text.charCodeAt(i % text.length) + i) % 256).toString(16).padStart(2, "0")).join(""),
+    };
+    this.certificates.set(cert.id, cert);
+    return cert;
   }
 
   // ───────────────────────────── folder management ──
@@ -3243,6 +3292,20 @@ export class FakeHub {
     }
     if (seg[0] === "identities" && method === "PATCH" && seg[1]) return this.patchIdentity(seg[1], (B ?? {}) as Partial<Identity>);
     if (seg[0] === "identities") return this.crud(this.identities, "identity", method, seg[1], B, "idn", "identities");
+    if (seg[0] === "smime") {
+      if (!seg[1] && method === "GET") return ok({ certificates: [...this.certificates.values()].map((c) => this.certificateNow(c)) });
+      if (!seg[1] && method === "POST") return ok({ certificate: this.addCertificate(String(B.data ?? ""), String(B.password ?? "")) });
+      const cert = this.certificates.get(seg[1] ?? "");
+      if (method === "DELETE") {
+        this.certificates.delete(seg[1] ?? "");
+        return ok({});
+      }
+      if (!cert) throw new HttpError(404, "not_found", "Certificate not found");
+      if (method === "PATCH") {
+        if (typeof B.signByDefault === "boolean") cert.signByDefault = B.signByDefault;
+        return ok({ certificate: this.certificateNow(cert) });
+      }
+    }
     if (seg[0] === "spaces") return this.crud(this.spaces, "space", method, seg[1], B, "spc", "spaces");
     if (seg[0] === "tags") return this.crud(this.tags, "tag", method, seg[1], B, "tag", "tags");
     if (seg[0] === "templates") {

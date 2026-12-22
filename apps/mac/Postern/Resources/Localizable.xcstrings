@@ -25524,6 +25524,156 @@
           }
         }
       }
+    },
+    "Digital Signatures" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digitale Signaturen"
+          }
+        }
+      }
+    },
+    "Digitally sign this message with your certificate" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Nachricht mit deinem Zertifikat digital signieren"
+          }
+        }
+      }
+    },
+    "Add your certificate file once, and your mail from that address is signed on all your devices, so people can see it really came from you." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Füge deine Zertifikatsdatei einmal hinzu, und deine E-Mails von dieser Adresse werden auf allen Geräten signiert. So sehen Empfänger, dass sie wirklich von dir stammen."
+          }
+        }
+      }
+    },
+    "Add Certificate…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zertifikat hinzufügen …"
+          }
+        }
+      }
+    },
+    "A .p12 or .pfx file from your certificate provider, and its password." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine .p12- oder .pfx-Datei deines Zertifikatsanbieters und das zugehörige Passwort."
+          }
+        }
+      }
+    },
+    "That file couldn't be read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Datei konnte nicht gelesen werden."
+          }
+        }
+      }
+    },
+    "Remove this certificate?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Zertifikat entfernen?"
+          }
+        }
+      }
+    },
+    "Remove Certificate" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zertifikat entfernen"
+          }
+        }
+      }
+    },
+    "Mail from %@ won't be signed any more, on any device." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-Mails von %@ werden auf keinem Gerät mehr signiert."
+          }
+        }
+      }
+    },
+    "Issued by" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgestellt von"
+          }
+        }
+      }
+    },
+    "Valid until" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gültig bis"
+          }
+        }
+      }
+    },
+    "Sign my messages" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meine Nachrichten signieren"
+          }
+        }
+      }
+    },
+    "Certificate Password" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zertifikatspasswort"
+          }
+        }
+      }
+    },
+    "This certificate has expired. Add the new one to keep signing." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Zertifikat ist abgelaufen. Füge das neue hinzu, um weiter zu signieren."
+          }
+        }
+      }
+    },
+    "Expires on %@. Add the new one soon." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Läuft am %@ ab. Füge bald das neue hinzu."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

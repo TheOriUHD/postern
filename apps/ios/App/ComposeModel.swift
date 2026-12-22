@@ -110,6 +110,9 @@ final class ComposeModel {
     var followUpAt: Date?
     /// Ask the recipients for a read receipt (saved with the draft).
     var requestReadReceipt = false { didSet { if requestReadReceipt != oldValue { changed() } } }
+    /// S/MIME: what the person chose for this message; nil leaves it to the certificate.
+    var sign: Bool? { didSet { if sign != oldValue { changed() } } }
+    private var certificates: [SmimeCertificate] = []
     /// Send later: archive the conversation once it has gone out.
     var archiveAfterSending = false
     /// The conversation this replies to or forwards from (Send and archive).
@@ -196,6 +199,8 @@ final class ComposeModel {
             loadingContent = false
             if phase == .loading { phase = .editing }
         }
+        certificates = SmimeCache.known(store.api)
+        Task { certificates = await SmimeCache.refresh(store.api) }
         if store.can(MailCapability.cloudLinks) { maxUploadBytes = await UploadLimit.fetch(store.api) }
         let wantsReceipt = store.can(MailCapability.readReceipts) && store.settings.requestReadReceipts
         archiveAfterSending = store.settings.sendAndArchive
@@ -280,6 +285,7 @@ final class ComposeModel {
         inReplyToHeader = d.inReplyToHeader
         referencesHeader = d.referencesHeader.isEmpty ? nil : d.referencesHeader
         requestReadReceipt = d.requestReadReceipt
+        sign = d.sign
         threadId = d.threadId
         applyComposeFont()
         inlineUploads = d.attachments.filter { $0.contentId != nil }
@@ -359,6 +365,7 @@ final class ComposeModel {
     private func identityChanged(from old: PosternKit.ID?) {
         applyComposeFont()
         guard !loadingContent else { return }
+        sign = nil // the choice was about the previous sender
         // Swap the signature only while it is still the previous sender's (for new mail or replies).
         let before = nonEmpty(store.identity(old)?.signatureHTML(for: replyMode))
         if !signatureChosen, signature == before {
@@ -368,6 +375,23 @@ final class ComposeModel {
             if replyMode != nil, !quote.isEmpty { signatureBelow = identity?.signatureSet.placement == .below }
         }
         changed()
+    }
+
+    // MARK: Signing (S/MIME)
+
+    /// The certificate of the From address, when it has one.
+    var signingCertificate: SmimeCertificate? {
+        guard let email = identity?.email else { return nil }
+        return certificates.first { $0.covers(email) }
+    }
+
+    /// The "Signed" toggle shows for an address with a certificate (and for a draft that asked
+    /// to be signed, so it can be turned off).
+    var offersSigning: Bool { signingCertificate != nil || sign == true }
+
+    var isSigned: Bool {
+        get { sign ?? signingCertificate?.signsByDefault ?? false }
+        set { sign = newValue }
     }
 
     /// Readable text of a bit of draft HTML.
@@ -431,6 +455,7 @@ final class ComposeModel {
                               inReplyToHeader: inReplyToHeader, referencesHeader: referencesHeader, baseUpdatedAt: created ? baseUpdatedAt : nil,
                               text: editor.plainString, plainText: true)
             plain.requestReadReceipt = requestReadReceipt ? true : nil
+            plain.sign = sign
             return plain
         }
         let body = bodyHTML
@@ -442,6 +467,7 @@ final class ComposeModel {
                           includeOriginalAttachments: replyMode == .forward ? includeOriginalAttachments : nil,
                           inReplyToHeader: inReplyToHeader, referencesHeader: referencesHeader, baseUpdatedAt: created ? baseUpdatedAt : nil)
         d.requestReadReceipt = requestReadReceipt ? true : nil
+        d.sign = sign
         return d
     }
 

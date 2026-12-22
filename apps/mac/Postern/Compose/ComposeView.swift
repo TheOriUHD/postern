@@ -261,7 +261,7 @@ struct ComposeView: View {
                     .focused($subjectFocused)
                     .onSubmit { model.editor.focus() }
             }
-            if model.store.identities.count > 1 || model.smartFromHint != nil || !model.signatureChoices.isEmpty {
+            if model.store.identities.count > 1 || model.smartFromHint != nil || !model.signatureChoices.isEmpty || model.offersSigning {
                 Divider().padding(.leading, 16)
                 FieldRow(label: "From:") {
                     if model.store.identities.count > 1 || model.smartFromHint != nil {
@@ -270,6 +270,12 @@ struct ComposeView: View {
                         Text(model.identity?.label ?? "").foregroundStyle(.secondary)
                     }
                     Spacer()
+                    if model.offersSigning {
+                        Toggle("Signed", isOn: $model.isSigned)
+                            .toggleStyle(.checkbox)
+                            .help("Digitally sign this message with your certificate")
+                            .accessibilityIdentifier("compose.signed")
+                    }
                     if !model.signatureChoices.isEmpty { signatureMenu }
                 }
             }

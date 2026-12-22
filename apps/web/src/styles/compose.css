@@ -1355,6 +1355,16 @@
     width: var(--hit);
     padding: 0;
   }
+
+  /* "Signed" becomes its shield. */
+  .composer-sign-label {
+    display: none;
+  }
+
+  .composer-sign {
+    width: var(--hit);
+    padding: 0;
+  }
 }
 
 /* The small bar over a text selection. */

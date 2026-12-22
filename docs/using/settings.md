@@ -92,6 +92,11 @@ The addresses you send from, grouped by mailbox. Each has **Name**, **Reply-to**
 default. **Add an address** adds an alias. Details in
 [Compose](compose.md#identities-and-the-from-address). Synced.
 
+### Digital signatures
+
+Add an S/MIME certificate once and your mail is signed on every device and the web. See
+[Signing your mail](compose.md#signing-your-mail).
+
 ### Spaces
 
 Groups of mailboxes with their own Inbox and counts. **New space**, **Edit** (Name, Color,

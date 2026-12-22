@@ -112,6 +112,7 @@ func (s *Service) Routes(srv *api.Server) {
 		srv.Handle("POST /api/v1/compose/prefill", api.Authed, s.handlePrefill)
 		srv.Handle("POST /api/v1/compose/identity", api.Authed, s.handleSuggestIdentity)
 		s.messageRoutes(srv)
+		srv.Handle("GET /api/v1/smime", api.Authed, s.handleListSMIME)
 		return
 	}
 	s.messageRoutes(srv)

@@ -155,6 +155,8 @@ public struct DraftInput: Codable, Sendable, Hashable {
     public var baseUpdatedAt: String?
     /// Ask the recipients for a read receipt (capability "readReceipts").
     public var requestReadReceipt: Bool? = nil
+    /// S/MIME sign this message; nil leaves it to the sender's certificate (docs/dev/SMIME.md).
+    public var sign: Bool? = nil
 
     public init(id: ID? = nil, identityId: ID? = nil, to: [Address] = [], cc: [Address] = [], bcc: [Address] = [], subject: String = "", html: String = "",
                 attachmentIds: [ID] = [], replyMode: ReplyMode? = nil, inReplyToMessageId: ID? = nil, forwardOfMessageId: ID? = nil,
@@ -181,7 +183,7 @@ public struct DraftInput: Codable, Sendable, Hashable {
 
     enum CodingKeys: String, CodingKey {
         case id, identityId, to, cc, bcc, subject, html, text, plainText, attachmentIds, replyMode, inReplyToMessageId, forwardOfMessageId
-        case includeOriginalAttachments, inReplyToHeader, referencesHeader, baseUpdatedAt, requestReadReceipt
+        case includeOriginalAttachments, inReplyToHeader, referencesHeader, baseUpdatedAt, requestReadReceipt, sign
     }
 
     public init(from decoder: Decoder) throws {
@@ -204,6 +206,7 @@ public struct DraftInput: Codable, Sendable, Hashable {
         referencesHeader = try c.decodeIfPresent([String].self, forKey: .referencesHeader)
         baseUpdatedAt = try c.decodeIfPresent(String.self, forKey: .baseUpdatedAt)
         requestReadReceipt = try c.decodeIfPresent(Bool.self, forKey: .requestReadReceipt)
+        sign = try c.decodeIfPresent(Bool.self, forKey: .sign)
     }
 
     /// Omits nil keys (the Hub treats a missing key and null the same, but keeps requests small).
@@ -227,6 +230,7 @@ public struct DraftInput: Codable, Sendable, Hashable {
         try c.encodeIfPresent(referencesHeader, forKey: .referencesHeader)
         try c.encodeIfPresent(baseUpdatedAt, forKey: .baseUpdatedAt)
         if requestReadReceipt == true { try c.encode(true, forKey: .requestReadReceipt) }
+        try c.encodeIfPresent(sign, forKey: .sign)
     }
 }
 
@@ -251,6 +255,7 @@ public struct Draft: Decodable, Sendable, Hashable, Identifiable {
     public var referencesHeader: [String]
     public var threadId: ID?
     public var requestReadReceipt: Bool
+    public var sign: Bool?
     /// The server's own string, sent back verbatim as baseUpdatedAt (no precision lost).
     public var updatedAtRaw: String
     public var updatedAt: Date
@@ -258,7 +263,7 @@ public struct Draft: Decodable, Sendable, Hashable, Identifiable {
 
     enum CodingKeys: String, CodingKey {
         case id, identityId, to, cc, bcc, subject, html, text, plainText, attachments, replyMode, inReplyToMessageId, forwardOfMessageId
-        case includeOriginalAttachments, inReplyToHeader, referencesHeader, threadId, updatedAt, createdAt, requestReadReceipt
+        case includeOriginalAttachments, inReplyToHeader, referencesHeader, threadId, updatedAt, createdAt, requestReadReceipt, sign
     }
 
     public init(from decoder: Decoder) throws {
@@ -281,6 +286,7 @@ public struct Draft: Decodable, Sendable, Hashable, Identifiable {
         referencesHeader = try c.list(.referencesHeader)
         threadId = try c.decodeIfPresent(ID.self, forKey: .threadId).flatMap { $0.isEmpty ? nil : $0 }
         requestReadReceipt = try c.bool(.requestReadReceipt)
+        sign = try? c.decodeIfPresent(Bool.self, forKey: .sign)
         updatedAtRaw = try c.string(.updatedAt)
         updatedAt = APIJSON.parseDate(updatedAtRaw) ?? Date(timeIntervalSince1970: 0)
         createdAt = try c.date(.createdAt) ?? updatedAt
@@ -294,6 +300,7 @@ public struct Draft: Decodable, Sendable, Hashable, Identifiable {
                    referencesHeader: referencesHeader.isEmpty ? nil : referencesHeader, baseUpdatedAt: updatedAtRaw,
                    text: plainText ? text : nil, plainText: plainText ? true : nil)
         d.requestReadReceipt = requestReadReceipt ? true : nil
+        d.sign = sign
         return d
     }
 

@@ -105,6 +105,9 @@ final class ComposeModel: Identifiable {
     var archiveAfterSend = false
     /// Ask the recipients for a read receipt (saved with the draft).
     var requestReadReceipt = false { didSet { if requestReadReceipt != oldValue { changed() } } }
+    /// S/MIME: what the person chose for this message; nil leaves it to the certificate.
+    var sign: Bool? { didSet { if sign != oldValue { changed() } } }
+    private var certificates: [SmimeCertificate] = []
     /// Set when a newer version of the draft was saved elsewhere.
     var conflict: Draft?
     /// The editor; its text is read when saving.
@@ -170,6 +173,8 @@ final class ComposeModel: Identifiable {
 
     func load() async {
         loadingContent = true
+        certificates = SmimeCache.known(store.api)
+        Task { certificates = await SmimeCache.refresh(store.api) }
         defer {
             loadingContent = false
             if phase == .loading { phase = .editing }
@@ -321,6 +326,7 @@ final class ComposeModel: Identifiable {
         inReplyToHeader = d.inReplyToHeader
         referencesHeader = d.referencesHeader.isEmpty ? nil : d.referencesHeader
         requestReadReceipt = d.requestReadReceipt
+        sign = d.sign
         let parts = DraftHTML.split(d.html, reply: d.replyMode != nil)
         signature = parts.signature
         signatureRemoved = parts.signatureRemoved
@@ -370,6 +376,7 @@ final class ComposeModel: Identifiable {
                           includeOriginalAttachments: isForward ? includeOriginalAttachments : nil,
                           inReplyToHeader: inReplyToHeader, referencesHeader: referencesHeader, baseUpdatedAt: created ? baseUpdatedAt : nil)
         d.requestReadReceipt = requestReadReceipt ? true : nil
+        d.sign = sign
         return d
     }
 
@@ -435,6 +442,23 @@ final class ComposeModel: Identifiable {
         saveState = .saved(Date())
     }
 
+    // MARK: Signing (S/MIME)
+
+    /// The certificate of the From address, when it has one.
+    var signingCertificate: SmimeCertificate? {
+        guard let email = identity?.email else { return nil }
+        return certificates.first { $0.covers(email) }
+    }
+
+    /// The "Signed" toggle shows for an address with a certificate (and for a draft that asked
+    /// to be signed, so it can be turned off).
+    var offersSigning: Bool { signingCertificate != nil || sign == true }
+
+    var isSigned: Bool {
+        get { sign ?? signingCertificate?.signsByDefault ?? false }
+        set { sign = newValue }
+    }
+
     // MARK: From and signature
 
     var identitiesByMailbox: [(Mailbox?, [Identity])] {
@@ -451,6 +475,7 @@ final class ComposeModel: Identifiable {
 
     private func identityChanged(from old: ID?) {
         guard !loadingContent else { return }
+        sign = nil // the choice was about the previous sender
         // Swap the signature only while it is still the previous sender's.
         let oldSig = modeSignature(store.identity(old))
         if (!signatureRemoved && (signature == oldSig || signature == nil)) || (signatureRemoved && signatureOffByDefault) {

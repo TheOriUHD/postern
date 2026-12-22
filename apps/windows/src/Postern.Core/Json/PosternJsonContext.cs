@@ -76,6 +76,8 @@ namespace Postern.Core.Json;
 [JsonSerializable(typeof(ThreadCleanupResult))]
 [JsonSerializable(typeof(TemplateUseResult))]
 [JsonSerializable(typeof(ReadReceiptAnswer))]
+[JsonSerializable(typeof(SmimeCertificateList))]
+[JsonSerializable(typeof(SmimeCertificateAnswer))]
 public sealed partial class PosternJsonContext : JsonSerializerContext;
 
 /// <summary>{"mailboxes":[…]} (GET /api/v1/mailboxes).</summary>

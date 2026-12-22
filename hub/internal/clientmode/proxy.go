@@ -27,9 +27,13 @@ func isProxied(method, p string) bool {
 		return !(n == 2 && segs[1] == "local")
 	case "setup", "account", "devices", "pairing", "settings", "admin", "alerts",
 		"identities", "spaces", "tags", "splits", "templates", "drafts", "outbox", "uploads",
-		"marks", "senders", "smime",
+		"marks", "senders",
 		"import", "exports": // imports run on the Hub, which holds the mailbox credentials
 		return true
+	case "smime":
+		// Changes go to the Hub; the list is answered from the device's copy, so the
+		// compose window knows about a certificate while the Hub is away.
+		return method != http.MethodGet && method != http.MethodHead
 	case "mailboxes":
 		switch {
 		case n == 1: // GET is local (config merged with local sync status); POST adds on the Hub

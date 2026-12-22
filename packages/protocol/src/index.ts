@@ -1748,6 +1748,9 @@ export interface DraftInput {
   /** Ask the recipients for a read receipt (Disposition-Notification-To: the sender; capability
    *  "readReceipts"). Older servers ignore it. */
   requestReadReceipt?: boolean;
+  /** S/MIME sign this message. Omitted: the certificate of the From address decides
+   *  (`signByDefault`, and not expired). `true` without a usable certificate fails the send. */
+  sign?: boolean;
 }
 
 export interface Draft extends Omit<DraftInput, "attachmentIds"> {
@@ -1757,6 +1760,27 @@ export interface Draft extends Omit<DraftInput, "attachmentIds"> {
   createdAt: ISODate;
   updatedAt: ISODate;
   lastDeviceId?: ID;
+}
+
+/** A signing certificate the person added (docs/dev/SMIME.md). The Hub keeps the key.
+ *  GET /api/v1/smime → {certificates}; POST AddSmimeCertificateRequest → {certificate} (400 with a
+ *  message to show as is); PATCH /smime/{id} {signByDefault} → {certificate}; DELETE → {}. */
+export interface SmimeCertificate {
+  id: ID;
+  emails: string[];
+  name: string;
+  issuer: string;
+  notBefore: ISODate;
+  notAfter: ISODate;
+  expired: boolean;
+  signByDefault: boolean;
+  fingerprint: string;
+}
+
+/** A .p12 / .pfx file (base64) and its password. A new certificate for an address replaces the old one. */
+export interface AddSmimeCertificateRequest {
+  data: string;
+  password: string;
 }
 
 /** POST /api/v1/compose/prefill → DraftInput (recipients, quoted body, subject prefix and the

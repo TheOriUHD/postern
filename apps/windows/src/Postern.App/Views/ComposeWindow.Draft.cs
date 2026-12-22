@@ -65,6 +65,7 @@ public sealed partial class ComposeWindow
             _threadId ??= _req.ThreadId;
             await LoadIdentitiesAsync();
             var templates = LoadTemplatesAsync();
+            var certificates = LoadCertificatesAsync();
             var restoreSave = false;
             switch (_req.Mode)
             {
@@ -124,6 +125,7 @@ public sealed partial class ComposeWindow
             // A message opened again at start stays in the background (web: it does not take the focus).
             if (_req.Restored is null) FocusFirst();
             await templates;
+            await certificates;
             await UpdateAiAsync();
         }
         catch (PosternApiException e)
@@ -196,6 +198,7 @@ public sealed partial class ComposeWindow
         _from.SelectedItem = _from.Items.OfType<ComboBoxItem>().FirstOrDefault(c => (string)c.Tag == _identityId);
         _from.IsEnabled = _identities.Count > 0;
         _applying = false;
+        UpdateSigned();
     }
 
     private Identity? DefaultIdentity()
@@ -325,6 +328,7 @@ public sealed partial class ComposeWindow
         _references = (d["referencesHeader"] as JsonArray)?.Select(x => (string?)x).OfType<string>().ToList();
         _includeOriginalAttachments = (bool?)d["includeOriginalAttachments"] == true;
         ReadReceiptFrom(d);
+        _sign = Signing.Read(d);
         _attachments.Clear();
         foreach (var u in (d["attachments"] as JsonArray ?? []).OfType<JsonObject>())
             _attachments.Add(new Upload((string?)u["id"] ?? "", (string?)u["filename"] ?? "", (string?)u["contentType"] ?? "", (long?)u["size"] ?? 0, (string?)u["contentId"]));
@@ -403,6 +407,7 @@ public sealed partial class ComposeWindow
         _signature = ComposeRules.SignatureAfterSwitch(_signature, _signatureRemoved, prev, next, _replyMode);
         if (IsReply) _signatureBelow = IdentitySignatures.PlacesBelow(next, _replyMode);
         _identityId = id;
+        UpdateSigned();
         if (byUser)
         {
             _userPickedFrom = true;
@@ -691,6 +696,7 @@ public sealed partial class ComposeWindow
         if (_inReplyToHeader is not null) o["inReplyToHeader"] = _inReplyToHeader;
         if (_references is { Count: > 0 }) o["referencesHeader"] = new JsonArray(_references.Select(r => (JsonNode)r).ToArray());
         AddReceiptField(o);
+        Signing.Write(o, _sign);
         return o;
     }
 
@@ -831,7 +837,7 @@ public sealed partial class ComposeWindow
     }
 
     private static bool SameContent(JsonObject theirs, JsonObject input) =>
-        (string?)theirs["html"] == (string?)input["html"] && (string?)theirs["subject"] == (string?)input["subject"]
+        Signing.Read(theirs) == Signing.Read(input) && (string?)theirs["html"] == (string?)input["html"] && (string?)theirs["subject"] == (string?)input["subject"]
         && ((bool?)theirs[DraftFields.PlainText] == true) == ((bool?)input[DraftFields.PlainText] == true)
         && ((bool?)input[DraftFields.PlainText] != true || (string?)theirs[DraftFields.Text] == (string?)input[DraftFields.Text])
         && string.Join(",", AddressesOf(theirs["to"]).Select(a => a.Email)) == string.Join(",", AddressesOf(input["to"]).Select(a => a.Email));

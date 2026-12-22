@@ -336,6 +336,8 @@ Zugriff: **public** (keine Anmeldung), **user** (jeder angemeldete Nutzer), **ad
 | `GET /outbox`, `POST /outbox/{id}/cancel`, `POST /outbox/{id}/send-now`, `POST /outbox/adopt` | user | Der Postausgang. `adopt` übernimmt Sendungen, die ein Gerät offline eingereiht hat. |
 | `GET /templates`, `POST /templates`, `PATCH /templates/{id}`, `DELETE /templates/{id}` | user | Vorlagen. |
 | `POST /templates/{id}/use` | user | Frische Kopien der Dateien einer Vorlage für einen Entwurf. |
+| `GET`, `POST /smime`, `PATCH`, `DELETE /smime/{id}` | user | Signaturzertifikate (S/MIME). `POST` erwartet `{data, password}` (die .p12-Datei, base64); `PATCH` erwartet `{signByDefault}`. Entwürfe haben ein optionales `sign`. |
+| `GET /vault/smime` | user | Dasselbe mit privaten Schlüsseln, nur für Geräte-Engines (nie für eine Browser-Sitzung). |
 | `POST /cloud-links` | user | Eine große Datei im OneDrive oder Google Drive des Postfachkontos ablegen und einen Link zum Ansehen erhalten. |
 
 ### Regeln, Warnungen und KI

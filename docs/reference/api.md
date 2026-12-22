@@ -330,6 +330,8 @@ paths start with `/api/v1`.
 | `GET /outbox`, `POST /outbox/{id}/cancel`, `POST /outbox/{id}/send-now`, `POST /outbox/adopt` | user | The outbox; `adopt` takes over sends a device queued offline. |
 | `GET /templates`, `POST /templates`, `PATCH /templates/{id}`, `DELETE /templates/{id}` | user | Templates. |
 | `POST /templates/{id}/use` | user | Fresh copies of a template's files for a draft. |
+| `GET`, `POST /smime`, `PATCH`, `DELETE /smime/{id}` | user | Signing certificates (S/MIME). `POST` takes `{data, password}` (the .p12 file, base64); `PATCH` takes `{signByDefault}`. Drafts carry an optional `sign`. |
+| `GET /vault/smime` | user | The same with private keys, for device engines only (never a browser session). |
 | `POST /cloud-links` | user | Put a large file in the mailbox account's OneDrive or Google Drive and get a view-only link. |
 
 ### Rules, alerts and AI

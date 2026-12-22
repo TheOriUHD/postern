@@ -8,7 +8,7 @@ public class SettingsTests
 {
     private static readonly string[] Sections =
     [
-        "account", "security", "devices", "mailboxes", "identities", "spaces", "tags", "senders", "splits", "templates",
+        "account", "security", "devices", "mailboxes", "identities", "certificates", "spaces", "tags", "senders", "splits", "templates",
         "rules", "rule-activity", "captured", "rule-queue", "notifications", "appearance", "reading", "shortcuts", "ai", "updates", "admin",
     ];
 

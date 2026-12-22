@@ -17,6 +17,7 @@ import (
 	"postern/hub/internal/api"
 	hubcore "postern/hub/internal/core"
 	"postern/hub/internal/httpx"
+	"postern/hub/internal/i18n"
 	"postern/hub/internal/ids"
 	"postern/hub/internal/mail/compose/smimesign"
 	"postern/hub/internal/store"
@@ -122,7 +123,13 @@ func (s *Service) putSMIME(ctx context.Context, userID string, c SMIMECertificat
 }
 
 func (s *Service) handleListSMIME(w http.ResponseWriter, r *http.Request) error {
-	list, err := s.listSMIME(r.Context(), httpx.MustPrincipal(r).UserID)
+	userID := httpx.MustPrincipal(r).UserID
+	if s.client() {
+		if err := s.syncSMIME(r.Context(), userID); err != nil {
+			s.log.Debug("certificate sync", "err", err) // the Hub is away: the copy answers
+		}
+	}
+	list, err := s.listSMIME(r.Context(), userID)
 	if err != nil {
 		return httpx.Internal(err)
 	}
@@ -140,11 +147,11 @@ func (s *Service) handleAddSMIME(w http.ResponseWriter, r *http.Request) error {
 	}
 	data, err := base64.StdEncoding.DecodeString(in.Data)
 	if err != nil || len(data) == 0 || len(data) > maxP12Bytes {
-		return httpx.BadRequest("%s", smimesign.ErrFile)
+		return httpx.BadRequest("%s", i18n.T(s.requestLang(r, p.UserID), smimesign.ErrFile.Error()))
 	}
 	identity, info, err := smimesign.Load(data, in.Password, s.clock.Now())
 	if err != nil {
-		return httpx.BadRequest("%s", err)
+		return httpx.BadRequest("%s", i18n.Translate(s.requestLang(r, p.UserID), err.Error()))
 	}
 	c := SMIMECertificate{
 		ID: ids.New("smime"), Emails: info.Emails, Name: info.Name, Issuer: info.Issuer,
@@ -245,6 +252,11 @@ func (s *Service) handleSMIMEVault(w http.ResponseWriter, r *http.Request) error
 		s.smimeEvent(r, p.UserID, "vault_access", "S/MIME certificates")
 	}
 	return httpx.OK(w, map[string]any{"certificates": out})
+}
+
+func (s *Service) requestLang(r *http.Request, userID string) i18n.Lang {
+	locale, _ := i18n.ForUser(r.Context(), s.d.Settings, s.d.Store.R, userID, i18n.FromRequest(r))
+	return locale.Lang
 }
 
 func (s *Service) smimeEvent(r *http.Request, userID, kind, detail string) {
@@ -364,23 +376,25 @@ func (s *Service) signMessage(ctx context.Context, userID, from string, want *bo
 		}
 	}
 	explicit := want != nil
+	locale, _ := i18n.ForUser(ctx, s.d.Settings, s.d.Store.R, userID, i18n.Device{})
+	fail := func(format string, args ...any) error { return permanentf("%s", i18n.T(locale.Lang, format, args...)) }
 	switch {
 	case cert == nil:
 		if !explicit {
 			return raw, nil
 		}
 		if syncErr != nil {
-			return nil, permanentf("This device doesn't have your certificate yet. Connect to your Hub once, or turn signing off for this message.")
+			return nil, fail("This device doesn't have your certificate yet. Connect to your Hub once, or turn signing off for this message.")
 		}
-		return nil, permanentf("There is no certificate for %s. Add one in Settings, or turn signing off for this message.", from)
+		return nil, fail("There is no certificate for %s. Add one in Settings, or turn signing off for this message.", from)
 	case !explicit && (!cert.SignByDefault || cert.Expired):
 		return raw, nil
 	case cert.Expired:
-		return nil, permanentf("Your certificate for %s has expired. Add the new one in Settings, or turn signing off for this message.", from)
+		return nil, fail("Your certificate for %s has expired. Add the new one in Settings, or turn signing off for this message.", from)
 	}
 	identity, err := s.openSMIME(ctx, userID, cert.ID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, permanentf("Your certificate changed while this was being sent. Send it again.")
+		return nil, fail("Your certificate changed while this was being sent. Send it again.")
 	}
 	if err != nil {
 		return nil, err

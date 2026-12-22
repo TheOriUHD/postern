@@ -161,8 +161,11 @@ IMAP-Postfach. Siehe [Microsoft](providers/microsoft.md) und [IMAP](providers/im
 
 Bei empfangener Mail ja: Postern prüft OpenPGP- und S/MIME-Signaturen und zeigt neben dem
 Absender ein Kennzeichen (siehe [Signierte Nachrichten](using/reading.md#signierte-nachrichten)).
-Signieren, verschlüsseln oder entschlüsseln kann es nicht: Deine eigenen Nachrichten gehen
-unsigniert raus, und verschlüsselte Nachrichten lassen sich in Postern nicht lesen.
+Deine eigene Mail kann Postern mit S/MIME signieren:
+Füge dein Zertifikat einmal hinzu, und jedes Gerät und das Web signieren damit (siehe
+[Eigene Mail signieren](using/compose.md#eigene-mail-signieren)). Mit PGP signieren,
+verschlüsseln oder entschlüsseln kann es nicht; verschlüsselte Nachrichten lassen sich in
+Postern also nicht lesen.
 
 ### Kann Postern Kalender und Kontakte?
 

@@ -75,6 +75,13 @@ running). **Done differently** = native, but a different path than the web, with
 | Signature: rich text editor (bold, italic, underline, link, list), Save / Revert | Done |
 | Add an address (alias), make default, delete | Done |
 
+### Digital signatures (S/MIME)
+
+| Web feature | Mac |
+| --- | --- |
+| Add a .p12/.pfx file with its password; list, "Sign my messages", remove; expiry warnings | Done |
+| "Signed" toggle in the composer when the From address has a certificate | Done |
+
 ### Spaces, Tags, Split inbox, Templates
 | Option | Status |
 |---|---|

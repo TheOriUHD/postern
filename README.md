@@ -68,6 +68,7 @@ It is not a mail server. It hosts no addresses and receives no SMTP. Your mail s
 - **Snooze, follow-up reminders, send later, undo send, templates**. Send later and snooze run on the Hub, so your devices can be off.
 - **Keyboard first**, with a command palette.
 - **One-click unsubscribe**, and a list of all your subscriptions.
+- **S/MIME signing**: add your certificate once, and every device and the web sign with it.
 - **Signature checks** (OpenPGP and S/MIME), phishing reports and tracking removed from links.
 
 </td>

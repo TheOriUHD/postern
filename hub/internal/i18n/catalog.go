@@ -44,6 +44,17 @@ var catalogs = map[Lang]map[string]string{
 		"Rule mail is paused":            "E-Mails aus Regeln sind pausiert",
 		"Rule mail needs your attention": "E-Mails aus Regeln brauchen deine Aufmerksamkeit",
 
+		// ── signing certificates (compose/smime.go, compose/smimesign) ──
+		"That password doesn't open this certificate file.":                                                              "Mit diesem Passwort lässt sich die Zertifikatsdatei nicht öffnen.",
+		"This isn't a certificate file Postern can read. Choose the .p12 or .pfx file that contains your private key.":   "Diese Zertifikatsdatei kann Postern nicht lesen. Wähle die .p12- oder .pfx-Datei mit deinem privaten Schlüssel.",
+		"This certificate has no email address, so it can't sign mail.":                                                  "Dieses Zertifikat enthält keine E-Mail-Adresse und kann deshalb keine E-Mails signieren.",
+		"This certificate isn't meant for signing email.":                                                                "Dieses Zertifikat ist nicht zum Signieren von E-Mails gedacht.",
+		"This certificate has expired.":                                                                                  "Dieses Zertifikat ist abgelaufen.",
+		"This device doesn't have your certificate yet. Connect to your Hub once, or turn signing off for this message.": "Dieses Gerät hat dein Zertifikat noch nicht. Verbinde dich einmal mit deinem Hub oder schalte das Signieren für diese Nachricht aus.",
+		"There is no certificate for %s. Add one in Settings, or turn signing off for this message.":                     "Für %s gibt es kein Zertifikat. Füge in den Einstellungen eines hinzu oder schalte das Signieren für diese Nachricht aus.",
+		"Your certificate for %s has expired. Add the new one in Settings, or turn signing off for this message.":        "Dein Zertifikat für %s ist abgelaufen. Füge in den Einstellungen das neue hinzu oder schalte das Signieren für diese Nachricht aus.",
+		"Your certificate changed while this was being sent. Send it again.":                                             "Dein Zertifikat hat sich beim Senden geändert. Sende die Nachricht noch einmal.",
+
 		// ── security warnings (mail/phish) ──
 		"Replies to this message go to %s, not to the sender's address %s.":                   "Antworten auf diese Nachricht gehen an %s, nicht an die Adresse des Absenders %s.",
 		"This is the first message from %s. Be careful with links and attachments.":           "Das ist die erste Nachricht von %s. Sei vorsichtig mit Links und Anhängen.",

@@ -23,6 +23,8 @@ export interface DraftFields {
   referencesHeader?: string[];
   /** Ask the recipients for a read receipt (capability "readReceipts"). */
   requestReadReceipt?: boolean;
+  /** Signing, only once the person chose it (docs/dev/SMIME.md). */
+  sign?: boolean;
 }
 
 export interface LocalDraftCopy {

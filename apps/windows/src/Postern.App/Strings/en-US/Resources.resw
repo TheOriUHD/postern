@@ -10229,4 +10229,103 @@ Click to preview · right-click to save · drag to a folder</value>
   <data name="MailPage_ListAccountButton.ToolTipService.ToolTip" xml:space="preserve">
     <value>Show one account or all accounts</value>
   </data>
+  <data name="Compose_Signed" xml:space="preserve">
+    <value>Signed</value>
+  </data>
+  <data name="Compose_SignedOnTip" xml:space="preserve">
+    <value>This message is signed, so people can tell it really comes from you</value>
+  </data>
+  <data name="Compose_SignedOffTip" xml:space="preserve">
+    <value>This message is not signed</value>
+  </data>
+  <data name="Compose_SignedExpiredTip" xml:space="preserve">
+    <value>Your certificate for this address has expired. Add the new one in Settings.</value>
+  </data>
+  <data name="SettingsNav_Certificates" xml:space="preserve">
+    <value>Digital signatures</value>
+  </data>
+  <data name="SettingsNav_Certificates_Keywords" xml:space="preserve">
+    <value>digital signature smime certificate sign p12 pfx</value>
+  </data>
+  <data name="Signing_Title" xml:space="preserve">
+    <value>Digital signatures</value>
+  </data>
+  <data name="Signing_Description" xml:space="preserve">
+    <value>A digital signature shows the people you write to that a message is really from you. Add your certificate once, and it works on all your devices.</value>
+  </data>
+  <data name="Signing_What" xml:space="preserve">
+    <value>your certificates</value>
+  </data>
+  <data name="Signing_Empty" xml:space="preserve">
+    <value>Add your certificate once, and your messages are signed on all your devices.</value>
+  </data>
+  <data name="Signing_AddTitle" xml:space="preserve">
+    <value>Add a certificate</value>
+  </data>
+  <data name="Signing_AddHint" xml:space="preserve">
+    <value>The file usually ends in .p12 or .pfx and comes from whoever issued your certificate. A new one for the same address replaces the old one.</value>
+  </data>
+  <data name="Signing_File" xml:space="preserve">
+    <value>Certificate file</value>
+  </data>
+  <data name="Signing_NoFile" xml:space="preserve">
+    <value>No file chosen</value>
+  </data>
+  <data name="Signing_ChooseFile" xml:space="preserve">
+    <value>Choose file…</value>
+  </data>
+  <data name="Signing_Password" xml:space="preserve">
+    <value>Password of the file</value>
+  </data>
+  <data name="Signing_PasswordHint" xml:space="preserve">
+    <value>Used once to open the file. It is not saved.</value>
+  </data>
+  <data name="Signing_Add" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="Signing_Added" xml:space="preserve">
+    <value>Certificate added for {0}</value>
+  </data>
+  <data name="Signing_TooLarge" xml:space="preserve">
+    <value>That file is too large to be a certificate.</value>
+  </data>
+  <data name="Signing_Details" xml:space="preserve">
+    <value>{0} · issued by {1} · valid until {2}</value>
+  </data>
+  <data name="Signing_Sign" xml:space="preserve">
+    <value>Sign my messages</value>
+  </data>
+  <data name="Signing_SignName" xml:space="preserve">
+    <value>Sign my messages from {0}</value>
+  </data>
+  <data name="Signing_Remove" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="Signing_RemoveName" xml:space="preserve">
+    <value>Remove the certificate for {0}</value>
+  </data>
+  <data name="Signing_RemoveTitle" xml:space="preserve">
+    <value>Remove the certificate for {0}?</value>
+  </data>
+  <data name="Signing_RemoveBody" xml:space="preserve">
+    <value>Your messages are no longer signed, on any of your devices. To sign again, add the file once more.</value>
+  </data>
+  <data name="Signing_Removed" xml:space="preserve">
+    <value>Certificate removed</value>
+  </data>
+  <data name="Signing_ExpiredTitle" xml:space="preserve">
+    <value>Certificate expired</value>
+  </data>
+  <data name="Signing_Expired" xml:space="preserve">
+    <value>It expired on {0}, so your messages are not signed. Add your new certificate below.</value>
+  </data>
+  <data name="Signing_ExpiresSoonTitle" xml:space="preserve">
+    <value>Certificate expires soon</value>
+  </data>
+  <data name="Signing_ExpiresSoon" xml:space="preserve">
+    <value>It is valid until {0}. Get a new one and add it here before then.</value>
+  </data>
+  <data name="Compose_NotSigned" xml:space="preserve">
+    <value>Not signed</value>
+  </data>
 </root>

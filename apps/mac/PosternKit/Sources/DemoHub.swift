@@ -21,6 +21,8 @@ public final class DemoHub: @unchecked Sendable {
     var importJobs: [String: Object] = [:]
     private let contacts: Any
     private var drafts: [Object] = []
+    /// S/MIME certificates added or removed in the demo.
+    private lazy var certificates: [Object] = demoCertificates()
     /// Files added to drafts in the demo: kept in memory only.
     private var uploads: [String: (meta: Object, data: Data)] = [:]
     private var cursor: Int64
@@ -233,6 +235,23 @@ public final class DemoHub: @unchecked Sendable {
             bootstrap["identities"] = all
             cursor += 1
             return ok(all[i])
+        case ("GET", "smime", 1): return ok(["certificates": certificates])
+        case ("POST", "smime", 1):
+            guard !(body["data"] as? String ?? "").isEmpty else { return fail(400, "invalid", "This isn’t a certificate file (.p12 or .pfx).") }
+            // Pretends: the file is not opened.
+            let added = demoCertificate(id: "smime_demo\(cursor)")
+            certificates = [added]
+            cursor += 1
+            return ok(["certificate": added])
+        case ("PATCH", "smime", 2):
+            guard let i = certificates.firstIndex(where: { $0["id"] as? String == path[1] }) else { return fail(404, "not_found", "Certificate not found.") }
+            if let on = body["signByDefault"] as? Bool { certificates[i]["signByDefault"] = on }
+            cursor += 1
+            return ok(["certificate": certificates[i]])
+        case ("DELETE", "smime", 2):
+            certificates.removeAll { $0["id"] as? String == path[1] }
+            cursor += 1
+            return ok([String: Any]())
         case ("GET", "devices", 1): return ok(["devices": [bootstrap["device"] ?? [:]]])
         case ("GET", "drafts", 1): return ok(["drafts": drafts])
         case ("POST", "drafts", 1), ("PUT", "drafts", 2), ("PATCH", "drafts", 2):
@@ -999,6 +1018,19 @@ public final class DemoHub: @unchecked Sendable {
             return (mine.first { $0["isDefault"] as? Bool == true } ?? mine.first)?["id"] as? String
         }
         return nil
+    }
+
+    /// One certificate for the demo's own address, so signing can be seen.
+    private func demoCertificates() -> [Object] { [demoCertificate(id: "smime_demo")] }
+
+    private func demoCertificate(id: String) -> Object {
+        let identities = bootstrap["identities"] as? [Object] ?? []
+        let me = identities.first { $0["isDefault"] as? Bool == true } ?? identities.first
+        let now = Date()
+        return ["id": id, "emails": [me?["email"] as? String ?? "demo@example.com"], "name": me?["name"] as? String ?? "Demo",
+                "issuer": "Demo Certificate Authority", "notBefore": APIJSON.formatDate(now.addingTimeInterval(-30 * 86400)),
+                "notAfter": APIJSON.formatDate(now.addingTimeInterval(335 * 86400)), "expired": false, "signByDefault": true,
+                "fingerprint": "demo"]
     }
 
     private func save(template input: Object, id: String?) -> Object {

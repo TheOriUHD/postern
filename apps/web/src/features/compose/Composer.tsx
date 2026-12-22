@@ -1,7 +1,7 @@
 import { checkRecipients, domainOf, htmlToText, plainSignature, type RecipientCheck } from "@postern/core";
 import type { Address, ID, Identity, Template } from "@postern/protocol";
 import type { Editor } from "@tiptap/react";
-import { Archive, BellRing, Building2, Check, ChevronDown, EyeOff, Info, Link2, MailCheck, Users, Clock, FileText, Maximize2, Minimize2, Minus, MoreHorizontal, Paperclip, Pencil, PenLine, Send, Sparkles, Trash2, TriangleAlert, Type, X } from "lucide-react";
+import { Archive, BellRing, Building2, Check, ChevronDown, EyeOff, Info, Link2, MailCheck, Users, Clock, FileText, Maximize2, Minimize2, Minus, MoreHorizontal, Paperclip, Pencil, PenLine, Send, ShieldCheck, ShieldOff, Sparkles, Trash2, TriangleAlert, Type, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { useCollection, useDateFormat, useHasCapability, useMyEmails, useSettings, useSingleton, useSorted } from "../../app/hooks";
@@ -19,6 +19,7 @@ import { hasFormatting, toPlainText } from "./composeHtml";
 import { RecipientField, type RecipientHandle } from "./Recipients";
 import { useShownSignature } from "./signaturePictures";
 import { identitySignatures } from "./signatures";
+import { certificateFor, useCertificates } from "./certificates";
 import { bodyHasContent, type ComposeSession, type EditorPort, type SessionView } from "./session";
 import { dropCompose, sessionFor, setComposeNotifier, updateCompose, type ComposeWindow } from "./store";
 import { WhenPicker } from "./WhenPicker";
@@ -161,6 +162,7 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
   const readReceiptsCap = useHasCapability("readReceipts");
   const templateFilesCap = useHasCapability("templateAttachments");
   const cloudLinksCap = useHasCapability("cloudLinks");
+  const certificates = useCertificates();
 
   const rootRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<EditorHandle | null>(null);
@@ -193,6 +195,10 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
   const identity = identities.find((i) => i.id === fields.identityId);
   const mb = identity ? mailboxes.get(identity.mailboxId) : undefined;
   const busy = v.phase !== "editing";
+  // Shown only where signing means something: the sender has a certificate, or this draft asks to be signed.
+  const certificate = certificateFor(certificates, identity?.email);
+  const showSign = (!!certificate && !certificate.expired) || fields.sign === true;
+  const signed = fields.sign ?? certificate?.signByDefault ?? false;
   const myEmails = useMyEmails();
 
   // Who it goes to: people outside the organisation, Reply all to many, Bcc hints (Settings → Reading & sending).
@@ -936,6 +942,13 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
               }
             />
           </Popover>
+          {showSign && (
+            <Tip label={signed ? t("Recipients can check that this message is really from you") : t("This message is sent without your digital signature")} side="top">
+              <button type="button" role="switch" aria-checked={signed} aria-label={t("Signed")} className={cx("btn btn-ghost btn-sm composer-sign", signed && "is-on")} onClick={() => session.setSign(!signed)} disabled={busy}>
+                {signed ? <ShieldCheck aria-hidden /> : <ShieldOff aria-hidden />} <span className="composer-sign-label">{signed ? t("Signed") : t("Not signed")}</span>
+              </button>
+            </Tip>
+          )}
           <span className="composer-foot-gap" />
           {inline && (
             <span className={cx("composer-save", v.save === "error" && "is-error")} role="status">

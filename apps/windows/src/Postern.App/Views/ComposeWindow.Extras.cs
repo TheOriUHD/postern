@@ -219,6 +219,7 @@ public sealed partial class ComposeWindow
         if (_inReplyToHeader is not null) fields["inReplyToHeader"] = _inReplyToHeader;
         if (_references is { Count: > 0 }) fields["referencesHeader"] = new JsonArray(_references.Select(r => (JsonNode)r).ToArray());
         AddReceiptField(fields);
+        Signing.Write(fields, _sign);
         var copy = new JsonObject
         {
             ["v"] = 1,
@@ -273,6 +274,7 @@ public sealed partial class ComposeWindow
         _references = (f["referencesHeader"] as JsonArray)?.Select(x => (string?)x).OfType<string>().ToList();
         _includeOriginalAttachments = (bool?)f["includeOriginalAttachments"] == true;
         ReadReceiptFrom(f);
+        _sign = Signing.Read(f);
         _attachments.Clear();
         foreach (var u in (f["attachments"] as JsonArray ?? []).OfType<JsonObject>())
             _attachments.Add(new Upload((string?)u["id"] ?? "", (string?)u["filename"] ?? "", (string?)u["contentType"] ?? "", (long?)u["size"] ?? 0, (string?)u["contentId"]));

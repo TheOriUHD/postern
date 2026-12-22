@@ -10000,4 +10000,103 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="MailPage_ListAccountButton.ToolTipService.ToolTip" xml:space="preserve">
     <value>Ein Konto oder alle Konten zeigen</value>
   </data>
+  <data name="Compose_Signed" xml:space="preserve">
+    <value>Signiert</value>
+  </data>
+  <data name="Compose_SignedOnTip" xml:space="preserve">
+    <value>Diese Nachricht wird signiert, damit man erkennt, dass sie wirklich von dir ist</value>
+  </data>
+  <data name="Compose_SignedOffTip" xml:space="preserve">
+    <value>Diese Nachricht wird nicht signiert</value>
+  </data>
+  <data name="Compose_SignedExpiredTip" xml:space="preserve">
+    <value>Dein Zertifikat für diese Adresse ist abgelaufen. Füge in den Einstellungen das neue hinzu.</value>
+  </data>
+  <data name="SettingsNav_Certificates" xml:space="preserve">
+    <value>Digitale Signaturen</value>
+  </data>
+  <data name="SettingsNav_Certificates_Keywords" xml:space="preserve">
+    <value>smime digitale signatur zertifikat signieren p12 pfx</value>
+  </data>
+  <data name="Signing_Title" xml:space="preserve">
+    <value>Digitale Signaturen</value>
+  </data>
+  <data name="Signing_Description" xml:space="preserve">
+    <value>Eine digitale Signatur zeigt den Empfängern, dass eine Nachricht wirklich von dir stammt. Füge dein Zertifikat einmal hinzu, und es funktioniert auf all deinen Geräten.</value>
+  </data>
+  <data name="Signing_What" xml:space="preserve">
+    <value>deine Zertifikate</value>
+  </data>
+  <data name="Signing_Empty" xml:space="preserve">
+    <value>Füge dein Zertifikat einmal hinzu, und deine Nachrichten werden auf allen deinen Geräten signiert.</value>
+  </data>
+  <data name="Signing_AddTitle" xml:space="preserve">
+    <value>Zertifikat hinzufügen</value>
+  </data>
+  <data name="Signing_AddHint" xml:space="preserve">
+    <value>Die Datei endet meist auf .p12 oder .pfx und kommt von der Stelle, die dein Zertifikat ausgestellt hat. Ein neues für dieselbe Adresse ersetzt das alte.</value>
+  </data>
+  <data name="Signing_File" xml:space="preserve">
+    <value>Zertifikatsdatei</value>
+  </data>
+  <data name="Signing_NoFile" xml:space="preserve">
+    <value>Keine Datei ausgewählt</value>
+  </data>
+  <data name="Signing_ChooseFile" xml:space="preserve">
+    <value>Datei auswählen…</value>
+  </data>
+  <data name="Signing_Password" xml:space="preserve">
+    <value>Passwort der Datei</value>
+  </data>
+  <data name="Signing_PasswordHint" xml:space="preserve">
+    <value>Wird einmal zum Öffnen der Datei verwendet und nicht gespeichert.</value>
+  </data>
+  <data name="Signing_Add" xml:space="preserve">
+    <value>Hinzufügen</value>
+  </data>
+  <data name="Signing_Added" xml:space="preserve">
+    <value>Zertifikat für {0} hinzugefügt</value>
+  </data>
+  <data name="Signing_TooLarge" xml:space="preserve">
+    <value>Diese Datei ist zu groß für ein Zertifikat.</value>
+  </data>
+  <data name="Signing_Details" xml:space="preserve">
+    <value>{0} · ausgestellt von {1} · gültig bis {2}</value>
+  </data>
+  <data name="Signing_Sign" xml:space="preserve">
+    <value>Meine Nachrichten signieren</value>
+  </data>
+  <data name="Signing_SignName" xml:space="preserve">
+    <value>Meine Nachrichten von {0} signieren</value>
+  </data>
+  <data name="Signing_Remove" xml:space="preserve">
+    <value>Entfernen</value>
+  </data>
+  <data name="Signing_RemoveName" xml:space="preserve">
+    <value>Zertifikat für {0} entfernen</value>
+  </data>
+  <data name="Signing_RemoveTitle" xml:space="preserve">
+    <value>Zertifikat für {0} entfernen?</value>
+  </data>
+  <data name="Signing_RemoveBody" xml:space="preserve">
+    <value>Deine Nachrichten werden auf keinem deiner Geräte mehr signiert. Zum erneuten Signieren fügst du die Datei wieder hinzu.</value>
+  </data>
+  <data name="Signing_Removed" xml:space="preserve">
+    <value>Zertifikat entfernt</value>
+  </data>
+  <data name="Signing_ExpiredTitle" xml:space="preserve">
+    <value>Zertifikat abgelaufen</value>
+  </data>
+  <data name="Signing_Expired" xml:space="preserve">
+    <value>Es ist am {0} abgelaufen, deine Nachrichten werden daher nicht signiert. Füge unten dein neues Zertifikat hinzu.</value>
+  </data>
+  <data name="Signing_ExpiresSoonTitle" xml:space="preserve">
+    <value>Zertifikat läuft bald ab</value>
+  </data>
+  <data name="Signing_ExpiresSoon" xml:space="preserve">
+    <value>Es ist bis {0} gültig. Besorge rechtzeitig ein neues und füge es hier hinzu.</value>
+  </data>
+  <data name="Compose_NotSigned" xml:space="preserve">
+    <value>Nicht signiert</value>
+  </data>
 </root>

@@ -383,6 +383,16 @@ struct ComposeSheet: View {
                 .accessibilityLabel("From")
                 .accessibilityValue(model.identity?.label ?? "")
                 Spacer(minLength: 0)
+                if model.offersSigning {
+                    Toggle("Signed", systemImage: model.isSigned ? "checkmark.seal.fill" : "seal", isOn: $model.isSigned)
+                        .toggleStyle(.button)
+                        .controlSize(.small)
+                        .font(.footnote)
+                        .labelStyle(.titleAndIcon)
+                        .fixedSize()
+                        .accessibilityHint("Digitally sign this message with your certificate")
+                        .accessibilityIdentifier("compose.signed")
+                }
             }
             .padding(.vertical, 12)
             if let hint = model.smartFromHint {

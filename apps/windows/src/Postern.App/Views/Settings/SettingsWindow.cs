@@ -373,6 +373,7 @@ public sealed class SettingsWindow : Window
         "devices" => new DevicesPage(ctx),
         "mailboxes" => new MailboxesPage(ctx),
         "identities" => new IdentitiesPage(ctx),
+        "certificates" => new SigningPage(ctx),
         "spaces" => new SpacesPage(ctx),
         "tags" => new TagsPage(ctx),
         "senders" => new SendersPage(ctx),

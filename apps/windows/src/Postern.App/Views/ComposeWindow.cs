@@ -498,6 +498,10 @@ public sealed partial class ComposeWindow
         Id(_from, "ComposeFrom", Loc.Get("Compose_From"));
         Grid.SetColumn(_from, 1);
         fromRow.Children.Add(_from);
+        fromRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var signed = BuildSignedToggle();
+        Grid.SetColumn(signed, 2);
+        fromRow.Children.Add(signed);
         Add(fromRow);
         Add(Divider());
         Add(_recipNotes);

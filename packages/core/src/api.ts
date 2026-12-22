@@ -124,6 +124,8 @@ import {
   type SendRequest,
   type SessionInfo,
   type Settings,
+  type SmimeCertificate,
+  type AddSmimeCertificateRequest,
   type SetupRequest,
   type Space,
   type SpaceInput,
@@ -847,6 +849,14 @@ export class ApiClient {
    */
   readonly vault = {
     mailboxes: () => this.get<{ mailboxes: VaultMailbox[] }>("/vault/mailboxes", undefined, { retries: 0 }),
+  };
+
+  /** Signing certificates (docs/dev/SMIME.md). Opening the file can take the Hub a moment. */
+  readonly smime = {
+    list: () => this.get<{ certificates: SmimeCertificate[] }>("/smime"),
+    add: (req: AddSmimeCertificateRequest) => this.post<{ certificate: SmimeCertificate }>("/smime", req, { timeoutMs: 60_000 }),
+    update: (id: ID, patch: { signByDefault: boolean }) => this.patch<{ certificate: SmimeCertificate }>(`/smime/${enc(id)}`, patch),
+    remove: (id: ID) => this.del(`/smime/${enc(id)}`),
   };
 
   readonly tags = {

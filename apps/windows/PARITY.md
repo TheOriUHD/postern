@@ -28,9 +28,9 @@ Notes that apply to every item:
 | 4. Compose | 29 | 58 | 0 | 0 |
 | 5. Search | 7 | 33 | 0 | 0 |
 | 6. Palette and shortcuts | 8 | 57 | 0 | 0 |
-| 7. Settings | 24 | 155 | 4 | 1 |
+| 7. Settings | 24 | 159 | 4 | 1 |
 | 8. Notifications and everything else | 21 | 34 | 1 | 8 |
-| **Total (662)** | **212** | **435** | **6** | **9** |
+| **Total (666)** | **212** | **439** | **6** | **9** |
 
 How the markers were checked:
 
@@ -668,6 +668,13 @@ How the markers were checked:
 - [~] New space / Edit dialog: name, colour (colour picker), mailbox multi-select — features/settings/Spaces.tsx — POST /spaces, PATCH /spaces/{id} — Built; not run.
 - [~] Delete space with confirm — features/settings/Spaces.tsx — DELETE /spaces/{id} — Built; not run.
 - [ ] Space `icon` field exists in the protocol (no UI control found in the web app) — packages/protocol/src/index.ts — POST /spaces — No control on Windows either, same as the web.
+
+### 7.7a Signing certificates (docs/dev/SMIME.md)
+
+- [~] Add a .p12 / .pfx file with its password; the Hub's error shown as it is — features/settings/Certificates.tsx — POST /smime — SigningTests (route); not run in the app
+- [~] List with address, name, issuer, valid until; warning from 30 days before expiry and when expired; empty state — features/settings/Certificates.tsx — GET /smime
+- [~] "Sign my messages" switch and remove with confirm — features/settings/Certificates.tsx — PATCH / DELETE /smime/{id}
+- [~] "Signed" toggle next to From, only for an address with a certificate; `sign` saved with the draft only when changed — features/compose/Composer.tsx — drafts `sign` — SigningTests
 
 ### 7.8 Tags
 

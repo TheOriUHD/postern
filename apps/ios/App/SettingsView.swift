@@ -245,6 +245,11 @@ struct SettingsView: View {
                 } label: {
                     Label("Addresses & Signatures", systemImage: "signature")
                 }
+                NavigationLink {
+                    SigningSettings(api: model.store.api)
+                } label: {
+                    Label("Digital Signatures", systemImage: "checkmark.seal")
+                }
                 if !session.isDemo {
                     NavigationLink {
                         RulesSettingsList(model: model)
@@ -586,7 +591,7 @@ private struct LanguageSettingsSection: View {
                     Text(verbatim: Self.name(model.account.language)).tag(model.account.language)
                 }
             }
-            Picker("Language on this iPhone", selection: Binding(get: { language.local }, set: { language.setLocal($0) })) {
+            Picker("Language on this device", selection: Binding(get: { language.local }, set: { language.setLocal($0) })) {
                 Text("Same as your account").tag(AppLanguageResolver.followAccount)
                 Text("System").tag(AppLanguageResolver.system)
                 Text(verbatim: "English").tag("en")
@@ -596,7 +601,7 @@ private struct LanguageSettingsSection: View {
             if language.needsRestart {
                 Text("Takes effect when you restart Postern.")
             } else {
-                Text("For all your devices. This iPhone can use another language.")
+                Text("For all your devices. This device can use another language.")
             }
         }
     }

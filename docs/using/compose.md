@@ -112,6 +112,26 @@ In the composer the signature appears under your text, after a dash. Two buttons
 
 Switching the From address switches the signature too.
 
+## Signing your mail
+
+A digital signature (S/MIME) shows the people you write to that a message is really from you and
+was not changed on the way. It does not encrypt anything.
+
+1. Get an email certificate for your address from a certificate provider. You get a `.p12` or
+   `.pfx` file and a password.
+2. On any device, or the web, open **Settings → Digital signatures**, add the file and type the
+   password.
+
+That is all. Mail from that address is now signed wherever you write it, also when it is sent
+later. A **Signed** switch next to **From** turns signing off for one message.
+
+- Your Hub keeps the certificate encrypted and passes it to the apps you signed in to, so they
+  can sign even when the Hub is unreachable.
+- When a certificate expires, add the new one; it replaces the old one.
+- Apple Mail, Outlook and Thunderbird show the signature. Personal Gmail usually shows it only as
+  an attachment named `smime.p7s`. Mailing lists that add a footer can make it show as broken.
+- Reactions, read receipts, automatic replies and mail sent by rules are not signed.
+
 ## Attachments
 
 Attach files in any of these ways:

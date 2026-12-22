@@ -151,9 +151,10 @@ your Exchange server has IMAP and SMTP turned on, connect it as an IMAP mailbox.
 ### Does Postern support PGP or S/MIME?
 
 For received mail, yes: Postern checks OpenPGP and S/MIME signatures and shows a badge next to
-the sender (see [Signed messages](using/reading.md#signed-messages)). It can't sign, encrypt or
-decrypt mail, so your own messages go out unsigned and encrypted messages can't be read in
-Postern.
+the sender (see [Signed messages](using/reading.md#signed-messages)). It can also sign your own mail with S/MIME:
+add your certificate once and every device and the web sign with it (see
+[Signing your mail](using/compose.md#signing-your-mail)). It can't sign with PGP, encrypt or
+decrypt, so encrypted messages can't be read in Postern.
 
 ### Does Postern do calendars and contacts?
 
