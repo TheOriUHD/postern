@@ -10,6 +10,9 @@
 # codes, and the Hubs log what they need without mail content.
 {
 	email {$ACME_EMAIL:plus@posternmail.app}
+	# The admin API can rewrite this config, and customer Hubs run on this
+	# machine: a socket only caddy (and root) can open, not a local port.
+	admin unix//run/caddy/admin.sock
 	on_demand_tls {
 		ask http://127.0.0.1:8790/internal/caddy/ask
 	}

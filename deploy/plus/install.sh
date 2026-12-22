@@ -6,6 +6,7 @@
 # Usage (as root, from the unpacked bundle):
 #   ./install.sh [--plus-host plus.posternmail.app] [--hub-domain hub.posternmail.app] [--webmail-host webmail.posternmail.app]
 #                [--acme-email plus@posternmail.app] [--no-firewall] [--no-caddy-repo]
+#                [--no-ssh-hardening]
 #
 # What it does:
 #   - packages: caddy (official repo), ufw, unattended-upgrades, polkitd, sqlite3, restic
@@ -17,6 +18,7 @@
 #     /etc/systemd/journald.conf.d/postern-plus.conf, /etc/postern-plus/{plus.env,hubs/}
 #   - backups: postern-plus-backup.timer (restic, nightly) once /etc/postern-plus/backup.env exists
 #   - firewall: SSH, 80, 443 only
+#   - SSH: keys only (when a key is installed), and fail2ban for repeated attempts
 #   - restarts postern-plus (Hubs keep running; it restarts them only after an upgrade
 #     of postern-hub, one by one) and reloads Caddy
 set -euo pipefail
@@ -28,6 +30,7 @@ webmail_host="webmail.posternmail.app"
 acme_email="plus@posternmail.app"
 firewall=1
 caddy_repo=1
+ssh_hardening=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --plus-host) plus_host="$2"; shift 2 ;;
@@ -36,7 +39,8 @@ while [ $# -gt 0 ]; do
     --acme-email) acme_email="$2"; shift 2 ;;
     --no-firewall) firewall=0; shift ;;
     --no-caddy-repo) caddy_repo=0; shift ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    --no-ssh-hardening) ssh_hardening=0; shift ;;
+    -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -57,7 +61,7 @@ say "Packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq ca-certificates curl gnupg debian-keyring debian-archive-keyring apt-transport-https \
-  ufw unattended-upgrades polkitd sqlite3 restic >/dev/null
+  ufw unattended-upgrades polkitd sqlite3 restic fail2ban python3-systemd >/dev/null
 if [ "$caddy_repo" = 1 ] && [ ! -f /etc/apt/sources.list.d/caddy-stable.list ]; then
   curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/gpg.key | gpg --dearmor --yes -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
   curl -fsSL https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt > /etc/apt/sources.list.d/caddy-stable.list
@@ -133,6 +137,9 @@ Environment=ACME_EMAIL=${acme_email}
 # Caddy passes unlock requests on, so the same applies to it.
 MemorySwapMax=0
 LimitCORE=0
+# For the admin socket (see the Caddyfile).
+RuntimeDirectory=caddy
+RuntimeDirectoryMode=0750
 CONF
 systemctl daemon-reload
 for u in postern-plus.service postern-hub@.service; do
@@ -150,6 +157,48 @@ if [ "$firewall" = 1 ]; then
   ufw allow 443/tcp >/dev/null
   ufw allow 443/udp >/dev/null
   ufw --force enable >/dev/null
+fi
+
+if [ "$ssh_hardening" = 1 ]; then
+  say "SSH and fail2ban"
+  # Password logins go off only when a key is there to get back in with.
+  keys=/root/.ssh/authorized_keys
+  if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then
+    keys="$(getent passwd "$SUDO_USER" | cut -d: -f6)/.ssh/authorized_keys"
+  fi
+  if grep -qE '^[^#]*(ssh-|ecdsa-|sk-)' "$keys" 2>/dev/null; then
+    cat > /etc/ssh/sshd_config.d/00-postern-hardening.conf <<CONF
+# Key-only SSH. Undo: delete this file, then: systemctl reload ssh
+PermitRootLogin prohibit-password
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+X11Forwarding no
+MaxAuthTries 4
+LoginGraceTime 30
+CONF
+    if sshd -t; then systemctl reload ssh; else rm /etc/ssh/sshd_config.d/00-postern-hardening.conf; die "sshd refuses the hardened config"; fi
+  else
+    echo "   warning: no SSH key in $keys, password logins stay on. Add a key and run install.sh again."
+  fi
+  banaction=""
+  [ "$firewall" = 1 ] && banaction="banaction = ufw"
+  cat > /etc/fail2ban/jail.d/postern.local <<CONF
+# Unban: fail2ban-client set sshd unbanip <ip>
+[DEFAULT]
+$banaction
+bantime = 1h
+bantime.increment = true
+bantime.maxtime = 1w
+findtime = 10m
+maxretry = 5
+
+[sshd]
+enabled = true
+backend = systemd
+CONF
+  systemctl enable fail2ban >/dev/null 2>&1
+  systemctl restart fail2ban
 fi
 
 say "Services"
