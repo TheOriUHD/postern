@@ -60,6 +60,11 @@ func fileSize(path string) int64 {
 }
 
 func dirSize(dir string) int64 {
+	// WalkDir doesn't enter a linked folder, and a hosted Hub's data folder is
+	// one (systemd puts it under /var/lib/private).
+	if real, err := filepath.EvalSymlinks(dir); err == nil {
+		dir = real
+	}
 	var total int64
 	_ = filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
 		if err != nil {
