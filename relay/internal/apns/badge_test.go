@@ -13,7 +13,7 @@ func TestBadgeOnlyPayload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := `"aps":{"badge":4977}`; !contains(string(body), want) || pushType != "alert" || priority != "5" {
+	if want := `"aps":{"badge":4977,"content-available":1}`; !contains(string(body), want) || pushType != "alert" || priority != "10" {
 		t.Fatalf("body %s, type %s, priority %s", body, pushType, priority)
 	}
 }

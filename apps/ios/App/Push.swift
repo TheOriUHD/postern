@@ -114,19 +114,64 @@ final class PushCenter {
     func dismissStale(_ store: MailStore, onDevice: Bool) async {
         guard store.loaded, store.connection == .online else { return }
         let center = UNUserNotificationCenter.current()
-        let delivered = await center.deliveredNotifications().compactMap { n -> (String, ID?, Date)? in
+        let delivered = await center.deliveredNotifications().compactMap { n -> (String, MailTarget, Date)? in
             guard let t = MailTarget(userInfo: n.request.content.userInfo) else { return nil }
-            return (n.request.identifier, t.threadId, n.date)
+            return (n.request.identifier, t, n.date)
         }
         let nothingUnread = store.counts.unread(view: "inbox") == 0
-        let stale = delivered.filter { _, thread, date in
-            // Too new to judge: this device may not have the mail yet.
-            guard date.timeIntervalSinceNow < -60 else { return false }
-            if nothingUnread { return true }
-            guard !onDevice, let thread, let t = store.cachedThread(thread) else { return false }
-            return !t.isUnread || !t.inInbox
+        var stale: [String] = []
+        for (identifier, target, date) in delivered {
+            if nothingUnread {
+                // Too new to judge by the count: this device may not have the mail yet.
+                if date.timeIntervalSinceNow < -60 { stale.append(identifier) }
+                continue
+            }
+            // A device with its own copy has its own thread ids: found by Message-ID.
+            var thread = onDevice ? nil : target.threadId
+            if onDevice, let header = target.messageIdHeader { thread = try? await store.api.lookupThread(messageIdHeader: header) }
+            guard let thread, let t = try? await store.api.thread(thread).thread else { continue }
+            if !t.isUnread || !t.inInbox { stale.append(identifier) }
         }
-        if !stale.isEmpty { center.removeDeliveredNotifications(withIdentifiers: stale.map(\.0)) }
+        if !stale.isEmpty { center.removeDeliveredNotifications(withIdentifiers: stale) }
+    }
+}
+
+/// Woken by a push while not in front. iOS gives about 30 seconds, and doesn't promise to
+/// wake the app at all (not after it was swiped away).
+extension PushCenter {
+    private func catchUp(_ session: AppSession) async -> MailStore? {
+        guard session.saved != nil, !session.isDemo else { return nil }
+        if session.store == nil { await session.start() } else { await session.reviveEngine() }
+        guard let store = session.store else { return nil }
+        store.reconnectIfNeeded()
+        await store.pull()
+        return store
+    }
+
+    /// New mail: fetched now, so opening Postern shows it at once.
+    func fetch(_ target: MailTarget?, _ session: AppSession) async -> Bool {
+        guard let store = await catchUp(session) else { return false }
+        guard let target, let thread = await target.resolve(in: store, onDevice: session.onDevice),
+              let detail = try? await store.api.thread(thread) else { return true }
+        for message in detail.messages.filter({ !$0.seen }).suffix(3) {
+            _ = try? await store.api.body(messageId: message.id)
+        }
+        return true
+    }
+
+    /// The unread number changed: notifications for mail read elsewhere go away. This device
+    /// may take a few seconds to learn of it, so it looks more than once.
+    func clearRead(_ session: AppSession) async -> Bool {
+        let center = UNUserNotificationCenter.current()
+        guard await !center.deliveredNotifications().isEmpty, let store = await catchUp(session) else { return false }
+        for wait in [0, 4, 6, 8] {
+            try? await Task.sleep(for: .seconds(wait))
+            await store.pull()
+            await store.refreshCounts()
+            await dismissStale(store, onDevice: session.onDevice)
+            if await center.deliveredNotifications().isEmpty { break }
+        }
+        return true
     }
 }
 
@@ -157,8 +202,21 @@ final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUser
     /// Zero-access: a Hub that restarted keeps the mail locked and wakes its devices. With the
     /// account key the engine unlocks it now; without, the user is asked to open Postern.
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
-        guard (userInfo["type"] as? String) == "wake" else { return .noData }
         let session = Shared.session
+        switch userInfo["type"] as? String {
+        case "mail":
+            // In front, the list brings new mail in by itself.
+            guard application.applicationState != .active else { return .noData }
+            let target = MailTarget(userInfo: userInfo)
+            return await PushCenter.shared.fetch(target, session) ? .newData : .noData
+        case "badge":
+            guard application.applicationState != .active else { return .noData }
+            return await PushCenter.shared.clearRead(session) ? .newData : .noData
+        case "wake":
+            break
+        default:
+            return .noData
+        }
         guard session.saved != nil, !session.isDemo else { return .noData }
         if await session.wakeToUnlock() { return .newData }
         let c = UNMutableNotificationContent()

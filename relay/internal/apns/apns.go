@@ -259,6 +259,9 @@ func BuildPayload(hubID string, m push.Message) (body []byte, pushType, priority
 			ThreadID:       p.ThreadID,
 			Category:       "mail", // the app's Archive / Mark as Read buttons
 			MutableContent: 1,
+			// Wakes the app briefly too, so it fetches the mail before
+			// anyone opens it.
+			ContentAvailable: 1,
 		}
 		pushType, priority = "alert", "10"
 		if !m.High() {
@@ -266,9 +269,11 @@ func BuildPayload(hubID string, m push.Message) (body []byte, pushType, priority
 		}
 	case push.TypeBadge:
 		// An alert push with nothing but the number: the system applies it at
-		// once, without waking the app and without showing anything.
-		n.APS = aps{Badge: p.Badge}
-		pushType, priority = "alert", "5"
+		// once and shows nothing.
+		// content-available also wakes the app briefly, so it can clear
+		// notifications for mail that was read elsewhere.
+		n.APS = aps{Badge: p.Badge, ContentAvailable: 1}
+		pushType, priority = "alert", "10"
 	case push.TypeWake:
 		n.APS = aps{ContentAvailable: 1, Badge: p.Badge}
 		pushType, priority = "background", "5"

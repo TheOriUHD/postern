@@ -229,6 +229,9 @@ command types `thread.unsubscribe` and `invite.respond` to
 - A payload of type `badge` (iOS only, `badge` required) sets the app icon's
   number and shows nothing. The Hub sends it when the inbox's unread count
   changes, while it holds the whole inbox.
+- On iOS, `mail` and `badge` pushes also carry `content-available`: the app is
+  woken briefly to fetch new mail, or to clear notifications for mail read
+  elsewhere. iOS doesn't promise the wake-up.
 - `GET {POSTERN_RELAY_URL}/healthz` → 200.
 The relay never receives mail content unless the user enabled
 `notifyPreviewOnMobile` (then title/body carry sender and subject).
