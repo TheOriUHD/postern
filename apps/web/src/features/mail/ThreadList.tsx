@@ -805,7 +805,6 @@ export function ThreadList() {
           </div>
         ) : null}
         {meta.loaded && !ids.length && !serverExtra.length && !meta.error && !locked && !(filters.length > 0 && power) && <EmptyView kind={kind} view={route.view} q={route.q} mailboxes={feeding} filterMailbox={filterMailbox} onClearFilter={() => route.setFilter({ mailbox: null })} />}
-        {meta.loaded && !ids.length && !serverExtra.length && !meta.error && !locked && <EmptyView kind={kind} view={route.view} q={route.q} mailboxes={feeding} filterMailbox={filterMailbox} onClearFilter={() => route.setFilter({ mailbox: null })} />}
         {/* Locked: nothing of the mail shows, not even what this device has saved. */}
         {items.length > 0 && !locked && (
           <div className="vlist" role="presentation" style={{ height: virtualizer.getTotalSize() }}>
