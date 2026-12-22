@@ -46,7 +46,7 @@ public final class ThreadListStore {
         do {
             let page = try await store.api.threads(query, limit: Self.pageSize)
             guard gen == generation else { return }
-            threads = page.threads
+            threads = listed(page.threads)
             remember(page.threads)
             nextCursor = page.nextCursor
             hasMore = page.nextCursor != nil
@@ -69,7 +69,7 @@ public final class ThreadListStore {
             let page = try await store.api.threads(query, cursor: cursor, limit: Self.pageSize)
             guard gen == generation else { return }
             let known = Set(threads.map(\.rowKey))
-            threads.append(contentsOf: page.threads.filter { !known.contains($0.rowKey) })
+            threads.append(contentsOf: listed(page.threads).filter { !known.contains($0.rowKey) })
             remember(page.threads)
             nextCursor = page.nextCursor
             hasMore = page.nextCursor != nil
@@ -126,12 +126,16 @@ public final class ThreadListStore {
         let limit = min(200, max(Self.pageSize, threads.count))
         let gen = generation
         guard let page = try? await store.api.threads(query, limit: limit), gen == generation else { return }
-        threads = page.threads
+        threads = listed(page.threads)
         remember(page.threads)
         nextCursor = page.nextCursor
         hasMore = page.nextCursor != nil
         error = nil
         loaded = true
+    }
+
+    private func listed(_ rows: [ThreadSummary]) -> [ThreadSummary] {
+        rows.map { $0.listed(in: query.view) }
     }
 
     /// True for a message list (conversations off).
@@ -187,7 +191,8 @@ public final class ThreadListStore {
             return
         }
         switch e {
-        case .upsert(let t):
+        case .upsert(let update):
+            let t = update.listed(in: query.view)
             if let i = threads.firstIndex(where: { $0.id == t.id }) {
                 if query.mayContain(t, folders: store.folderIndex) {
                     let old = threads[i]

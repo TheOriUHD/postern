@@ -1158,6 +1158,12 @@ export interface ThreadSummary {
   // first, then id) to agree with the server; absent on older engines, where
   // lastMessageAt is the fallback.
   sortKey?: ISODate;
+  // The newest message the user sent in the conversation (set while it has one
+  // in Sent; absent on older Hubs). The Sent view orders by sentAt, shows
+  // sentSnippet and opens at sentMessageId.
+  sentAt?: ISODate;
+  sentMessageId?: ID;
+  sentSnippet?: string;
   /** Flag colour (present while flagged, on servers with "listPower"). */
   flagColor?: FlagColor;
   /** Due date of the flag, if one was set. */

@@ -1076,6 +1076,13 @@ export class FakeHub {
       if (s.flagged && meta.flagColor !== undefined) s.flagColor = meta.flagColor;
       if (s.flagged && meta.flagDueAt) s.flagDueAt = meta.flagDueAt;
     }
+    const sent = msgs.filter((m) => !m.isDraft && m.folderIds.some((f) => this.folders.get(f)?.role === "sent"));
+    const mine = sent.reduce<Message | undefined>((a, m) => (!a || m.date >= a.date ? m : a), undefined);
+    if (mine && !this.older) {
+      s.sentAt = mine.date;
+      s.sentMessageId = mine.id;
+      s.sentSnippet = mine.snippet;
+    }
     // Like the Hub: the later of the newest message and the moment a snooze brought it back.
     if (!this.older) s.sortKey = meta.bumpedAt && meta.bumpedAt > last.date ? meta.bumpedAt : last.date;
     return s;

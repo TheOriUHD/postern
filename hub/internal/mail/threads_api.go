@@ -251,6 +251,14 @@ func (s *Service) viewCond(ctx context.Context, userID, view, q string) (cond, m
 	return "", "", nil, httpx.BadRequest("Unknown view %q", view)
 }
 
+// listKey is the value a thread is ordered by (by date) in a view.
+func listKey(view string, t *mailapi.ThreadSummary) string {
+	if view == "sent" {
+		return t.SentAt
+	}
+	return t.SortKey
+}
+
 // filterMailboxes resolves the space/mailbox filters to mailbox ids (nil = no filter).
 func (s *Service) filterMailboxes(ctx context.Context, userID, space, mailbox string) ([]string, error) {
 	if space == "" && mailbox == "" {
@@ -392,6 +400,9 @@ func (s *Service) listThreads(ctx context.Context, userID string, lq listQuery) 
 		from, owner = `mail_thread_labels tl CROSS JOIN mail_threads t ON t.id = tl.thread_id`, `+t.user_id = ?`
 		sortKey, sortID = `tl.sort_key`, `tl.thread_id`
 	}
+	if lq.View == "sent" {
+		sortKey = `t.sent_at`
+	}
 	where := []string{owner, cond}
 	args := append([]any{userID}, cargs...)
 	mbx, err := s.filterMailboxes(ctx, userID, lq.Space, lq.Mailbox)
@@ -465,9 +476,9 @@ func (s *Service) listThreads(ctx context.Context, userID string, lq listQuery) 
 		}
 		n++
 		if n > limit {
-			c := encodeCursor(cursor{P: b2i(last.Pinned && pinnedFirst), K: last.SortKey, I: last.ID})
+			c := encodeCursor(cursor{P: b2i(last.Pinned && pinnedFirst), K: listKey(lq.View, &last.ThreadSummary), I: last.ID})
 			if !pinnedFirst {
-				c = encodeCursor(cursor{K: last.SortKey, I: last.ID})
+				c = encodeCursor(cursor{K: listKey(lq.View, &last.ThreadSummary), I: last.ID})
 			}
 			page.NextCursor = &c
 			break

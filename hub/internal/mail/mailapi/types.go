@@ -254,6 +254,12 @@ type ThreadSummary struct {
 	// brought it back. Clients must sort on it (not on LastMessageAt) to
 	// agree with the server's order.
 	SortKey string `json:"sortKey,omitempty"`
+	// The newest message the user sent in the conversation (set while it has
+	// one in Sent): the Sent view orders by SentAt, shows SentSnippet and
+	// opens at SentMessageID.
+	SentAt        string `json:"sentAt,omitempty"`
+	SentMessageID string `json:"sentMessageId,omitempty"`
+	SentSnippet   string `json:"sentSnippet,omitempty"`
 	// FlagColor 0–6 while flagged (capability "listPower"); FlagDueAt the flag's due date.
 	FlagColor *int   `json:"flagColor,omitempty"`
 	FlagDueAt string `json:"flagDueAt,omitempty"`

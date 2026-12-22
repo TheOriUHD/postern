@@ -366,13 +366,15 @@ func (s *Service) recomputeThreads(ctx context.Context, tx *store.Tx, userID str
 				folder_ids = ?, tag_ids = ?, flagged = ?, has_attachments = ?, in_inbox = ?, in_sent = ?, in_trash = ?,
 				in_spam = ?, in_archive = ?, in_all = ?, category = ?, is_vip = ?, screened = ?, pinned = ?, muted = ?,
 				notify_replies = ?, snoozed_until = ?, follow_up_at = ?, follow_up_set_at = ?, flag_color = ?, flag_due_at = ?, size = ?, sort_subject = ?,
+				sent_at = ?, sent_message_id = ?, sent_snippet = ?,
 				updated_at = ? WHERE id = ?`,
 				sum.Subject, sum.Snippet, jsonString(sum.Participants), jsonString(sum.LastFrom), sum.MessageCount,
 				sum.UnreadCount, sum.DraftCount, sum.LastMessageAt, sum.SortKey, jsonString(sum.MailboxIDs),
 				jsonString(sum.FolderIDs), jsonString(sum.TagIDs), b2i(sum.Flagged), b2i(sum.HasAttachments),
 				b2i(sum.InInbox), b2i(agg.sent), b2i(agg.trash), b2i(agg.spam), b2i(agg.archive), b2i(agg.all),
 				sum.Category, b2i(sum.IsVIP), b2i(sum.Screened), b2i(sum.Pinned), b2i(sum.Muted), b2i(sum.NotifyReplies), nullStr(sum.SnoozedUntil),
-				nullStr(sum.FollowUpAt), nullStr(agg.followSetAt), nullInt(sum.FlagColor), nullStr(sum.FlagDueAt), sum.Size, subjectSortKey(sum.Subject), now, tid); err != nil {
+				nullStr(sum.FollowUpAt), nullStr(agg.followSetAt), nullInt(sum.FlagColor), nullStr(sum.FlagDueAt), sum.Size, subjectSortKey(sum.Subject),
+				sum.SentAt, sum.SentMessageID, sum.SentSnippet, now, tid); err != nil {
 				return nil, err
 			}
 		}
@@ -404,7 +406,7 @@ func (s *Service) aggregate(st *threadRow, reps []*msgRow, contacts map[string]c
 	var kwColor *int
 	sum.Participants = []mailapi.Address{}
 	seenSender := map[string]bool{}
-	var latest, latestAny, latestInbound *msgRow
+	var latest, latestAny, latestInbound, latestSent *msgRow
 	var firstSubject string
 	hasOutgoing := false
 	for _, m := range reps {
@@ -447,6 +449,9 @@ func (s *Service) aggregate(st *threadRow, reps []*msgRow, contacts map[string]c
 			firstSubject = m.Subject
 		}
 		latest = m
+		if m.InSent {
+			latestSent = m
+		}
 		if m.Outgoing {
 			hasOutgoing = true
 		} else {
@@ -479,6 +484,12 @@ func (s *Service) aggregate(st *threadRow, reps []*msgRow, contacts map[string]c
 	sum.Snippet = latest.Snippet
 	sum.LastFrom = latest.from()
 	sum.LastMessageAt = latest.ReceivedAt
+	sum.SentAt, sum.SentMessageID, sum.SentSnippet = "", "", ""
+	if latestSent != nil {
+		sum.SentAt, sum.SentMessageID, sum.SentSnippet = latestSent.ReceivedAt, latestSent.ID, latestSent.Snippet
+	} else if agg.sent {
+		sum.SentAt = sum.LastMessageAt
+	}
 	sum.MailboxIDs = sortedUniq(mailboxes)
 	sum.FolderIDs = sortedUniq(folders)
 	sum.TagIDs = sortedUniq(tags)

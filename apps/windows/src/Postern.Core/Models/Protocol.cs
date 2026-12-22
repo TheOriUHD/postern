@@ -296,6 +296,16 @@ public sealed record ThreadSummary
     public long? Size { get; init; }
     /// <summary>Message lists (unit=message, conversations off): the message this row stands for; <see cref="Id"/> is still the conversation.</summary>
     public string? MessageId { get; init; }
+    /// <summary>The newest message the user sent in the conversation (set while it has one in Sent; null from older Hubs).</summary>
+    public DateTimeOffset? SentAt { get; init; }
+    public string? SentMessageId { get; init; }
+    public string? SentSnippet { get; init; }
+
+    /// <summary>The row as <paramref name="view"/> lists it: Sent goes by the time and the words of the user's own message,
+    /// not of a reply that came later. Unchanged in every other view, and for message rows.</summary>
+    public ThreadSummary ListedIn(string view) =>
+        view != "sent" || MessageId is not null || SentAt is not { } at ? this
+            : this with { SortKey = at, LastMessageAt = at, Snippet = SentSnippet ?? Snippet };
 
     /// <summary>The row's identity in a list: the message in message lists, else the conversation.</summary>
     [System.Text.Json.Serialization.JsonIgnore]

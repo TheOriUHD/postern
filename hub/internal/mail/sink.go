@@ -1016,7 +1016,6 @@ func (s *Service) emitListHeads(ctx context.Context, tx *store.Tx, userID string
 			in        bool
 			key, cond string
 		}{
-			{agg.sent, "sent", `in_sent = 1`},
 			{agg.archive && !sum.InInbox, "archive", `in_archive = 1 AND in_inbox = 0`},
 			{sum.Flagged, "starred", `flagged = 1`},
 			{agg.spam, "spam", `in_spam = 1`},
@@ -1026,11 +1025,22 @@ func (s *Service) emitListHeads(ctx context.Context, tx *store.Tx, userID string
 				lists = append(lists, list{v.key, byUser + ` AND ` + v.cond + newest, userID})
 			}
 		}
+		head := false
+		if agg.sent {
+			// Sent is ordered by the user's own newest message, not by replies.
+			c, err := cutoff("sent", `SELECT sent_at FROM mail_threads WHERE user_id = ? AND in_sent = 1 ORDER BY sent_at DESC, id DESC`, userID)
+			if err != nil {
+				return err
+			}
+			head = sum.SentAt >= c
+		}
 		for _, l := range append(append([]string(nil), sum.FolderIDs...), sum.TagIDs...) {
 			lists = append(lists, list{l, `SELECT sort_key FROM mail_thread_labels WHERE label_id = ? ORDER BY sort_key DESC, thread_id DESC`, l})
 		}
-		head := false
 		for _, l := range lists {
+			if head {
+				break
+			}
 			c, err := cutoff(l.key, l.query, l.arg)
 			if err != nil {
 				return err

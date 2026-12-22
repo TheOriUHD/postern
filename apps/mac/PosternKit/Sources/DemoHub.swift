@@ -427,7 +427,7 @@ public final class DemoHub: @unchecked Sendable {
         let order = ListOrder(rawValue: query["order"] ?? "") ?? .desc
         let messageRows = query["unit"] == "message" && view != "snoozed" && view != "followups"
         let me = Set((bootstrap["identities"] as? [Object] ?? []).compactMap { ($0["email"] as? String)?.lowercased() })
-        let rows: [Object] = messageRows ? threads.flatMap { t in (messages[t["id"] as? String ?? ""] ?? []).filter { $0["isDraft"] as? Bool != true }.map { messageRow($0, of: t, roles: roles) } } : threads.map(withSize)
+        let rows: [Object] = messageRows ? threads.flatMap { t in (messages[t["id"] as? String ?? ""] ?? []).filter { $0["isDraft"] as? Bool != true }.map { messageRow($0, of: t, roles: roles) } } : threads.map { withSent(withSize($0), roles: roles) }
         let picked = rows.filter { t in
             guard contains(t, view: view, roles: roles) || (binnedToo && contains(t, view: "all", roles: [:])) else { return false }
             if let boxes, boxes.isDisjoint(with: t["mailboxIds"] as? [String] ?? []) { return false }
@@ -451,7 +451,20 @@ public final class DemoHub: @unchecked Sendable {
             guard let data = try? JSONSerialization.data(withJSONObject: o), let t = try? decoder.decode(ThreadSummary.self, from: data) else { return nil }
             return (o, t)
         }
-        return decoded.sorted { ListOrdering.before($0.1, $1.1, view: view, sort: sort, order: order) }.map(\.0)
+        return decoded.sorted { ListOrdering.before($0.1.listed(in: view), $1.1.listed(in: view), view: view, sort: sort, order: order) }.map(\.0)
+    }
+
+    /// The newest message in Sent, as the Hub says it (the Sent view orders by it).
+    private func withSent(_ t: Object, roles: [String: String]) -> Object {
+        let mine = (messages[t["id"] as? String ?? ""] ?? []).filter { m in
+            m["isDraft"] as? Bool != true && (m["folderIds"] as? [String] ?? []).contains { roles[$0] == "sent" }
+        }
+        guard let last = mine.max(by: { ($0["date"] as? String ?? "") < ($1["date"] as? String ?? "") }) else { return t }
+        var t = t
+        t["sentAt"] = last["date"]
+        t["sentMessageId"] = last["id"]
+        t["sentSnippet"] = last["snippet"] ?? ""
+        return t
     }
 
     /// A conversation with its size (all its messages).

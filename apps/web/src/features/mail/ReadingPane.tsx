@@ -1013,6 +1013,10 @@ function ThreadView({ threadId }: { threadId: ID }) {
   // Opened from a message row (conversations off): that message, not the whole conversation.
   const openMessageId = ui.useStore((s) => s.openMessageId);
   const ownMessage = openMessageId && messages?.some((m) => m.id === openMessageId) ? openMessageId : null;
+  // Opened from Sent: the conversation opens at the user's own message, not at a later reply.
+  const sentMessageId = route.view === "sent" && !ownMessage ? thread?.sentMessageId : undefined;
+  const sentMessage = sentMessageId && messages?.some((m) => m.id === sentMessageId) ? sentMessageId : null;
+  const openAt = ownMessage ?? sentMessage;
   useEffect(() => {
     if (status !== "ready" || !unread || markedRef.current) return;
     if (settings.markReadOnOpen === "never") return;
@@ -1039,18 +1043,18 @@ function ThreadView({ threadId }: { threadId: ID }) {
     if (!messages || expanded) return;
     const s = new Set<ID>();
     messages.forEach((m, i) => {
-      if (i === messages.length - 1 || !m.seen || m.id === ownMessage || openAll) s.add(m.id);
+      if ((i === messages.length - 1 && !sentMessage) || !m.seen || m.id === openAt || openAll) s.add(m.id);
     });
     setExpanded(s);
-  }, [messages, expanded, ownMessage, openAll]);
+  }, [messages, expanded, openAt, sentMessage, openAll]);
 
-  // Another message of the same conversation picked in a message list: unfold it and bring it into view.
+  // A message to open at (a message list row, or Sent): unfold it and bring it into view.
   useEffect(() => {
-    if (!ownMessage) return;
+    if (!openAt) return;
     const all = mc.store.threadMessages(threadId) ?? [];
-    const index = all.findIndex((m) => m.id === ownMessage);
+    const index = all.findIndex((m) => m.id === openAt);
     if (index < 0) return;
-    setExpanded((prev) => (prev && !prev.has(ownMessage) ? new Set([...prev, ownMessage]) : prev));
+    setExpanded((prev) => (prev && !prev.has(openAt) ? new Set([...prev, openAt]) : prev));
     // An older message may sit in the "N earlier messages" fold.
     if (index < all.length - 1) setShowAll(true);
     const timer = setTimeout(() => {
@@ -1058,7 +1062,7 @@ function ThreadView({ threadId }: { threadId: ID }) {
       cards[index]?.scrollIntoView({ block: "start", behavior: "smooth" });
     }, 80);
     return () => clearTimeout(timer);
-  }, [ownMessage, mc, threadId]);
+  }, [openAt, mc, threadId]);
 
   // Printing shows every message (or the one asked for), once its body is there.
   useEffect(() => {
@@ -1243,7 +1247,7 @@ function ThreadView({ threadId }: { threadId: ID }) {
                   <span>{plural(r.n, "{n} earlier message", "{n} earlier messages")}</span>
                 </button>
               ) : thread ? (
-                <MessageCard key={r.m.id} m={r.m} thread={thread} expanded={exp.has(r.m.id) || r.i === list.length - 1} isLast={r.i === list.length - 1} allIds={ids} index={r.i} onToggle={toggle} />
+                <MessageCard key={r.m.id} m={r.m} thread={thread} expanded={exp.has(r.m.id) || (r.i === list.length - 1 && !sentMessage)} isLast={r.i === list.length - 1} allIds={ids} index={r.i} onToggle={toggle} />
               ) : null,
             )}
           </div>

@@ -46,10 +46,13 @@ struct ConversationView: View {
                     .onChange(of: model.inlineReply?.id) { _, id in
                         if id != nil { Motion.animate { proxy.scrollTo("reply", anchor: .bottom) } }
                     }
-                    // Opened from a message row (conversations off): that message, not the top.
-                    .onChange(of: detail.focusMessageId, initial: true) { _, id in
-                        guard let id else { return }
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { withAnimation { proxy.scrollTo(id, anchor: .top) } }
+                    // Opened from a message row (conversations off) or from Sent: that message,
+                    // not the top. Again once the messages are in.
+                    .task(id: "\(detail.focusMessageId ?? "")|\(detail.messages.isEmpty)") {
+                        guard let id = detail.focusMessageId, !detail.messages.isEmpty else { return }
+                        try? await Task.sleep(for: .milliseconds(150))
+                        guard !Task.isCancelled else { return }
+                        withAnimation { proxy.scrollTo(id, anchor: .top) }
                     }
                 }
             }

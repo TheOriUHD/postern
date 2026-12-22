@@ -459,6 +459,22 @@ public struct ThreadSummary: Decodable, Sendable, Hashable, Identifiable {
     /// Message lists (conversations off, `unit=message`): the message this row stands for.
     /// `id` is still the conversation; counts are of this message only.
     public var messageId: ID?
+    /// The newest message the user sent in the conversation (set while it has one in Sent,
+    /// absent on older Hubs): the Sent view orders by it, shows it and opens there.
+    public var sentAt: Date?
+    public var sentMessageId: ID?
+    public var sentSnippet: String?
+
+    /// The row as the Sent view lists it: at the time and with the words of the user's own
+    /// message, not of a reply that came later. Unchanged in every other view.
+    public func listed(in view: String) -> ThreadSummary {
+        guard view == "sent", messageId == nil, let sentAt else { return self }
+        var t = self
+        t.sortKey = sentAt
+        t.lastMessageAt = sentAt
+        if let sentSnippet { t.snippet = sentSnippet }
+        return t
+    }
 
     public var isUnread: Bool { unreadCount > 0 }
 
@@ -474,7 +490,7 @@ public struct ThreadSummary: Decodable, Sendable, Hashable, Identifiable {
     enum CodingKeys: String, CodingKey {
         case id, subject, snippet, participants, lastFrom, messageCount, unreadCount, lastMessageAt, mailboxIds, folderIds, tagIds
         case flagged, hasAttachments, draftCount, inInbox, pinned, muted, notifyReplies, snoozedUntil, followUpAt, category, isVip, screened, sortKey
-        case flagColor, flagDueAt, size, messageId
+        case flagColor, flagDueAt, size, messageId, sentAt, sentMessageId, sentSnippet
     }
 
     public init(from decoder: Decoder) throws {
@@ -508,6 +524,9 @@ public struct ThreadSummary: Decodable, Sendable, Hashable, Identifiable {
         size = (try? c.decodeIfPresent(Int64.self, forKey: .size)) ?? nil
         let mid = try c.decodeIfPresent(String.self, forKey: .messageId)
         messageId = (mid?.isEmpty ?? true) ? nil : mid
+        sentAt = (try? c.date(.sentAt)) ?? nil
+        sentMessageId = (try? c.decodeIfPresent(String.self, forKey: .sentMessageId)) ?? nil
+        sentSnippet = (try? c.decodeIfPresent(String.self, forKey: .sentSnippet)) ?? nil
     }
 
     /// Newest first, then id: the order the server lists threads in.

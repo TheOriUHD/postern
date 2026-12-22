@@ -351,7 +351,8 @@ final class MailModel {
         }
         let row = list.row(key)
         let before = focusMessage
-        focusMessage = row?.messageId
+        // In Sent, a conversation opens at the user's own message.
+        focusMessage = row?.messageId ?? (list.query.view == "sent" ? row?.sentMessageId : nil)
         let thread = row?.id ?? key
         if openThread != thread {
             openThread = thread
@@ -378,6 +379,10 @@ final class MailModel {
         guard let id = openThread else { return }
         let summary = store.cachedThread(id) ?? list.threads.first { $0.id == id }
         let d = ThreadDetailStore(store: store, threadId: id, summary: summary)
+        if list.query.view == "sent", !messageRows, let m = focusMessage {
+            d.focusReplacesNewest = true
+            d.focusMessageId = m
+        }
         detail = d
         Task {
             await d.load()

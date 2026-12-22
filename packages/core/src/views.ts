@@ -147,6 +147,15 @@ export function threadSortKey(t: ThreadSummary): string {
   return t.sortKey || t.lastMessageAt;
 }
 
+/**
+ * A row as `view` lists it: Sent goes by the time and the words of the user's own message, not
+ * of a reply that came later. Unchanged in every other view, and for message rows.
+ */
+export function listedIn(t: ThreadSummary, view: string): ThreadSummary {
+  if (view !== "sent" || t.messageId || !t.sentAt) return t;
+  return { ...t, sortKey: t.sentAt, lastMessageAt: t.sentAt, snippet: t.sentSnippet ?? t.snippet };
+}
+
 /** How a list is ordered: the query's `sort` and `order` (date, newest first when absent). */
 export interface ListOrdering {
   view: ViewId;
@@ -183,7 +192,7 @@ export function subjectSortKey(t: ThreadSummary): string {
  * where it is (a read / star / tag change must not move a row).
  */
 export function sortSignature(t: ThreadSummary, sort: ListSort = "date"): string {
-  const base = `${t.pinned ? 1 : 0}|${threadSortKey(t)}|${t.snoozedUntil ?? ""}|${t.followUpAt ?? ""}`;
+  const base = `${t.pinned ? 1 : 0}|${threadSortKey(t)}|${t.sentAt ?? ""}|${t.snoozedUntil ?? ""}|${t.followUpAt ?? ""}`;
   if (sort === "from") return `${base}|${senderSortKey(t)}`;
   if (sort === "subject") return `${base}|${subjectSortKey(t)}`;
   if (sort === "size") return `${base}|${t.size ?? 0}`;
@@ -200,8 +209,8 @@ export function compareThreads(a: ThreadSummary, b: ThreadSummary, o: ViewId | L
   const { view, sort, order } = ordering(o);
   if (view === "inbox" && a.pinned !== b.pinned) return a.pinned ? -1 : 1;
   const dir = order === "asc" ? -1 : 1;
-  const ka = threadSortKey(a);
-  const kb = threadSortKey(b);
+  const ka = threadSortKey(listedIn(a, view));
+  const kb = threadSortKey(listedIn(b, view));
   if (sort === "from" || sort === "subject") {
     const sa = sort === "from" ? senderSortKey(a) : subjectSortKey(a);
     const sb = sort === "from" ? senderSortKey(b) : subjectSortKey(b);

@@ -307,6 +307,9 @@ func (s *Service) pageOrdered(ctx context.Context, lq listQuery, ts []orderTerm,
 		n++
 		if n > limit {
 			c := cursor{T: tag, I: rowID(last, messages), S: last.SortKey}
+			if !messages {
+				c.S = listKey(lq.View, last)
+			}
 			if pinnedFirst && lastPinned {
 				c.P = 1
 			}

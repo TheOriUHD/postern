@@ -1,4 +1,4 @@
-import { firstName, formatBytes, readableTextColor } from "@postern/core";
+import { firstName, formatBytes, readableTextColor, listedIn } from "@postern/core";
 import { FLAG_COLORS, type ID, type LongSwipeAction, type SwipeAction, type Tag, type ThreadSummary } from "@postern/protocol";
 import { AlarmClock, Archive, Bell, BellOff, BellRing, Crown, Flag, Inbox, Mail, MailOpen, Paperclip, Pin, Star, Trash2 } from "lucide-react";
 import { memo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
@@ -279,7 +279,8 @@ export interface ThreadRowProps {
  * hover actions are pointer shortcuts outside the option's accessibility subtree.
  */
 export const ThreadRow = memo(function ThreadRow({ id, active, posinset, setsize, ctx, onOpen, onToggleSelect, actions, onSnooze }: ThreadRowProps) {
-  const th = useEntity(ctx.rows, id);
+  const stored = useEntity(ctx.rows, id);
+  const th = stored && listedIn(stored, ctx.view);
   const selected = ui.useStore((s) => s.selection.has(id));
   const cursor = ui.useStore((s) => s.focusedId === id);
   const [hot, setHot] = useState(false);

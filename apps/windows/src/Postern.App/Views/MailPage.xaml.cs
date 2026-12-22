@@ -691,7 +691,8 @@ public sealed partial class MailPage : UserControl
             return;
         }
         if (t.Id == _shownThreadId) return;
-        _ = LoadThreadAsync(t.Id, keepMessage: false);
+        // In Sent, a conversation opens at the user's own message.
+        _ = LoadThreadAsync(t.Id, keepMessage: false, focusMessage: _query.View == "sent" ? t.Summary.SentMessageId : null);
     }
 
     /// <param name="focusMessage">The message to show in the conversation (a message list's row); else the newest, or the one shown before with <paramref name="keepMessage"/>.</param>
@@ -732,7 +733,7 @@ public sealed partial class MailPage : UserControl
             var pick = items.FirstOrDefault(i => i.Message.Id == keepId)
                 ?? items.LastOrDefault(i => !i.Message.IsDraft)
                 ?? items.LastOrDefault();
-            if (ShowsWholeConversation && items.Count > 0) pick = items.LastOrDefault(i => !i.Message.IsDraft) ?? items[^1];
+            if (ShowsWholeConversation && focusMessage is null && items.Count > 0) pick = items.LastOrDefault(i => !i.Message.IsDraft) ?? items[^1];
             _suppressMessage = true;
             MessageList.ItemsSource = FoldMessages(d, items, pick);
             _suppressMessage = false;

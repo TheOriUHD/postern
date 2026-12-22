@@ -400,7 +400,8 @@ public sealed partial class MailPage
             else if (what == "fail") throw new PosternApiException(System.Net.HttpStatusCode.InternalServerError, "internal", "Something went wrong.");
         }
 #endif
-        return await api.GetThreadsAsync(query with { Cursor = cursor, Limit = 50 }, ct);
+        var page = await api.GetThreadsAsync(query with { Cursor = cursor, Limit = 50 }, ct);
+        return page with { Threads = page.Threads.Select(t => t.ListedIn(query.View)).ToList() };
     }
 
     /// <summary>"Loading older conversations", or "Couldn't load older conversations." with Try again (web list-more).</summary>

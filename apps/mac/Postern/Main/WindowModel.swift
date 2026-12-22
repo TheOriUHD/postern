@@ -464,8 +464,10 @@ final class WindowModel {
         }
         let row = list.row(key)
         let id = row?.id ?? key
+        // In Sent, a conversation opens at the user's own message.
+        let sent = list.query.view == "sent" && row?.isMessageRow == false ? row?.sentMessageId : nil
         if detail?.threadId == id {
-            detail?.focusMessageId = row?.messageId
+            detail?.focusMessageId = row?.messageId ?? sent
             if let row, row.isMessageRow { scheduleMarkRead(row) }
             return
         }
@@ -473,7 +475,8 @@ final class WindowModel {
         // A message row's counts are its own: the conversation's summary comes with loading it.
         let summary = row?.isMessageRow == true ? store.cachedThread(id) : row
         let d = ThreadDetailStore(store: store, threadId: id, summary: summary)
-        d.focusMessageId = row?.messageId
+        d.focusReplacesNewest = sent != nil
+        d.focusMessageId = row?.messageId ?? sent
         detail = d
         Task { await d.load() }
         scheduleMarkRead(row ?? summary)

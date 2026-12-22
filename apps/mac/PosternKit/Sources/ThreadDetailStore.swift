@@ -30,6 +30,10 @@ public final class ThreadDetailStore {
         }
     }
 
+    /// Opened from the Sent view: `focusMessageId` is the user's own message, and it opens
+    /// in place of the newest one (a reply stays closed once read).
+    @ObservationIgnored public var focusReplacesNewest = false
+
     @ObservationIgnored private let store: MailStore
     @ObservationIgnored private var observer: UUID?
     @ObservationIgnored private var reloadTask: Task<Void, Never>?
@@ -58,7 +62,8 @@ public final class ThreadDetailStore {
             messages = d.messages
             error = nil
             if let b = d.newestBody { bodies[b.messageId] = .loaded(b) }
-            let opened = Self.initiallyOpen(d.messages, foldRead: store.settings.conversationView)
+            let opened = Self.initiallyOpen(d.messages, foldRead: store.settings.conversationView,
+                                            instead: focusReplacesNewest ? focusMessageId : nil)
             if firstLoad {
                 expanded = opened
                 if let focus = focusMessageId, d.messages.contains(where: { $0.id == focus }) { expanded.insert(focus) }
@@ -73,10 +78,12 @@ public final class ThreadDetailStore {
     /// "Fold messages you've read" (the account's conversationView, the same in every app): on,
     /// unread messages and the newest one open and read history stays folded; off, every
     /// message opens in full.
-    nonisolated public static func initiallyOpen(_ messages: [Message], foldRead: Bool) -> Set<ID> {
+    nonisolated public static func initiallyOpen(_ messages: [Message], foldRead: Bool, instead: ID? = nil) -> Set<ID> {
         guard foldRead else { return Set(messages.map(\.id)) }
         var open = Set(messages.filter { !$0.seen }.map(\.id))
-        if let last = messages.last(where: { !$0.isDraft }) ?? messages.last { open.insert(last.id) }
+        if let instead, messages.contains(where: { $0.id == instead }) {
+            open.insert(instead)
+        } else if let last = messages.last(where: { !$0.isDraft }) ?? messages.last { open.insert(last.id) }
         return open
     }
 

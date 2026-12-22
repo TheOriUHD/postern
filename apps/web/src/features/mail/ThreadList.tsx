@@ -1,4 +1,4 @@
-import { dateBucket, localeWeekStart, shallowEqual, threadSortKey, type ListState } from "@postern/core";
+import { dateBucket, listedIn, localeWeekStart, shallowEqual, threadSortKey, type ListState } from "@postern/core";
 import type { Counts, ID, ListOrder, ListSort, Mailbox, QuickFilter, ThreadListQuery } from "@postern/protocol";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { AlarmClock, Archive, ArrowDownUp, Check, CheckCheck, ChevronDown, CircleAlert, FolderInput, Inbox, ListChecks, ListFilter, Lock, Mail, MailOpen, Menu as MenuIcon, MoreHorizontal, RefreshCw, ScanLine, ShieldAlert, Square, SquarePen, Star, Tag as TagIcon, Trash2, X } from "lucide-react";
@@ -431,11 +431,11 @@ export function ThreadList() {
     const group = (id: ID) => {
       const th = mc.store.get(rows, id);
       if (!th) return null;
-      const b = dateBucket(new Date(threadSortKey(th)), now, weekStart);
+      const b = dateBucket(new Date(threadSortKey(listedIn(th, route.view))), now, weekStart);
       return { key: b.key, label: dateGroupLabel(b, now) };
     };
     return buildItems(ids, pinned, labels, group);
-  }, [ids, pinned, dateGroups, mc, rows]);
+  }, [ids, pinned, dateGroups, mc, rows, route.view]);
   const items = useMemo(
     () => withSearchSections(baseItems, top, serverExtra, { top: t("Top results"), rest: t("All results"), server: t("Found on the server") }),
     [baseItems, top, serverExtra],
