@@ -103,7 +103,7 @@ markiert:
    Plus-Adressierung oder einer Catch-all-Domain), oder die Adresse, von der du es gesendet hast,
    wenn du auf deine eigene Nachricht antwortest.
 2. Die Adresse, die du zuletzt für Mail an diese Empfänger benutzt hast, dann für deren
-   Firmendomain.
+   Firmendomain, sobald du mindestens dreimal dorthin geschrieben hast.
 3. Die Standardidentität des Postfachs (das, in dem das Original liegt, oder das, das du gerade
    ansiehst).
 4. Deine erste Identität.

@@ -187,8 +187,10 @@ export function AttachmentsView() {
           <PhoneComposeButton />
         </div>
         <div className="list-title-row">
-          <h1 className="list-title display">{t("Attachments")}</h1>
-          {!loading && items.length > 0 && <span className="list-sub tabular">{cursor ? t("{n}+ files", { n: formatCount(items.length) }) : plural(items.length, "{n} file", "{n} files")}</span>}
+          <div className="list-heading">
+            <h1 className="list-title">{t("Attachments")}</h1>
+            {!loading && items.length > 0 && <span className="list-sub tabular">{cursor ? t("{n}+ files", { n: formatCount(items.length) }) : plural(items.length, "{n} file", "{n} files")}</span>}
+          </div>
         </div>
         <div className="attv-filters">
           <div className="search-chips attv-kinds" role="radiogroup" aria-label={t("Kind of file")}>

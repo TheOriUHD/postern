@@ -1,8 +1,7 @@
 /*
  * Postern design tokens.
  * Direction: "sorting room" — neutral, faintly cool greys, near-black ink, and the
- * mailbox colours as the only saturated element (the mailbox spine on every row,
- * the unread spectrum under the view title). The user's accent drives focus,
+ * mailbox colours as the only saturated element (the mailbox spine on every row). The user's accent drives focus,
  * selection and primary actions.
  */
 :root {

@@ -180,7 +180,7 @@ Wenn du antwortest, wählt Postern die Absenderadresse selbst. In dieser Reihenf
    Catch-all-Domain einer deiner Adressen; wenn du auf deine eigene Nachricht antwortest, die
    Adresse, von der du sie gesendet hast;
 2. die Adresse, die du zuletzt für Mail an diese Empfänger benutzt hast, dann für deren
-   Firmendomain (öffentliche Dienste wie gmail.com zählen nicht);
+   Firmendomain, sobald du mindestens dreimal dorthin geschrieben hast (öffentliche Dienste wie gmail.com zählen nicht);
 3. die Standardadresse des Postfachs, in dem die Nachricht liegt;
 4. deine erste Adresse.
 

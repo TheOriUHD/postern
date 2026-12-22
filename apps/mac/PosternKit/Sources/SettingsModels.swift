@@ -68,7 +68,7 @@ public struct SettingsAccount: Codable, Sendable, Hashable {
     /// Remove tracking parameters (utm_*, fbclid, …) from links in received mail.
     public var stripLinkTracking: Bool = true
     /// Compose: mark recipients outside the sending identity's organisation.
-    public var warnExternalRecipients: Bool = true
+    public var warnExternalRecipients: Bool = false
     /// Compose: ask "Send this message?" before every send.
     public var confirmBeforeSend: Bool = false
     /// "Report phishing" also forwards the message here (outside Microsoft); "" = only spam.

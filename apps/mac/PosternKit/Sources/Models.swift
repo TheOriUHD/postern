@@ -165,7 +165,7 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
     /// Remove tracking parameters from links (the engine does it for HTML; apps for what they linkify).
     public var stripLinkTracking: Bool = true
     /// Compose: mark recipients outside the sending identity's organisation.
-    public var warnExternalRecipients: Bool = true
+    public var warnExternalRecipients: Bool = false
     /// Compose: ask "Send this message?" before every send.
     public var confirmBeforeSend: Bool = false
     /// Replies and forwards show a "Send and archive" button.

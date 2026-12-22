@@ -204,7 +204,7 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
       to: f.to,
       cc: f.cc,
       bcc: f.bcc,
-      warnExternal: settings.warnExternalRecipients !== false,
+      warnExternal: settings.warnExternalRecipients === true,
       replyAll: f.replyMode === "replyAll",
       original: original ? { to: original.to, cc: original.cc } : undefined,
       myEmails,

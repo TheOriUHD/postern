@@ -137,6 +137,22 @@
         "dev"
       ],
       "port": 5190
+    },
+    {
+      "name": "web-demo",
+      "runtimeExecutable": "/usr/bin/env",
+      "runtimeArgs": [
+        "VITE_DEMO=1",
+        "pnpm",
+        "--filter",
+        "@postern/web",
+        "exec",
+        "vite",
+        "--port",
+        "5188",
+        "--strictPort"
+      ],
+      "port": 5188
     }
   ]
 }

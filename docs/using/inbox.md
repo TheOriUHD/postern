@@ -163,7 +163,7 @@ When you reply, Postern picks the address to reply from by itself. In this order
    matches `you@example.com`), then a catch-all domain of one of your addresses; when you reply
    to your own message, the address you sent it from;
 2. the address you last used to write to these recipients, then to their company domain
-   (public services such as gmail.com do not count);
+   once you have written there at least three times (public services such as gmail.com do not count);
 3. the default address of the mailbox the message is in;
 4. your first address.
 

@@ -683,7 +683,7 @@ export const DEFAULT_ACCOUNT_SETTINGS: AccountSettings = {
   hubMailCopy: "auto",
   timeZone: "",
   stripLinkTracking: true,
-  warnExternalRecipients: true,
+  warnExternalRecipients: false,
   confirmBeforeSend: false,
   phishingReportAddress: "",
   sortBy: "date",

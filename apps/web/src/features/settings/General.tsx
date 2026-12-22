@@ -248,7 +248,7 @@ export function ReadingSettings() {
           <Segmented label={t("Send with")} value={s.sendShortcut} onChange={(v) => set({ sendShortcut: v })} options={[{ value: "mod+enter", label: <Keys keys="mod+enter" /> }, { value: "enter", label: <Keys keys="enter" /> }]} />
         </Row>
         <Row label={t("Warn about recipients outside my organisation")} description={t("Marks addresses at other companies when you write from a work address.")}>
-          <Switch checked={s.warnExternalRecipients !== false} onChange={(v) => set({ warnExternalRecipients: v })} label={t("Warn about recipients outside my organisation")} />
+          <Switch checked={s.warnExternalRecipients === true} onChange={(v) => set({ warnExternalRecipients: v })} label={t("Warn about recipients outside my organisation")} />
         </Row>
         <Row label={t("Confirm before sending")} description={t("Shows who a message goes to and asks before it's sent.")}>
           <Switch checked={!!s.confirmBeforeSend} onChange={(v) => set({ confirmBeforeSend: v })} label={t("Confirm before sending")} />

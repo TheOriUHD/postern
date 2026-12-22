@@ -25,8 +25,10 @@ function Head({ title, sub }: { title: string; sub?: string }) {
         <PhoneComposeButton />
       </div>
       <div className="list-title-row">
-        <h1 className="list-title display">{title}</h1>
-        {sub && <span className="list-sub tabular">{sub}</span>}
+        <div className="list-heading">
+          <h1 className="list-title">{title}</h1>
+          {sub && <span className="list-sub tabular">{sub}</span>}
+        </div>
       </div>
     </header>
   );
@@ -154,15 +156,13 @@ function OutboxRow({ o, hubOffline }: { o: OutboxItem; hubOffline: boolean }) {
             <span className="row-sender">
               <span className="row-sender-name">{o.to.map((a) => displayName(a)).join(", ") || t("No recipients")}</span>
             </span>
-            <span className="row-meta">
-              <span className="row-time is-snoozed tabular">{failed ? fmt.list(o.sendAt) : fmt.future(o.sendAt)}</span>
-            </span>
           </div>
           <div className="row-subject">{o.subject || t("(no subject)")}</div>
           {failed && <div className="row-line3 error-text">{errorText(o.error, t("Your mail provider didn't accept it."))}</div>}
           {note && <div className="row-line3 owner-note">{note}</div>}
         </div>
         <div className="row-actions-static">
+          <span className="row-time is-snoozed tabular outbox-when">{failed ? fmt.list(o.sendAt) : fmt.future(o.sendAt)}</span>
           <button type="button" className="btn btn-sm" onClick={sendNow} disabled={!!busy}>
             {busy === "send" ? <Spinner size={12} /> : <Send aria-hidden />} {failed ? t("Try again") : t("Send now")}
           </button>

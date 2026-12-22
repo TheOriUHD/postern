@@ -115,7 +115,7 @@ struct TrustAndNotifyDecodingTests {
         let doc = try decode(SettingsDocument.self, #"{"account":{"notifyMode":"people","stripLinkTracking":false,"confirmBeforeSend":true,"phishingReportAddress":"abuse@x.test"},"device":{"imagesThroughHub":true}}"#)
         #expect(doc.account.notifyMode == .people)
         #expect(!doc.account.stripLinkTracking)
-        #expect(doc.account.warnExternalRecipients)
+        #expect(!doc.account.warnExternalRecipients)
         #expect(doc.account.confirmBeforeSend)
         #expect(doc.account.phishingReportAddress == "abuse@x.test")
         #expect(doc.device.imagesThroughHub)

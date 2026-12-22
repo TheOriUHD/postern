@@ -317,6 +317,20 @@ func TestSmartFrom(t *testing.T) {
 	if got := suggest(map[string]any{"to": []mailapi.Address{{Email: "zed@partner.test"}}, "mailboxId": "mbx_home"}); got != "idn_sales" {
 		t.Errorf("history (most recent): %s", got)
 	}
+	if got := suggest(map[string]any{"to": []mailapi.Address{{Email: "newperson@partner.test"}}}); got != "idn_home" {
+		t.Errorf("one mail to a domain is no habit: %s", got)
+	}
+	err = h.env.Deps.Store.Tx(ctx, func(tx *store.Tx) error {
+		for i := range 2 {
+			if err := recordSentHistory(tx, user1, "idn_sales", []mailapi.Address{{Email: "zed@partner.test"}}, t0.Add(time.Duration(i+2)*time.Hour)); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got := suggest(map[string]any{"to": []mailapi.Address{{Email: "newperson@partner.test"}}}); got != "idn_sales" {
 		t.Errorf("domain history: %s", got)
 	}

@@ -219,11 +219,8 @@
 }
 
 .nav-item.is-active {
-  background: var(--raised);
+  background: var(--press);
   color: var(--ink);
-  box-shadow:
-    0 0 0 1px var(--line),
-    var(--shadow-1);
 }
 
 .nav-icon {
@@ -460,7 +457,7 @@
   top: -1000px;
   left: -1000px;
   padding: 5px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--accent);
   color: var(--accent-ink);
   font-size: 12.5px;
@@ -516,7 +513,7 @@
   color: var(--danger);
   background: var(--danger-soft);
   padding: 2px 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
 }
 
 .health-warn {
@@ -756,28 +753,67 @@
 .list-title-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 2px;
   min-height: 48px;
-  padding: 8px 2px 6px 4px;
+  padding: 6px 0 6px 6px;
+}
+
+.list-heading {
+  flex: 1;
+  min-width: 0;
+  display: grid;
 }
 
 .list-title {
-  font-size: 23px;
-  font-weight: 640;
-  line-height: 1.1;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.25;
   color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  min-width: 0;
 }
 
 .list-sub {
-  font-size: 12.5px;
+  font-size: 12px;
+  line-height: 1.3;
   color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.filter-row {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.filter-token {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0 5px 0 7px;
+  border-radius: var(--radius-xs);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 12px;
   font-weight: 550;
   white-space: nowrap;
-  padding-top: 4px;
+}
+
+.filter-token-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.filter-token svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
 }
 
 .select-all {
@@ -803,111 +839,6 @@
 
 .select-all:hover {
   background: var(--hover);
-}
-
-.filter-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 26px;
-  max-width: 100%;
-  min-width: 0;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--mb) 12%, transparent);
-  color: var(--ink);
-  font-size: 12px;
-  font-weight: 560;
-  white-space: nowrap;
-}
-
-.filter-chip-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.filter-chip svg {
-  width: 12px;
-  height: 12px;
-  flex: none;
-  color: var(--muted);
-}
-
-/* The unread spectrum — the signature element. */
-.spectrum {
-  padding: 0 4px 10px;
-}
-
-.spectrum-bar {
-  display: flex;
-  gap: 3px;
-  height: 6px;
-}
-
-.spectrum-band {
-  position: relative;
-  flex-basis: 0;
-  min-width: 10px;
-  border-radius: 3px;
-  transition:
-    flex-grow var(--dur-3) var(--ease-out),
-    opacity var(--dur-1) ease,
-    transform var(--dur-1) var(--ease-out);
-}
-
-/* A 6px bar, but a pointer-sized target. */
-.spectrum-band::after {
-  content: "";
-  position: absolute;
-  inset: -8px 0;
-}
-
-.spectrum-band.is-active {
-  transform: scaleY(1.6);
-}
-
-.spectrum-band:hover {
-  transform: scaleY(1.6);
-}
-
-.spectrum-band.is-dim,
-.spectrum-key.is-dim {
-  opacity: 0.35;
-}
-
-.spectrum-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 12px;
-  margin-top: 7px;
-}
-
-.spectrum-key {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 24px;
-  font-size: 12px;
-  color: var(--muted);
-  border-radius: var(--radius-xs);
-  padding: 1px 2px;
-  transition: opacity 160ms ease;
-}
-
-.spectrum-key:hover .spectrum-name {
-  color: var(--ink);
-}
-
-.spectrum-key .dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 2px;
-}
-
-.spectrum-n {
-  color: var(--ink);
-  font-weight: 650;
 }
 
 .split-tabs {
@@ -940,12 +871,12 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 10px;
+  gap: 5px;
+  height: 30px;
+  padding: 0 7px;
   color: var(--muted);
   font-weight: 560;
-  font-size: 13px;
+  font-size: 12.5px;
   white-space: nowrap;
   transition: color 120ms ease;
 }
@@ -961,8 +892,8 @@
 .split-tab.is-active::after {
   content: "";
   position: absolute;
-  left: 10px;
-  right: 10px;
+  left: 7px;
+  right: 7px;
   bottom: -1px;
   height: 2px;
   border-radius: 2px;
@@ -1534,6 +1465,12 @@ mark.hl {
 .row-failed svg {
   width: 13px;
   height: 13px;
+}
+
+/* When it goes out, on the same line as what you can do about it. */
+.outbox-when {
+  margin-right: 6px;
+  white-space: nowrap;
 }
 
 .local-banner {
@@ -2711,7 +2648,7 @@ mark.hl {
   gap: 5px;
   height: 28px;
   padding: 0 11px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   font-size: 12.5px;
   font-weight: 600;
   color: var(--ink-2);
@@ -3736,7 +3673,8 @@ mark.hl {
 }
 
 /* Sort button: tinted while the list isn't newest first. */
-.sort-btn.is-on {
+.sort-btn.is-on,
+.filter-btn.is-on {
   color: var(--accent);
 }
 
@@ -3748,65 +3686,6 @@ mark.hl {
 .empty-folder-btn svg {
   width: 13px;
   height: 13px;
-}
-
-/* Quick filters: toggle chips above the list, several at once. */
-.quick-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 0 14px 8px;
-}
-
-.qf-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 24px;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: transparent;
-  color: var(--ink-2);
-  font-size: 12px;
-  font-weight: 560;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.qf-chip:hover {
-  background: var(--hover);
-}
-
-.qf-chip:focus-visible,
-.qf-clear:focus-visible {
-  outline: 2px solid var(--focus-color);
-  outline-offset: 1px;
-}
-
-.qf-chip.is-on {
-  border-color: transparent;
-  background: var(--accent);
-  color: var(--on-accent, #fff);
-}
-
-.qf-chip svg {
-  width: 12px;
-  height: 12px;
-}
-
-.qf-clear {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 12px;
-  font-weight: 560;
-}
-
-.qf-clear svg {
-  width: 12px;
-  height: 12px;
 }
 
 .list-filtered-empty {
@@ -3889,15 +3768,8 @@ mark.hl {
   .row-tag {
     border: 1px solid CanvasText;
   }
-  .qf-chip {
+  .filter-token {
     border: 1px solid ButtonText;
-    color: ButtonText;
-  }
-  .qf-chip.is-on {
-    forced-color-adjust: none;
-    background: Highlight;
-    color: HighlightText;
-    border-color: Highlight;
   }
   .spine {
     display: none;
@@ -3941,6 +3813,14 @@ mark.hl {
   display: none;
 }
 
+/* With a pointer the filters wrap, so none is cut off; on touch they stay one swipeable row. */
+@media (pointer: fine) {
+  .search-chips:not([role="radiogroup"]) {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+}
+
 /* Filters in use come first, so they show even when the row is cut off (the kind picker of the
    Attachments view keeps its order). */
 .search-chips:not([role="radiogroup"]) > .is-active {
@@ -3951,7 +3831,7 @@ mark.hl {
   display: inline-flex;
   align-items: center;
   flex: none;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
 }
 
 .search-chip {
@@ -3959,14 +3839,14 @@ mark.hl {
   align-items: center;
   gap: 5px;
   flex: none;
-  height: 28px;
+  height: 26px;
   max-width: 240px;
-  padding: 0 10px;
-  border-radius: 999px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
   background: transparent;
   box-shadow: inset 0 0 0 1px var(--line-strong);
   color: var(--ink-2);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 550;
   white-space: nowrap;
   transition:
@@ -4008,14 +3888,14 @@ mark.hl {
 }
 
 .search-chip-wrap.is-active .search-chip {
-  border-radius: 999px 0 0 999px;
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
   padding-right: 6px;
 }
 
 .search-chip-clear {
   display: grid;
   place-items: center;
-  height: 28px;
+  height: 26px;
   width: 24px;
   padding-right: 3px;
   border-radius: 0 999px 999px 0;
@@ -4540,48 +4420,34 @@ mark.hl {
   gap: 6px;
 }
 
-.list-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 1px;
-  min-width: 0;
-  padding: 1px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: color-mix(in srgb, var(--surface) 70%, transparent);
-  backdrop-filter: blur(12px) saturate(1.5);
-}
-.list-pill .icon-btn {
-  border-radius: 999px;
+
+/* ── Mac-like list: hairlines between rows, a solid accent for the open one. ── */
+.row-wrap {
+  position: relative;
 }
 
-.account-menu-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 11rem;
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 0;
-  background: transparent;
-  color: var(--text-muted, inherit);
-  font-size: 0.8125rem;
-  cursor: pointer;
+.row-wrap::after {
+  content: "";
+  position: absolute;
+  left: 32px;
+  right: 16px;
+  bottom: 0;
+  height: 1px;
+  background: var(--line);
+  pointer-events: none;
 }
-.account-menu-btn:hover,
-.account-menu-btn[aria-expanded="true"] {
-  background: var(--hover, rgba(127, 127, 127, 0.14));
+
+.row.is-active,
+.row.is-active:hover {
+  --ink: var(--accent-ink);
+  --ink-2: var(--accent-ink);
+  --muted: color-mix(in oklab, var(--accent-ink) 82%, transparent);
+  --faint: color-mix(in oklab, var(--accent-ink) 74%, transparent);
+  --accent-text: var(--accent-ink);
+  background: color-mix(in oklab, var(--accent) 86%, black);
+  color: var(--accent-ink);
 }
-.account-menu-btn svg {
-  width: 12px;
-  height: 12px;
-  flex: none;
-}
-.account-menu-btn .dot {
-  flex: none;
-}
-.account-menu-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+
+.row.is-active .unread-dot {
+  background: var(--accent-ink);
 }

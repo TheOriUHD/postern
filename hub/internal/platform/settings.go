@@ -142,7 +142,7 @@ func DefaultAccountSettings() AccountSettings {
 		TimeZone:              "",
 		StripLinkTracking:     true,
 		// On: a cheap check that catches the most common misdirected mail.
-		WarnExternalRecipients: true,
+		WarnExternalRecipients: false,
 		SendAndArchive:         false,
 		ReadReceipts:           "ask",
 		RequestReadReceipts:    false,

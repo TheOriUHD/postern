@@ -42,7 +42,7 @@ public sealed partial class ComposeWindow
         CurrentIdentity?.Email ?? _session.State.Mailboxes.FirstOrDefault()?.Email ?? "";
 
     private RecipientReport RecipientCheck() => RecipientChecks.Check(IdentityEmail(), _to.Value, _cc.Value, _bcc.Value,
-        _session.SettingBool("warnExternalRecipients", true), _replyMode == "replyAll", OwnAddresses(), _originalRecipients);
+        _session.SettingBool("warnExternalRecipients", false), _replyMode == "replyAll", OwnAddresses(), _originalRecipients);
 
     private void UpdateRecipientChecks()
     {

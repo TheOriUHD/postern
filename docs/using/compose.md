@@ -90,7 +90,7 @@ colour. Postern picks one for you with **Smart From**, marked **suggested** in t
 
 1. For a reply or forward, the address the original was sent to (also with plus-addressing or a
    catch-all domain), or the address you sent it from when you answer your own message.
-2. The address you last used to write to these recipients, then to their company domain.
+2. The address you last used to write to these recipients, then to their company domain once you have written there at least three times.
 3. The default identity of the mailbox (the one the original is in, or the one you are viewing).
 4. Your first identity.
 

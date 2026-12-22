@@ -154,9 +154,10 @@ const MailboxSection = memo(function MailboxSection({ mb, folders, inboxUnread, 
   const key = `mc-mb-open-${mb.id}`;
   const [open, setOpen] = useState(() => {
     try {
-      return localStorage.getItem(key) !== "0";
+      const saved = localStorage.getItem(key);
+      return saved ? saved === "1" : currentMailbox === mb.id;
     } catch {
-      return true;
+      return false;
     }
   });
   const toggle = () => {

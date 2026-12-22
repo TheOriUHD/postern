@@ -160,7 +160,7 @@ public sealed class ReadingPage : SettingsPage
                 Glyphs.Of(0xE8C3), "reading-request-receipts-card"));
 
         sending.Children.Add(SettingsUi.Card(Loc.Get("Reading_WarnExternal"), Loc.Get("Reading_WarnExternalDesc"),
-            _live.Switch(() => Ctx.ABool("warnExternalRecipients", true), v => _ = Ctx.SetAccountAsync("warnExternalRecipients", v), Loc.Get("Reading_WarnExternal"), "reading-warn-external"),
+            _live.Switch(() => Ctx.ABool("warnExternalRecipients", false), v => _ = Ctx.SetAccountAsync("warnExternalRecipients", v), Loc.Get("Reading_WarnExternal"), "reading-warn-external"),
             Glyphs.Of(0xE716), "reading-warn-external-card"));
         sending.Children.Add(SettingsUi.Card(Loc.Get("Reading_ConfirmSend"), Loc.Get("Reading_ConfirmSendDesc"),
             _live.Switch(() => Ctx.ABool("confirmBeforeSend", false), v => _ = Ctx.SetAccountAsync("confirmBeforeSend", v), Loc.Get("Reading_ConfirmSend"), "reading-confirm-send"),

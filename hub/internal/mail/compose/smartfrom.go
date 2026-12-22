@@ -7,6 +7,7 @@ import (
 	netmail "net/mail"
 	"net/textproto"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -14,6 +15,9 @@ import (
 	"postern/hub/internal/mail/mailapi"
 	"postern/hub/internal/store"
 )
+
+// domainHabit is how many mails to a domain make an identity the one used for it.
+const domainHabit = 3
 
 // SmartFromInput describes what Smart From knows about a message being written.
 type SmartFromInput struct {
@@ -254,14 +258,15 @@ func fromHistory(ctx context.Context, st *store.Store, userID string, idents []m
 			domains = append(domains, d)
 		}
 	}
-	query := func(col string, vals []any) (*mailapi.Identity, error) {
+	// minUses: how often an identity must have written there before it counts.
+	query := func(col string, vals []any, minUses int) (*mailapi.Identity, error) {
 		if len(vals) == 0 {
 			return nil, nil
 		}
 		args := append([]any{userID}, vals...)
 		rows, err := st.R.QueryContext(ctx, `SELECT identity_id, MAX(last_used_at) AS last, SUM(use_count) AS n
 			FROM compose_sent_history WHERE user_id = ? AND `+col+` IN (`+placeholders(len(vals))+`)
-			GROUP BY identity_id ORDER BY last DESC, n DESC`, args...)
+			GROUP BY identity_id HAVING n >= `+strconv.Itoa(minUses)+` ORDER BY last DESC, n DESC`, args...)
 		if err != nil {
 			return nil, err
 		}
@@ -279,10 +284,12 @@ func fromHistory(ctx context.Context, st *store.Store, userID string, idents []m
 		}
 		return nil, rows.Err()
 	}
-	if id, err := query("email", emails); err != nil || id != nil {
+	if id, err := query("email", emails, 1); err != nil || id != nil {
 		return id, err
 	}
-	return query("domain", domains)
+	// One mail to somebody at a company is no habit; suggesting a From for a
+	// stranger there needs a few.
+	return query("domain", domains, domainHabit)
 }
 
 // recordSentHistory remembers that identityID wrote to these recipients.

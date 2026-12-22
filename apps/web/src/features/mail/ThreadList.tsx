@@ -1,7 +1,7 @@
 import { dateBucket, localeWeekStart, shallowEqual, threadSortKey, type ListState } from "@postern/core";
 import type { Counts, ID, ListOrder, ListSort, Mailbox, QuickFilter, ThreadListQuery } from "@postern/protocol";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { AlarmClock, Archive, ArrowDownUp, Check, CheckCheck, ChevronDown, CircleAlert, FolderInput, Inbox, ListChecks, Lock, Mail, MailOpen, Menu as MenuIcon, MoreHorizontal, RefreshCw, ScanLine, ShieldAlert, Square, SquarePen, Star, Tag as TagIcon, Trash2, X } from "lucide-react";
+import { AlarmClock, Archive, ArrowDownUp, Check, CheckCheck, ChevronDown, CircleAlert, FolderInput, Inbox, ListChecks, ListFilter, Lock, Mail, MailOpen, Menu as MenuIcon, MoreHorizontal, RefreshCw, ScanLine, ShieldAlert, Square, SquarePen, Star, Tag as TagIcon, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { toast } from "sonner";
 import { useCollection, useConnection, useDateFormat, useHasCapability, useListIds, useListSelect, useMyEmails, useSettings, useShortcutKeys, useSingleton, useStableQuery } from "../../app/hooks";
@@ -114,46 +114,6 @@ export function spectrumNames(mailboxes: Pick<Mailbox, "id" | "email" | "provide
     out.set(m.id, name);
   });
   return out;
-}
-
-/** The signature: how today's unread mail is spread across your mailboxes. Click a band to show only that mailbox, again to show all. */
-function UnreadSpectrum({ mailboxes, counts, active, onPick }: { mailboxes: Mailbox[]; counts: Counts | null; active?: ID; onPick: (id: ID | null) => void }) {
-  if (mailboxes.length < 2) return null;
-  const bands = mailboxes.map((m) => ({ m, n: counts?.mailboxes[m.id]?.inboxUnread ?? 0 }));
-  const total = bands.reduce((s, b) => s + b.n, 0);
-  const names = spectrumNames(mailboxes);
-  return (
-    <div className="spectrum" role="group" aria-label={t("Unread by mailbox")}>
-      <div className="spectrum-bar" aria-hidden>
-        {bands.map(({ m, n }) => (
-          <button
-            key={m.id}
-            type="button"
-            tabIndex={-1}
-            className={cx("spectrum-band", active === m.id && "is-active", active && active !== m.id && "is-dim")}
-            style={{ flexGrow: total ? Math.max(n, total * 0.04) : 1, background: m.color }}
-            onClick={() => onPick(active === m.id ? null : m.id)}
-          />
-        ))}
-      </div>
-      <div className="spectrum-legend">
-        {bands.map(({ m, n }) => (
-          <button
-            key={m.id}
-            type="button"
-            className={cx("spectrum-key", active === m.id && "is-active", active && active !== m.id && "is-dim")}
-            aria-pressed={active === m.id}
-            aria-label={active === m.id ? t("Show all mailboxes") : t("Show only {email}, {n} unread", { email: m.email, n: formatCount(n) })}
-            onClick={() => onPick(active === m.id ? null : m.id)}
-          >
-            <span className="dot" style={{ "--dot": m.color } as React.CSSProperties} />
-            <span className="spectrum-name" title={m.email}>{names.get(m.id)}</span>
-            <span className="tabular spectrum-n">{formatCount(n)}</span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
 }
 
 /**
@@ -747,20 +707,18 @@ export function ThreadList() {
           <BulkBar ids={[...selection]} view={route.view} loaded={ids} complete={meta.complete} />
         ) : (
           <div className="list-title-row">
-            <h1 className="list-title display">{title}</h1>
-            {sub && (
-              <span className="list-sub tabular" aria-live={route.view === "search" ? "polite" : undefined}>
-                {sub}
-              </span>
+            <div className="list-heading">
+              <h1 className="list-title">{title}</h1>
+              {sub && (
+                <span className="list-sub tabular" aria-live={route.view === "search" ? "polite" : undefined}>
+                  {sub}
+                </span>
+              )}
+            </div>
+            {route.view !== "search" && (
+              <FilterMenu mailboxes={sortedMailboxes} mailbox={route.mailbox} onMailbox={(id) => route.setFilter({ mailbox: id })} filters={power ? filters : null} />
             )}
-            {route.view !== "search" && (sortedMailboxes.length > 1 || power) && (
-              // The account and the order, in one pill.
-              <div className="list-pill">
-                {sortedMailboxes.length > 1 && <AccountMenu mailboxes={sortedMailboxes} active={route.mailbox} onPick={(id) => route.setFilter({ mailbox: id })} />}
-                {power && <SortMenu />}
-              </div>
-            )}
-            <span className="grow" />
+            {route.view !== "search" && power && <SortMenu />}
             {ids.length > 0 && <MarkAllReadButton />}
             {route.view === "search" && <SaveSearchButton query={route.q ?? ""} />}
             <IconButton size="sm" className={cx("refresh-btn", spinning && "is-spinning")} label={spinning ? t("Checking for new mail…") : t("Check for new mail")} aria-busy={spinning} onClick={refresh}>
@@ -799,22 +757,12 @@ export function ThreadList() {
             </button>
           </div>
         )}
-        {filterMailbox && (
-          <div className="filter-row">
-            <button type="button" className="filter-chip" onClick={() => route.setFilter({ mailbox: null })} style={{ "--mb": filterMailbox.color } as React.CSSProperties} aria-label={t("Show all mailboxes")}>
-              <span className="dot" style={{ "--dot": filterMailbox.color } as React.CSSProperties} />
-              <span className="filter-chip-label">{t("Only {email}", { email: filterMailbox.email })}</span>
-              <X aria-hidden />
-            </button>
-          </div>
-        )}
-        {power && <QuickFilterChips active={filters} />}
+        <ActiveFilters mailbox={filterMailbox} onClearMailbox={() => route.setFilter({ mailbox: null })} filters={power ? filters : []} />
         {emptyable && selection.size === 0 && (
           <div className="empty-folder-bar">
             <EmptyFolderButton view={route.view as "trash" | "spam"} mailbox={route.mailbox} total={total} complete={meta.complete} />
           </div>
         )}
-        {isInbox && !route.split && sortedMailboxes.length > 1 && <UnreadSpectrum mailboxes={sortedMailboxes} counts={counts} active={route.mailbox} onPick={(id) => route.setFilter({ mailbox: id })} />}
         {isInbox && settings.splitInbox && <SplitTabs counts={listCounts} split={route.split} onPick={(s) => route.setFilter({ split: s })} />}
         {isInbox && !route.split && !route.mailbox && <NudgesSection refreshKey={`${ids.length}:${ids[0] ?? ""}`} />}
       </header>
@@ -928,33 +876,6 @@ export function orderLabels(sort: ListSort): Record<ListOrder, string> {
 
 /** The list's order (synced: every device sorts the same way). */
 /** "All accounts ▾": narrows the list on screen to one connected mailbox (the URL keeps it per tab). */
-function AccountMenu({ mailboxes, active, onPick }: { mailboxes: Mailbox[]; active?: ID; onPick: (id: ID | null) => void }) {
-  const current = mailboxes.find((m) => m.id === active);
-  const names = spectrumNames(mailboxes);
-  return (
-    <Menu>
-      <MenuTrigger asChild>
-        <button type="button" className="account-menu-btn" aria-label={t("Account: {name}", { name: current ? current.email : t("All accounts") })}>
-          {current && <span className="dot" style={{ "--dot": current.color } as React.CSSProperties} />}
-          <span className="account-menu-label">{current ? (names.get(current.id) ?? current.email) : t("All accounts")}</span>
-          <ChevronDown aria-hidden />
-        </button>
-      </MenuTrigger>
-      <MenuContent align="start">
-        <MenuItem icon={!current ? <Check /> : <span className="menu-icon-space" />} onSelect={() => onPick(null)}>
-          {t("All accounts")}
-        </MenuItem>
-        <MenuSep />
-        {mailboxes.map((m) => (
-          <MenuItem key={m.id} icon={current?.id === m.id ? <Check /> : <span className="dot" style={{ "--dot": m.color } as React.CSSProperties} />} onSelect={() => onPick(m.id)}>
-            {m.email}
-          </MenuItem>
-        ))}
-      </MenuContent>
-    </Menu>
-  );
-}
-
 function SortMenu() {
   const settings = useSettings();
   const update = useUpdateSettings();
@@ -1002,27 +923,68 @@ const QUICK_FILTERS: Array<{ value: QuickFilter; label: string }> = [
 ];
 
 /**
- * Quick filters above the list: toggle chips, several at once (all must hold). They stay while
- * moving between folders, so "Clear" is always one click away while one is on.
+ * One button for everything that narrows the list: the account and the quick filters. What is on
+ * shows as removable tokens under the title, so an unfiltered list has nothing extra above it.
  */
-function QuickFilterChips({ active }: { active: readonly QuickFilter[] }) {
+function FilterMenu({ mailboxes, mailbox, onMailbox, filters }: { mailboxes: Mailbox[]; mailbox?: string; onMailbox: (id: ID | null) => void; filters: readonly QuickFilter[] | null }) {
+  const on = !!mailbox || !!filters?.length;
+  if (!filters && mailboxes.length < 2) return null;
+  const tick = (checked: boolean) => (checked ? <Check /> : <span className="menu-icon-space" />);
   return (
-    <div className={cx("quick-filters", active.length > 0 && "is-filtering")} role="group" aria-label={t("Filter the list")}>
-      {QUICK_FILTERS.map((f) => {
-        const on = active.includes(f.value);
-        return (
-          <button key={f.value} type="button" className={cx("qf-chip", on && "is-on")} aria-pressed={on} onClick={() => toggleQuickFilter(f.value)}>
-            {on && <Check aria-hidden />}
-            {t(f.label)}
-          </button>
-        );
-      })}
-      {active.length > 0 && (
-        <button type="button" className="qf-clear link-btn" onClick={() => ui.set({ quickFilters: [] })} aria-label={t("Clear the filter")}>
+    <Menu>
+      <MenuTrigger asChild>
+        <IconButton size="sm" className={cx("filter-btn", on && "is-on")} label={t("Filter the list")}>
+          <ListFilter />
+        </IconButton>
+      </MenuTrigger>
+      <MenuContent align="end">
+        {filters && (
+          <>
+            <MenuLabel>{t("Show only")}</MenuLabel>
+            {QUICK_FILTERS.map((f) => (
+              <MenuItem key={f.value} icon={tick(filters.includes(f.value))} onSelect={() => toggleQuickFilter(f.value)}>
+                {t(f.label)}
+              </MenuItem>
+            ))}
+          </>
+        )}
+        {mailboxes.length > 1 && (
+          <>
+            {filters && <MenuSep />}
+            <MenuLabel>{t("Account")}</MenuLabel>
+            <MenuItem icon={tick(!mailbox)} onSelect={() => onMailbox(null)}>
+              {t("All accounts")}
+            </MenuItem>
+            {mailboxes.map((m) => (
+              <MenuItem key={m.id} icon={mailbox === m.id ? <Check /> : <span className="dot" style={{ "--dot": m.color } as React.CSSProperties} />} onSelect={() => onMailbox(m.id)}>
+                {m.email}
+              </MenuItem>
+            ))}
+          </>
+        )}
+      </MenuContent>
+    </Menu>
+  );
+}
+
+/** What is narrowing the list right now, each removable. */
+function ActiveFilters({ mailbox, onClearMailbox, filters }: { mailbox?: Mailbox; onClearMailbox: () => void; filters: readonly QuickFilter[] }) {
+  if (!mailbox && !filters.length) return null;
+  return (
+    <div className="filter-row">
+      {mailbox && (
+        <button type="button" className="filter-token" onClick={onClearMailbox} aria-label={t("Show all mailboxes")}>
+          <span className="dot" style={{ "--dot": mailbox.color } as React.CSSProperties} />
+          <span className="filter-token-label">{mailbox.email}</span>
           <X aria-hidden />
-          {t("Clear")}
         </button>
       )}
+      {QUICK_FILTERS.filter((f) => filters.includes(f.value)).map((f) => (
+        <button key={f.value} type="button" className="filter-token" onClick={() => toggleQuickFilter(f.value)} aria-label={t("Clear the filter")}>
+          <span className="filter-token-label">{t(f.label)}</span>
+          <X aria-hidden />
+        </button>
+      ))}
     </div>
   );
 }
