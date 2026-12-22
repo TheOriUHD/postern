@@ -190,9 +190,10 @@ too, so the app can update its icon and fetch the mail.
 
 `mutable-content` lets the app's notification extension change the notification before it
 is shown. With previews on, it uses `senderEmail` to show the sender's picture: a photo from
-the phone's contacts if there is one. It contacts no one for this; nothing about the sender
-leaves the phone. (Inside the app, company icons come from your Hub, which fetches them through
-its image proxy.) With previews off, there is no sender address and no lookup.
+the phone's contacts if there is one, otherwise the icon of the sender's company. The icon
+comes from your own Hub, which fetches it through its image proxy; the phone contacts no
+third party, and the relay is not involved. Public mail services such as gmail.com are never
+looked up. With previews off, there is no sender address and no lookup.
 
 ### Google (Android)
 

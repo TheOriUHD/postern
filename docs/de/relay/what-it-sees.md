@@ -198,9 +198,10 @@ holen kann.
 
 Mit `mutable-content` kann die Mitteilungserweiterung der App die Mitteilung ändern, bevor
 sie angezeigt wird. Mit Vorschau nutzt sie `senderEmail`, um das Bild des Absenders zu zeigen:
-ein Foto aus den Kontakten des Handys, falls es eines gibt. Dafür kontaktiert sie niemanden;
-nichts über den Absender verlässt das Handy. (In der App kommen Firmenlogos von deinem Hub, der
-sie über seinen Bild-Proxy lädt.) Ohne Vorschau gibt es weder eine Absenderadresse noch eine
+ein Foto aus den Kontakten des Handys, falls es eines gibt, sonst das Logo der Firma des
+Absenders. Das Logo kommt von deinem eigenen Hub, der es über seinen Bild-Proxy lädt; das Handy
+kontaktiert keinen Dritten, und das Relay ist nicht beteiligt. Öffentliche Maildienste wie
+gmail.com werden nie abgefragt. Ohne Vorschau gibt es weder eine Absenderadresse noch eine
 Abfrage.
 
 ### Google (Android)

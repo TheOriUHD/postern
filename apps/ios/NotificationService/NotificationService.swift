@@ -8,10 +8,11 @@ import UserNotifications
 /// Turns a new-mail push into a "message from a person" notification: the sender's picture is the
 /// main image and the Postern icon the small badge on it (iOS communication notifications).
 ///
-/// The picture is the photo of a contact on this phone with the sender's address. Without one the
-/// notification keeps the normal look with the app icon. The extension contacts no one: company
-/// icons would have to come from a third party (it has no sign-in to fetch them through the Hub),
-/// and the sender's domain must not leave the phone.
+/// The picture is the photo of a contact on this phone with the sender's address, otherwise the
+/// icon of the sender's company (amazon.de, github.com …), fetched through this account's own Hub
+/// with the sign-in the app keeps for this (NotificationHubAccess.swift). The phone contacts no
+/// third party. Public mail services (gmail.com …) and companies without a usable icon keep the
+/// normal look with the app icon.
 ///
 /// Zero-access (docs/dev/ZERO-ACCESS.md): a Hub that knows this device's key sends "New mail" and
 /// the preview in `sealed`, which only this device opens (the Postern app keeps the key in the
@@ -19,6 +20,7 @@ import UserNotifications
 final class NotificationService: UNNotificationServiceExtension {
   private var deliver: ((UNNotificationContent) -> Void)?
   private var pending: UNNotificationContent?
+  private var task: URLSessionDataTask?
 
   override func didReceive(_ request: UNNotificationRequest, withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) {
     deliver = contentHandler
@@ -34,10 +36,22 @@ final class NotificationService: UNNotificationServiceExtension {
       finish(Self.asMessage(content, email: email, picture: photo, thread: info["threadId"] as? String))
       return
     }
-    finish(content)
+    guard let site = Self.iconSite(of: email) else {
+      finish(content)
+      return
+    }
+    icon(for: site) { [weak self] data in
+      guard let self = self else { return }
+      guard let data = data else {
+        self.finish(content)
+        return
+      }
+      self.finish(Self.asMessage(content, email: email, picture: data, thread: info["threadId"] as? String))
+    }
   }
 
   override func serviceExtensionTimeWillExpire() {
+    task?.cancel()
     if let content = pending { finish(content) }
   }
 
@@ -239,5 +253,130 @@ final class NotificationService: UNNotificationServiceExtension {
       if let data = contact.thumbnailImageData, let image = UIImage(data: data), let png = image.pngData() { return png }
     }
     return nil
+  }
+
+  // MARK: - Company icon
+
+  /// The same rules as PosternKit's SenderDomain (the extension doesn't link it). The Hub checks again.
+  private static let publicMail: Set<String> = Set(("gmail.com googlemail.com yahoo.com ymail.com outlook.com hotmail.com live.com msn.com icloud.com me.com mac.com aol.com mail.com "
+    + "email.com gmx.de gmx.net gmx.com web.de proton.me protonmail.com pm.me fastmail.com zoho.com yandex.ru mail.ru t-online.de "
+    + "orange.fr free.fr qq.com 163.com 126.com posteo.de mailbox.org tutanota.com hotmail.de hotmail.co.uk hotmail.fr hotmail.it "
+    + "hotmail.es outlook.de outlook.fr outlook.it outlook.es live.de live.co.uk live.fr live.nl yahoo.de yahoo.co.uk yahoo.fr "
+    + "yahoo.it yahoo.es aol.de gmx.at gmx.ch gmx.fr mail.de freenet.de arcor.de online.de tutanota.de tuta.io proton.ch")
+    .split(separator: " ").map(String.init))
+  private static let secondLevel: Set<String> = ["co", "com", "org", "net", "ac", "gov", "edu", "ne", "or", "gv"]
+
+  /// "news.email.amazon.co.uk" → "amazon.co.uk"; nil for public mail services and anything
+  /// that isn't a plain host name.
+  private static func iconSite(of email: String) -> String? {
+    guard let at = email.lastIndex(of: "@") else { return nil }
+    let host = String(email[email.index(after: at)...])
+    let labels = host.split(separator: ".").map(String.init)
+    guard labels.count >= 2, host.range(of: "^[a-z0-9.-]+$", options: .regularExpression) != nil else { return nil }
+    let three = labels.count > 2 && secondLevel.contains(labels[labels.count - 2]) && labels[labels.count - 1].count == 2
+    let site = labels.suffix(three ? 3 : 2).joined(separator: ".")
+    return publicMail.contains(site) ? nil : site
+  }
+
+  private struct HubAccess: Decodable {
+    var hubURL: String
+    var token: String
+    var edgeHeaders: [String: String]?
+  }
+
+  private static func hubAccess() -> HubAccess? {
+    var q: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: "app.postern.notification-hub",
+      kSecAttrAccount as String: "default",
+      kSecReturnData as String: true,
+      kSecMatchLimit as String: kSecMatchLimitOne,
+    ]
+    if let g = keychainGroup { q[kSecAttrAccessGroup as String] = g }
+    var out: CFTypeRef?
+    guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
+    return try? JSONDecoder().decode(HubAccess.self, from: data)
+  }
+
+  /// The sign-in headers never follow a redirect (a gateway's login page, say).
+  private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+      completionHandler(nil)
+    }
+  }
+
+  private var cacheDir: URL {
+    let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("sender-icons", isDirectory: true)
+    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    return dir
+  }
+
+  /// The company's icon on a white tile (PNG), from the cache (30 days; "no icon" is remembered
+  /// for a day) or from the Hub. Being offline or signed out is not remembered.
+  private func icon(for site: String, done: @escaping (Data?) -> Void) {
+    let file = cacheDir.appendingPathComponent(site + ".png")
+    let none = cacheDir.appendingPathComponent(site + ".none")
+    let age: (URL) -> TimeInterval? = { url in
+      guard let date = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date else { return nil }
+      return Date().timeIntervalSince(date)
+    }
+    if let a = age(file), a < 30 * 86400, let data = try? Data(contentsOf: file) {
+      done(data)
+      return
+    }
+    if let a = age(none), a < 86400 {
+      done(nil)
+      return
+    }
+    guard let access = Self.hubAccess(), let hub = URL(string: access.hubURL),
+          var parts = URLComponents(url: hub.appendingPathComponent("api/v1/proxy/site-icon"), resolvingAgainstBaseURL: false) else {
+      done(nil)
+      return
+    }
+    parts.queryItems = [URLQueryItem(name: "site", value: site)]
+    guard let url = parts.url else {
+      done(nil)
+      return
+    }
+    var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 8)
+    request.setValue("ios", forHTTPHeaderField: "X-MC-Client")
+    for (name, value) in access.edgeHeaders ?? [:] { request.setValue(value, forHTTPHeaderField: name) }
+    request.setValue("Bearer \(access.token)", forHTTPHeaderField: "Authorization")
+    let config = URLSessionConfiguration.ephemeral
+    config.httpCookieStorage = nil
+    config.httpShouldSetCookies = false
+    let session = URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
+    task = session.dataTask(with: request) { data, response, _ in
+      let status = (response as? HTTPURLResponse)?.statusCode
+      if status == 200, let data = data, data.count <= 512 * 1024, let raw = UIImage(data: data), raw.size.width * raw.scale >= 32,
+         let png = Self.tile(raw).pngData() {
+        try? png.write(to: file, options: .atomic)
+        done(png)
+        return
+      }
+      if status == 200 || status == 404 { FileManager.default.createFile(atPath: none.path, contents: Data()) }
+      done(nil)
+    }
+    task?.resume()
+    session.finishTasksAndInvalidate()
+  }
+
+  /// Logos are often transparent and drawn for a light page: put them on a white tile with a margin
+  /// (iOS crops the picture to a circle).
+  private static func tile(_ icon: UIImage) -> UIImage {
+    let side: CGFloat = 192
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = 1
+    format.opaque = true
+    return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { ctx in
+      UIColor.white.setFill()
+      ctx.fill(CGRect(x: 0, y: 0, width: side, height: side))
+      let inset: CGFloat = 40
+      let box = CGRect(x: inset, y: inset, width: side - 2 * inset, height: side - 2 * inset)
+      let scale = min(box.width / max(icon.size.width, 1), box.height / max(icon.size.height, 1))
+      let size = CGSize(width: icon.size.width * scale, height: icon.size.height * scale)
+      icon.draw(in: CGRect(x: box.midX - size.width / 2, y: box.midY - size.height / 2, width: size.width, height: size.height))
+    }
   }
 }

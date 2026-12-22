@@ -126,6 +126,12 @@ struct RootView: View {
     @Environment(AppSession.self) private var session
 
     var body: some View {
+        screen
+            // The notification extension asks the Hub for company icons with this.
+            .onChange(of: session.saved, initial: true) { _, saved in NotificationHubAccess.store(saved) }
+    }
+
+    @ViewBuilder private var screen: some View {
         switch session.phase {
         case .signedOut:
             WelcomeView(pairing: $pendingPairing)
