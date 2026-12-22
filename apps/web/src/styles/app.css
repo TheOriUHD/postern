@@ -1873,6 +1873,7 @@ mark.hl {
   height: var(--topbar-h);
   padding: 0 10px;
   border-bottom: 1px solid var(--line);
+  container-type: inline-size;
 }
 
 .reading-back {
@@ -1888,6 +1889,15 @@ mark.hl {
   font-size: 12px;
   color: var(--faint);
   margin-right: 6px;
+  white-space: nowrap;
+  flex: none;
+}
+
+/* In a narrow pane the arrows matter more than the count. */
+@container (max-width: 520px) {
+  .reading-pos {
+    display: none;
+  }
 }
 
 .reading-scroll {
@@ -2123,6 +2133,8 @@ mark.hl {
 
 .msg-head {
   display: flex;
+  /* A narrow reading pane puts the date and buttons on their own line instead of over the sender. */
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 8px;
   padding: 10px 10px 8px 8px;
@@ -2130,7 +2142,7 @@ mark.hl {
 
 /* Avatar and sender: a real button on earlier messages (it folds the message), plain text on the last. */
 .msg-head-main {
-  flex: 1;
+  flex: 1 1 220px;
   min-width: 0;
   display: flex;
   align-items: flex-start;
@@ -2149,6 +2161,8 @@ mark.hl {
   flex: 1;
   min-width: 0;
   display: grid;
+  /* Without this the column grows to the longest line and spills over the date. */
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .msg-from {
@@ -2220,6 +2234,7 @@ mark.hl {
   align-items: center;
   gap: 2px;
   flex: none;
+  margin-left: auto;
   padding-top: 2px;
 }
 
