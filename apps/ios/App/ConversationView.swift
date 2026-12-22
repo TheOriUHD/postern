@@ -21,6 +21,8 @@ struct ConversationView: View {
     @Environment(AppSession.self) private var session
     /// Clean up: how many messages would go to Trash (0 = nothing to clean up).
     @State private var cleanUp: Int?
+    /// Wide (iPad, the opened iPhone Duo): the mail actions sit in the top bar. Narrow: along the bottom.
+    @Environment(\.horizontalSizeClass) private var width
 
     private var store: MailStore { model.store }
     private var thread: ThreadSummary? { detail.thread }
@@ -188,6 +190,18 @@ struct ConversationView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        if width == .regular {
+            // Spread along the bottom of a wide column, each button ends up alone in a corner of it.
+            ToolbarItemGroup(placement: .primaryAction) {
+                archiveButton
+                trashButton
+                moveButton
+                snoozeButton
+            }
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+            ToolbarItem(placement: .primaryAction) { replyButton }
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+        }
         ToolbarItemGroup(placement: .primaryAction) {
             if let c = thread?.flagColor, thread?.flagged == true {
                 // A coloured flag (Hubs that keep colours): its colour, and a tap takes it off.
@@ -238,19 +252,41 @@ struct ConversationView: View {
                 }
             }
         }
-        ToolbarItemGroup(placement: .bottomBar) {
-            Button("Archive", systemImage: "archivebox") { model.archive(ids) }
-            Spacer()
-            Button("Trash", systemImage: "trash") { model.trash(ids) }
-            Spacer()
-            Button("Move", systemImage: "folder") { model.picker = .move(ids) }
-            Spacer()
-            Button("Snooze", systemImage: "clock") { model.picker = .snooze(ids) }
-            Spacer()
-            Button("Reply", systemImage: "arrowshape.turn.up.left") {
-                if let last = messages.last(where: { !$0.isDraft }) {
-                    model.reply(store.settings.defaultReply == .replyAll ? .replyAll : .reply, to: last)
-                }
+        if width != .regular {
+            ToolbarItemGroup(placement: .bottomBar) {
+                archiveButton
+                Spacer()
+                trashButton
+                Spacer()
+                moveButton
+                Spacer()
+                snoozeButton
+                Spacer()
+                replyButton
+            }
+        }
+    }
+
+    private var archiveButton: some View {
+        Button("Archive", systemImage: "archivebox") { model.archive(ids) }
+    }
+
+    private var trashButton: some View {
+        Button("Trash", systemImage: "trash") { model.trash(ids) }
+    }
+
+    private var moveButton: some View {
+        Button("Move", systemImage: "folder") { model.picker = .move(ids) }
+    }
+
+    private var snoozeButton: some View {
+        Button("Snooze", systemImage: "clock") { model.picker = .snooze(ids) }
+    }
+
+    private var replyButton: some View {
+        Button("Reply", systemImage: "arrowshape.turn.up.left") {
+            if let last = messages.last(where: { !$0.isDraft }) {
+                model.reply(store.settings.defaultReply == .replyAll ? .replyAll : .reply, to: last)
             }
         }
     }
