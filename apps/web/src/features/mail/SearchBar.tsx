@@ -148,6 +148,8 @@ export function SearchBar() {
       }
     } else if (e.key === "Enter") {
       e.preventDefault();
+      // Enter on an emptied box ends the search.
+      if (searching && !value.trim() && !(open && active >= 0)) return clear();
       const act = enterAction({ value, items, highlighted: active, open });
       if (act.kind === "apply") apply(items[act.index]!, act.thenSubmit);
       else if (act.kind === "submit") submit(act.query);
@@ -161,10 +163,15 @@ export function SearchBar() {
     }
   };
 
+  const searching = route.view === "search";
   const clear = () => {
     setValue("");
-    if (route.view === "search") route.goView("inbox");
-    inputRef.current?.focus();
+    setOpen(false);
+    // Ending a search brings the list back, with no suggestions over it.
+    if (searching) {
+      route.goView("inbox");
+      inputRef.current?.blur();
+    } else inputRef.current?.focus();
   };
 
   return (
@@ -192,7 +199,8 @@ export function SearchBar() {
         autoComplete="off"
         enterKeyHint="search"
       />
-      {value ? (
+      {/* While results show, the X stays even when the box was emptied by hand. */}
+      {value || searching ? (
         <button type="button" className="search-clear" aria-label={t("Clear search")} onClick={clear}>
           <X />
         </button>
