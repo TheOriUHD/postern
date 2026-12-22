@@ -42,6 +42,8 @@ Textwerte werden gekürzt: Leerzeichen am Anfang und am Ende werden beim Speiche
 | [Anhänge](#anhänge) | **Anhänge** | **Hat Anhänge** oder **Hat keine Anhänge** |
 | [Größe](#größe) | **Größe** | **Größer als** oder **Kleiner als** eine Zahl in KB |
 | [Empfangszeit](#empfangszeit) | **Empfangszeit** | Wochentage und ein Zeitfenster |
+| [Alter](#alter) | **Alter** | **Älter als** oder **Neuer als** eine Zahl von Stunden, Tagen, Wochen oder Monaten |
+| [Empfangsdatum](#empfangsdatum) | **Empfangsdatum** | Ein erster Tag, ein letzter Tag oder beide |
 | [Ist eine Antwort](#ist-eine-antwort) | **Ist eine Antwort** | **Ist eine Antwort** oder **Ist keine Antwort** |
 | [Automatisch gesendet](#automatisch-gesendet) | **Automatisch gesendet** | **Automatisch gesendet (Newsletter, Benachrichtigungen)** oder **Von einer Person gesendet** |
 
@@ -183,6 +185,30 @@ deines Hubs**, ist die Zeitzone des Rechners oder Containers, auf dem der Hub l�
 > Wirken deine Zeitfenster um einige Stunden verschoben, wähle in den Regel-Einstellungen deine
 > Zeitzone (zum Beispiel `Europe/Berlin`). Eine Desktop- oder Mobil-App, die Regeln ausführt,
 > während der Hub nicht da ist, verwendet ihre eigene Zeitzone.
+
+### Alter
+
+**Älter als** oder **Neuer als** eine Zahl (1 bis 1.000) von **Stunden**, **Tagen**, **Wochen**
+oder **Monaten**, zurückgerechnet ab dem Moment, in dem die Regel läuft. Monate sind
+Kalendermonate: „älter als 1 Monat“ am 31. März heißt vor dem 28. Februar (oder 29. in einem
+Schaltjahr) empfangen, in der Zeitzone unten. Eine genau an der Grenze empfangene Nachricht zählt
+als älter.
+
+**Älter als** ergibt nur Sinn für eine Regel, die auf Mails läuft, die du schon hast: eine Regel,
+die [regelmäßig](triggers.md#regelmäßig) läuft oder [wenn du sie startest](triggers.md#wenn-ich-sie-starte).
+Bei einer Regel für neue oder gesendete Mails sagt das Speichern: "Mail is never older than that
+when it arrives or is sent: let the rule run every so often (periodic) or only when you run it".
+Als Ausnahme (**Außer wenn**) ist es überall erlaubt.
+
+### Empfangsdatum
+
+Passt auf Nachrichten, die ab einem ersten Tag, bis zu einem letzten Tag oder dazwischen (beide
+Tage eingeschlossen) empfangen wurden. Tage sind ganze Tage in der Zeitzone unten, in der API als
+`YYYY-MM-DD` geschrieben. Der letzte Tag darf nicht vor dem ersten liegen.
+
+**Alter** und **Empfangsdatum** verwenden die Zeit, zu der der Anbieter die Nachricht empfangen
+hat (wie bei [Empfangszeit](#empfangszeit)), und die Zeitzone der Regeln aus **Einstellungen →
+Regeln → Limits und Speicher**.
 
 ### Ist eine Antwort
 

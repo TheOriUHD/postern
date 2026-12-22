@@ -95,8 +95,7 @@ Für jede Identität kannst du festlegen:
 Den eigenen Absendernamen des Postfachs legst du unter **Einstellungen → Postfächer →
 Absendername** fest.
 
-Das Menü **Von** im Schreibfenster listet jede Identität, nach Postfach gruppiert, mit der Farbe
-des Postfachs. Postern wählt mit **Smart From** eine für dich aus, im Menü als **vorgeschlagen**
+Das Menü **Von** im Schreibfenster listet jede Adresse auf, jeweils mit der Farbe ihres Postfachs. Postern wählt mit **Smart From** eine für dich aus, im Menü als **vorgeschlagen**
 markiert:
 
 1. Bei einer Antwort oder Weiterleitung die Adresse, an die das Original gesendet wurde (auch mit
@@ -176,19 +175,17 @@ gelöscht (**Leerer Entwurf gelöscht**).
 
 ## Formatierung
 
-Nachrichten werden als formatierter Text (HTML) geschrieben; Postern fügt beim Senden eine
-Nur-Text-Version hinzu. Zeige die Formatierungsleiste mit der Schaltfläche **Formatierung** (mit
-**Formatierung ausblenden** blendest du sie aus):
+Nachrichten werden als formatierter Text (HTML) geschrieben; beim Senden fügt Postern eine
+Nur-Text-Version hinzu. Die Formatierungsleiste steht immer unter dem Text (in einem schmalen
+Fenster steckt der Rest hinter **Weitere Formatierung**). Sie bietet Schriften und Größen, Text-
+und Hervorhebungsfarben, Fett, Kursiv, Unterstrichen, Durchgestrichen, Listen, Ausrichtung,
+Einzug, Zitate, Code, Links, Tabellen und Emoji.
 
-| Schaltfläche | Taste |
+| Format | Taste |
 |---|---|
 | **Fett** | `⌘B` / `Ctrl+B` |
 | **Kursiv** | `⌘I` / `Ctrl+I` |
 | **Unterstrichen** | `⌘U` / `Ctrl+U` |
-| **Durchgestrichen** | |
-| **Aufzählung**, **Nummerierte Liste** | |
-| **Zitat** | |
-| **Link** | |
 
 **Link** fragt nach einer Adresse (**Link einfügen oder eintippen**); **Link entfernen** nimmt ihn
 wieder weg. Adressen, die du tippst, werden von selbst zu Links.
@@ -196,6 +193,25 @@ wieder weg. Adressen, die du tippst, werden von selbst zu Links.
 Du kannst am Zeilenanfang auch Kürzel im Markdown-Stil tippen: `- ` oder `* ` für eine
 Aufzählung, `1. ` für eine nummerierte Liste, `> ` für ein Zitat, `## ` und `### ` für
 Überschriften sowie `**fett**` oder `*kursiv*` um Wörter.
+
+**In reinen Text umwandeln** macht aus einer Nachricht reinen Text; **Weitere Optionen → In
+formatierten Text umwandeln** wechselt zurück. Jede Adresse kann eine eigene Schrift und Größe für
+neue Nachrichten haben (**Einstellungen → Identitäten und Signaturen → Schrift**).
+
+## Vor und nach dem Senden
+
+- **Empfängerwarnungen:** **Einstellungen → Lesen und Senden** kann vor Empfängern außerhalb
+  deiner Organisation warnen und vor jedem Senden eine Bestätigung verlangen.
+- **Senden und archivieren:** ist das dort eingeschaltet, bekommen Antworten und Weiterleitungen
+  eine zweite Schaltfläche, die die Unterhaltung archiviert, sobald die Nachricht raus ist.
+- **Lesebestätigungen:** **Weitere Optionen → Lesebestätigung anfordern** bittet um eine. Ob sie
+  kommt, entscheidet die Empfängerin oder der Empfänger. Postern sendet selbst nie eine ungefragt.
+- **Große Dateien:** ein Gmail- oder Microsoft-Postfach kann eine zu große Datei in dein Google
+  Drive oder OneDrive legen und stattdessen einen Link senden (**Als Link teilen**), sobald du das
+  erlaubt hast.
+- **Weitere Adressen:** **Adressen suchen…** unter **Einstellungen → Identitäten und Signaturen**
+  findet die Aliasse, die dein Anbieter kennt. Microsoft-Konten können unter **Einstellungen →
+  Postfächer** auch ein freigegebenes Postfach hinzufügen.
 
 ## Adressvorschläge
 

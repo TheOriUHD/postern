@@ -57,12 +57,12 @@ Details per provider: [Connect mailboxes](providers.md).
 | App | Needs |
 |---|---|
 | Web | A current browser. Your Hub serves it. |
-| Mac | macOS 15 or later, Apple silicon or Intel. |
+| Mac | macOS 15 or later, Apple silicon or Intel. From the download page or the [Mac App Store](https://apps.apple.com/app/id6843372124). |
 | Windows | Windows 10 (version 1809 or later) or 11, x64 or ARM64. |
 | Linux | A `.deb` for Debian and Ubuntu, or an AppImage for any distribution, x86-64 or ARM64. |
 | iPhone, iPad | iOS or iPadOS 26 or later. [In the App Store](https://apps.apple.com/app/id6843372124). |
 | Apple Watch | watchOS 11 or later. Comes with the iPhone app. |
-| Android | Built from source; there is no store listing. |
+| Android | Experimental. Built from source; there is no store listing. |
 
 Downloads for Mac, Windows and Linux are on [the download page](https://posternmail.app/download/).
 See [Apps](apps.md).

@@ -85,8 +85,7 @@ For each identity you can set:
 
 The mailbox's own sender name is set in **Settings → Mailboxes → Sender name**.
 
-The **From** menu in the composer lists every identity, grouped by mailbox, with the mailbox's
-colour. Postern picks one for you with **Smart From**, marked **suggested** in the menu:
+The **From** menu in the composer lists every address, each with its mailbox's colour. Postern picks one for you with **Smart From**, marked **suggested** in the menu:
 
 1. For a reply or forward, the address the original was sent to (also with plus-addressing or a
    catch-all domain), or the address you sent it from when you answer your own message.
@@ -157,17 +156,15 @@ deleted**).
 ## Formatting
 
 Messages are written as formatted text (HTML); Postern adds a plain-text version when sending.
-Show the formatting bar with the **Formatting** button (**Hide formatting** hides it):
+The formatting bar is always there under the text (in a narrow window, **More formatting** holds
+the rest). It has fonts and sizes, text and highlight colours, bold, italic, underline,
+strikethrough, lists, alignment, indent, quotes, code, links, tables and emoji.
 
-| Button | Key |
+| Format | Key |
 |---|---|
 | **Bold** | `⌘B` / `Ctrl+B` |
 | **Italic** | `⌘I` / `Ctrl+I` |
 | **Underline** | `⌘U` / `Ctrl+U` |
-| **Strikethrough** | |
-| **Bulleted list**, **Numbered list** | |
-| **Quote** | |
-| **Link** | |
 
 **Link** asks for an address (**Paste or type a link**); **Remove link** takes it off again.
 Addresses you type are turned into links by themselves.
@@ -175,6 +172,24 @@ Addresses you type are turned into links by themselves.
 You can also type Markdown-style shortcuts at the start of a line: `- ` or `* ` for a bulleted
 list, `1. ` for a numbered list, `> ` for a quote, `## ` and `### ` for headings, and `**bold**`
 or `*italic*` around words.
+
+**Make plain text** turns a message into plain text; **More options → Make rich text** switches
+back. Each address can have its own font and size for new messages (**Settings → Identities &
+signatures → Font**).
+
+## Before and after sending
+
+- **Recipient warnings:** **Settings → Reading & sending** can warn about recipients outside your
+  organisation and ask you to confirm before every send.
+- **Send and archive:** turned on in the same place, a reply or forward gets a second button that
+  archives the conversation once the message has gone out.
+- **Read receipts:** **More options → Request read receipt** asks the recipient for one. Whether
+  they send it is up to them. Postern never sends a receipt by itself.
+- **Large files:** a Gmail or Microsoft mailbox can put a file that is too big to attach into your
+  Google Drive or OneDrive and send a link instead (**Share as a link**), once you have allowed it.
+- **Other addresses:** **Find addresses…** in **Settings → Identities & signatures** looks up the
+  aliases your provider knows. Microsoft accounts can also add a shared mailbox in **Settings →
+  Mailboxes**.
 
 ## Address suggestions
 

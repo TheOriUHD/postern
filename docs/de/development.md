@@ -24,7 +24,7 @@ API-Konventionen aussehen und welche Sicherheitsregeln gelten.
 | Node.js | 24 oder neuer (`engines` in `package.json`) | die Web-, Desktop- und Mobile-Apps |
 | pnpm | 11 (`packageManager`: `pnpm@11.22.0`) | JavaScript-Pakete installieren und ausführen |
 | Docker | jede aktuelle | nur für das Docker-Image |
-| Xcode | 16 oder neuer | nur für die iOS- und Mac-Apps und ihre Engines |
+| Xcode | 26 oder neuer | nur für die iPhone-, iPad-, Watch- und Mac-Apps und ihre Engines |
 | .NET SDK | 10, unter Windows | nur für die Windows-App |
 | Android SDK, NDK r26 oder neuer, JDK 17 | | nur für die Android-App und die Android-Engine |
 
@@ -73,9 +73,13 @@ postern/
 ├─ apps/
 │  ├─ web/                  @postern/web: the React web app (built into the Hub)
 │  ├─ desktop/              @postern/desktop: the Electron app, the Linux app
+│  ├─ ios/                  the native iPhone and iPad app (SwiftUI, Xcode project from XcodeGen)
+│  ├─ watch/                the Apple Watch app, shipped inside the iPhone app
+│  ├─ shared/               Swift code and sounds the Apple apps share (widgets, share extension, intents)
+│  ├─ plus/                 the account pages of the hosted service (Postern+)
 │  ├─ mac/                  the native Mac app (SwiftUI, Xcode project from XcodeGen)
 │  ├─ windows/              the native Windows app (WinUI 3, C#, .NET 10)
-│  ├─ mobile/               @postern/mobile: the Expo app for iOS and Android
+│  ├─ mobile/               @postern/mobile: the Expo app, used for Android (experimental)
 │  └─ site/                 @postern/site: the website and these docs
 ├─ tests/e2e/               end-to-end tests against a real Hub and devmail
 ├─ deploy/                  Docker, Compose, systemd, Caddy, nginx, Traefik, cloudflared, Tailscale, install.sh
@@ -373,9 +377,22 @@ Updater), `src/preload` (die Bridge für Hub-Seiten und eine kleine API für die
 `src/renderer` (die Seiten zum Verbinden, für den Offline-Modus und **Desktop-App-Optionen**),
 `packaging/` (Symbole für electron-builder).
 
+## iPhone-, iPad- und Watch-App
+
+Die native App liegt in `apps/ios` (SwiftUI). Sie teilt sich `PosternKit` mit der Mac-App, und ihre
+`project.yml` baut auch die Watch-App in `apps/watch` (mit eigener
+[README](../../apps/watch/README.md)). Du brauchst [XcodeGen](https://github.com/yonaskolb/XcodeGen)
+und gomobile (wie unten installiert).
+
+```sh
+apps/mobile/scripts/build-engine.sh ios
+cd apps/ios && xcodegen && open Postern.xcodeproj
+```
+
 ## Mobile-App
 
-Die Mobile-App liegt in `apps/mobile` (Expo, iOS und Android). Sie enthält eine Go-Mail-Engine für
+Die Expo-App in `apps/mobile` wird nur noch für Android genutzt (experimentell); iPhone und iPad haben
+die native App oben. Sie enthält eine Go-Mail-Engine für
 den Direktmodus, gebaut mit gomobile. Baue die Engine einmal, und erneut, wenn sich Go-Code unter
 `hub/` ändert:
 

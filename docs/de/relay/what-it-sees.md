@@ -17,8 +17,10 @@ Die Kurzfassung:
 - Ohne Vorschau sagt ein Push nur, dass etwas passiert ist („New mail"), und trägt IDs, mit
   denen die App die Nachricht findet.
 - Mit Vorschau (Standard) trägt ein Push zusätzlich Name und Adresse des Absenders, den
-  Betreff und die ersten Wörter der Nachricht. Dieser Text läuft durch das Relay und durch den
-  Push-Dienst von Apple oder Google.
+  Betreff und die ersten Wörter der Nachricht. Der Hub versiegelt diesen Text für den Schlüssel
+  des Geräts, sodass das Relay und Apple oder Google nur „New mail" und einen verschlüsselten
+  Block sehen, den die App auf dem Gerät öffnet. Nur ein Gerät ohne Schlüssel (ältere App oder
+  Anmeldung) bekommt ihn lesbar.
 - Das Relay speichert eine Zeile pro registriertem Hub und nichts über Geräte oder
   Nachrichten.
 
@@ -45,8 +47,8 @@ einem Secret.
 |---|---|
 | `platform` | `ios` oder `android`. |
 | `token` | Das Push-Token des Geräts von Apple oder Google. Ohne es lässt sich nichts zustellen. |
-| `collapseKey` | Die Thread-ID des Hubs, damit eine neuere Benachrichtigung für dieselbe Unterhaltung die ältere ersetzt. Bei Benachrichtigungen ohne Thread die Art (zum Beispiel `mail`). |
-| `priority` | Immer `high`. |
+| `collapseKey` | Bei neuer Mail die ID der Nachricht (eine Mitteilung je Nachricht). Bei anderen Benachrichtigungen Art und Thread-ID, für die Zahl am Symbol `badge`. |
+| `priority` | `high`; `normal` für Pushes, die nichts anzeigen. |
 | `payload` | Siehe nächste Tabelle. |
 
 Die Nutzdaten, Feld für Feld:
@@ -60,7 +62,19 @@ Die Nutzdaten, Feld für Feld:
 | `senderEmail` | wird nicht gesendet | Die Adresse des Absenders, kleingeschrieben |
 | `threadId` | Die ID der Unterhaltung im Hub (eine zufällige ID wie `thr_...`) | gleich |
 | `messageIdHeader` | Der `Message-ID`-Header der Nachricht | gleich |
-| `badge` | wird nicht gesendet | wird nicht gesendet |
+| `badge` | Zahl der ungelesenen Unterhaltungen im Posteingang, wenn der Hub den ganzen Posteingang vorhält | ebenso |
+| `mailboxId`, `messageId` | Die IDs des Hubs für Postfach und Nachricht | ebenso |
+| `sound` | Der Mitteilungston | ebenso |
+| `count` | Nur bei einer Sammelmitteilung über viele neue Nachrichten: wie viele | ebenso |
+
+**Versiegelte Vorschauen.** Bei einem Gerät mit Schlüssel (die Apps für iPhone, iPad und
+Android) ist `title` der allgemeine Titel, und `subtitle`, `body`, `senderEmail`,
+`messageIdHeader` und der echte Titel reisen nur in `sealed`, verschlüsselt für dieses Gerät.
+Die Spalte **Vorschau an** zeigt, was das Gerät nach dem Öffnen sieht.
+
+Außer für Mail sendet der Hub einen `badge`-Push (nur die Zahl am Symbol, wenn du Mails anderswo
+liest) und, bei Konten mit Verschlüsselungspasswort, einen stillen `wake`-Push, der die App
+bittet, den Hub zu entsperren.
 
 Bei keiner der beiden Einstellungen gesendet wird: die ganze Nachricht, Anhänge, Empfänger,
 andere Header, die Adressen deiner Postfächer, Zugangsdaten der Postfächer, die Adresse deines
@@ -158,10 +172,10 @@ Sandbox-Host), signiert mit deinem APNs-Schlüssel:
 | Header | Wert |
 |---|---|
 | `apns-topic` | Die Bundle-ID der App (`APNS_TOPIC`). |
-| `apns-push-type` | `alert`. |
-| `apns-priority` | `10`. |
+| `apns-push-type` | `alert` (`background` bei einem `wake`-Push). |
+| `apns-priority` | `10` (`5` bei einem `wake`-Push). |
 | `apns-expiration` | 24 Stunden ab jetzt. |
-| `apns-collapse-id` | Der Collapse-Key (Thread-ID). |
+| `apns-collapse-id` | Der Collapse-Key. |
 
 Der Body:
 
@@ -170,19 +184,24 @@ Der Body:
 | `aps.alert.title` | Allgemeiner Titel („New mail", ...) | Name des Absenders |
 | `aps.alert.subtitle` | keiner | Betreff |
 | `aps.alert.body` | keiner | Die ersten Wörter |
-| `aps.sound` | `default` | `default` |
+| `aps.sound` | der gewählte Ton | der gewählte Ton |
 | `aps.thread-id` | Thread-ID | Thread-ID |
 | `aps.category` | `mail` (die Tasten „Archivieren" und „Als gelesen markieren" der Mitteilung) | `mail` |
 | `aps.mutable-content` | `1` | `1` |
 | `type`, `hubId`, `threadId`, `messageIdHeader` | gesendet | gesendet |
 | `senderEmail` | keiner | Adresse des Absenders |
 
+Bei einer versiegelten Vorschau steht im Body „New mail" und `sealed`; die Erweiterung der App
+öffnet es auf dem Handy und setzt Absender, Betreff und Text ein. `badge` und
+`content-available` sind ebenfalls gesetzt, damit die App ihr Symbol aktualisieren und die Mail
+holen kann.
+
 Mit `mutable-content` kann die Mitteilungserweiterung der App die Mitteilung ändern, bevor
 sie angezeigt wird. Mit Vorschau nutzt sie `senderEmail`, um das Bild des Absenders zu zeigen:
-ein Foto aus den Kontakten des Handys, falls es eines gibt, sonst das Symbol der Domain des
-Absenders, das sie vom Symboldienst von DuckDuckGo (`icons.duckduckgo.com`) lädt. Dafür
-verlässt nur der Domainname das Handy, und das nicht bei Adressen öffentlicher Mail-Dienste
-wie gmail.com. Ohne Vorschau gibt es weder eine Absenderadresse noch eine Abfrage.
+ein Foto aus den Kontakten des Handys, falls es eines gibt. Dafür kontaktiert sie niemanden;
+nichts über den Absender verlässt das Handy. (In der App kommen Firmenlogos von deinem Hub, der
+sie über seinen Bild-Proxy lädt.) Ohne Vorschau gibt es weder eine Absenderadresse noch eine
+Abfrage.
 
 ### Google (Android)
 
@@ -198,9 +217,10 @@ Das Relay sendet eine Firebase-Cloud-Messaging-v1-Anfrage für dein Firebase-Pro
 | `android.collapse_key`, `android.notification.tag` | Collapse-Key | Collapse-Key |
 | `android.ttl` | `86400s` (24 Stunden) | `86400s` |
 
-Der Betreff, `senderEmail` und `messageIdHeader` werden nicht an Google weitergegeben. Auf
-Android zeigt eine Benachrichtigung mit Vorschau den Absender und die ersten Wörter, aber nicht
-den Betreff.
+Betreff, `senderEmail` und `messageIdHeader` werden nie lesbar an Google weitergegeben. Bei
+einer versiegelten Vorschau sendet das Relay eine reine Daten-Nachricht (ohne `notification`) mit
+`sealed` in `data`, und die App baut die Mitteilung selbst. Ein Gerät ohne Schlüssel bekommt eine
+Mitteilung mit Absender und den ersten Wörtern, aber ohne Betreff.
 
 ### So sendest du weniger
 

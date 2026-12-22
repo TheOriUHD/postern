@@ -159,10 +159,10 @@ IMAP-Postfach. Siehe [Microsoft](providers/microsoft.md) und [IMAP](providers/im
 
 ### Unterstützt Postern PGP oder S/MIME?
 
-Nein. Postern kann Mails weder mit PGP noch mit S/MIME verschlüsseln, entschlüsseln oder
-signieren. Signierte Nachrichten werden mit ihrem Text angezeigt. Die Signatur erscheint als Anhang
-(`.asc` oder `.p7s`) und wird nicht geprüft. Verschlüsselte Nachrichten lassen sich in Postern nicht
-lesen.
+Bei empfangener Mail ja: Postern prüft OpenPGP- und S/MIME-Signaturen und zeigt neben dem
+Absender ein Kennzeichen (siehe [Signierte Nachrichten](using/reading.md#signierte-nachrichten)).
+Signieren, verschlüsseln oder entschlüsseln kann es nicht: Deine eigenen Nachrichten gehen
+unsigniert raus, und verschlüsselte Nachrichten lassen sich in Postern nicht lesen.
 
 ### Kann Postern Kalender und Kontakte?
 
@@ -216,10 +216,11 @@ registriert noch keinen. Siehe [Push-Relay](relay.md).
 
 ### Was sieht das Push-Relay?
 
-Bei ausgeschalteten Vorschauen: das Push-Token des Geräts, einen Typ, eine Unterhaltungs-ID und die
-Zahl auf dem Badge. Bei eingeschalteten Vorschauen auch Absender und Betreff. Nie den Nachrichtentext,
-deine Adressen oder die Zugangsdaten deiner Postfächer. Siehe
-[Was das Relay sieht](relay/what-it-sees.md) und [Eigenes Relay betreiben](relay/run-your-own.md).
+Bei ausgeschalteten Vorschauen: das Push-Token des Geräts, einen Typ, IDs und die Zahl auf dem
+Badge. Bei eingeschalteten Vorschauen auch Absender, Betreff und die ersten Wörter, für dein
+Gerät versiegelt, sodass das Relay sie nicht lesen kann (nur ein Gerät ohne Schlüssel bekommt
+sie lesbar). Nie die ganze Nachricht, deine Adressen oder die Zugangsdaten deiner Postfächer.
+Siehe [Was das Relay sieht](relay/what-it-sees.md) und [Eigenes Relay betreiben](relay/run-your-own.md).
 
 ## Datenschutz und Daten
 

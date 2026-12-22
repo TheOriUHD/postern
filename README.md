@@ -67,7 +67,8 @@ It is not a mail server. It hosts no addresses and receives no SMTP. Your mail s
 - **Split inbox** and a **screener** for first-time senders.
 - **Snooze, follow-up reminders, send later, undo send, templates**. Send later and snooze run on the Hub, so your devices can be off.
 - **Keyboard first**, with a command palette.
-- **One-click unsubscribe.**
+- **One-click unsubscribe**, and a list of all your subscriptions.
+- **Signature checks** (OpenPGP and S/MIME), phishing reports and tracking removed from links.
 
 </td>
 </tr>
@@ -285,7 +286,7 @@ Step-by-step guides: [docs/reach.md](docs/reach.md).
 
 - **Web:** open your Hub's URL in a browser.
 - **Mac, Windows, Linux:** download the app from [posternmail.app/download](https://posternmail.app/download/), enter your Hub URL, sign in. The Mac app is native, signed and notarized (macOS 15 or later); the Windows app is native, with a per-user installer that is not code-signed yet; the Linux app comes as a `.deb` and an AppImage and can run a Hub on your computer if you have no server. All three update themselves. The Mac app is also [on the Mac App Store](https://apps.apple.com/app/id6843372124).
-- **iPhone, iPad and Apple Watch:** get Postern [from the App Store](https://apps.apple.com/app/id6843372124) (iOS and iPadOS 16.4 or later, watchOS 11 or later). Scan the pairing QR code shown in any signed-in app, or type your Hub URL and sign in through the browser. For notifications, set `POSTERN_RELAY_URL=https://relay.posternmail.app` on the Hub.
+- **iPhone, iPad and Apple Watch:** get Postern [from the App Store](https://apps.apple.com/app/id6843372124) (iOS and iPadOS 26 or later, watchOS 11 or later). Scan the pairing QR code shown in any signed-in app, or type your Hub URL and sign in through the browser. For notifications, set `POSTERN_RELAY_URL=https://relay.posternmail.app` on the Hub.
 - **Android (experimental):** you build it from source, and nobody has tested it on a real phone yet. The official relay doesn't push to Android. [Help testing it](docs/apps/android.md) is very welcome.
 
 Details: [docs/apps.md](docs/apps.md).
@@ -337,7 +338,7 @@ The Hub and the push relay are Go. The web app is React and TypeScript; the Linu
 
 ## Status
 
-Beta (0.9.x), used daily by its author. What to expect today:
+Beta (0.10.x), used daily by its author. What to expect today:
 
 - **Released:** the Hub (installer, Docker image, `.deb`, `.rpm`, archives), the Mac, Windows and Linux apps from [the download page](https://posternmail.app/download/), the iPhone, iPad and Apple Watch apps in the App Store, and the Mac app in the Mac App Store. The Hub and the apps update themselves. Release notes are on the [releases page](https://github.com/TheOriUHD/postern/releases).
 - **Works:** the Hub, the web app, the desktop apps, the iOS app, Gmail, Microsoft and IMAP mailboxes, push on iPhone and iPad through the official relay, rules.

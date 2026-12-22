@@ -37,11 +37,11 @@ developer team and a Firebase project of your own. It cannot reach an app built 
 someone else: the App Store and TestFlight builds of Postern are reachable only through the
 official relay, which holds the project's own APNs key.
 
-The Postern app's identifiers are in `apps/mobile/app.json`: `ios.bundleIdentifier` and
-`android.package` are both `app.postern`. That bundle ID belongs to the project's Apple team,
-so for a self-built iOS app you change `ios.bundleIdentifier` to one in your team (for
-example `com.example.postern`) and use that same value as `APNS_TOPIC`. How to build the apps
-is described on [iOS app](../apps/ios.md) and [Android app](../apps/android.md).
+The bundle ID of the iOS app is `app.postern` (in `apps/ios/project.yml`), and the Android
+app's `android.package` in `apps/mobile/app.json` is the same. That bundle ID belongs to the
+project's Apple team, so for a self-built iOS app you change it to one in your team (for example
+`com.example.postern`) and use that same value as `APNS_TOPIC`. How to build the apps is
+described on [iOS app](../apps/ios.md) and [Android app](../apps/android.md).
 
 You can configure only one platform. Pushes for the other one fail with
 `platform_not_configured`.

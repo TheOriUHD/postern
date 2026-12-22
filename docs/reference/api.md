@@ -191,6 +191,7 @@ WebSocket messages are JSON objects with a `type`:
 | Hub → client | `notification` | A notification to show (new mail, follow-up, snooze, failed send, system). |
 | Hub → client | `pairing.request` | A new device asks to be paired; approve or deny it. |
 | Hub → client | `session.revoked` | This device was signed out. |
+| Hub → client | `hub.updating` | `{"version": "…", "updating": true}`: the Hub restarts in a moment (an update, or any other shutdown); `updating: false` when an update was not installed. |
 | Hub → client | `pong` | Answer to `ping`. |
 | Hub → client | `error` | For example an authentication failure, followed by close code `4401`. |
 | engine → client | `engine.status` | Direct mode only: whether the Hub is reachable and how many local changes wait. |
@@ -274,28 +275,38 @@ paths start with `/api/v1`.
 | `GET /oauth/callback/google`, `GET /oauth/callback/microsoft` | public | Return from the provider's sign-in. |
 | `POST /mailboxes/oauth/device/start`, `GET /mailboxes/oauth/device/{flowId}` | user | Microsoft device-code sign-in. |
 | `GET /mailboxes/{id}/snapshot` | user | A device engine copies the Hub's message list for its first download. |
+| `POST /mailboxes/{id}/shared` | user | Add a Microsoft shared or delegated mailbox `{email, displayName?}` that uses the sign-in of mailbox `{id}`. |
+| `GET /mailboxes/{id}/aliases` | user | Send-as addresses the provider knows for the mailbox. |
+| `POST /mailboxes/{id}/contacts/sync` | user | Read the provider's address book again. |
 | `GET /vault/mailboxes`, `PUT /vault/mailboxes/{id}` | user | Direct mode: mailbox credentials for the user's own devices, and credentials a device added offline. |
 
 ### Reading and organizing
 
 | Method and path | Access | Purpose |
 |---|---|---|
-| `GET /threads` | user | Thread list for a view, folder, tag or search (`q`). |
+| `GET /threads` | user | Thread list for a view, folder, tag or search (`q`). A conversation you sent mail in carries `sentAt`, `sentMessageId` and `sentSnippet` (your newest sent message); `view=sent` sorts by `sentAt`, so replies don't move it. |
 | `GET /threads/{id}` | user | One conversation with its messages. |
 | `GET /threads/lookup` | user | Find a thread by `Message-ID` header. |
+| `POST /threads/{id}/cleanup` | user | Conversation clean up: move messages that are fully quoted in later ones to Trash (`dryRun` only lists them). |
+| `GET /nudges`, `POST /nudges/{threadId}/dismiss` | user | "No reply yet" suggestions for sent mail; dismiss one. |
 | `GET /counts` | user | Unread and total counts. |
 | `GET /messages/{id}`, `GET /messages/{id}/body`, `GET /messages/{id}/raw` | user | Message metadata, sanitized body, original source. `body?format=text` returns only the plain text. The body carries `quoteLine` (first line of the quoted history in `text`) and `signature` (PGP or S/MIME check: `kind`, `status` valid, invalid, untrusted or unknownKey, `signer`, `email`, `keyId`, `detail`). In `html`, one element marked `data-quote` starts the quoted history, and each http(s) link has `data-host` (where it leads) and, when its text shows another domain, `data-mismatch`. |
 | `GET /messages/{id}/headers` | user | Where it came from (mailed-by, signed-by, SPF/DKIM/DMARC, TLS) and every header line. |
+| `POST /messages/{id}/read-receipt` | user | Answer a read-receipt request: `{send: true}` sends it, `false` only remembers the answer. |
+| `POST /messages/{id}/react` | user | Send an emoji reaction `{emoji}`. |
 | `GET /message-source` | user | Direct mode: the stored source of a message by `Message-ID`. |
 | `GET /attachments/{id}` | public with a signed link, else user | Download an attachment. Files inside `winmail.dat` are listed as attachments of their own. |
 | `GET /attachments/{id}/message` | user | An attached message (`message: true`) as an `EmbeddedMessage`, with its own sanitized body, signature and attachments (ids `<id>~<n>`). `?remote=load` loads its images. |
 | `GET /messages/{id}/attachments.zip` | user | Every attachment that isn't inline, as one zip named after the subject. |
 | `GET /proxy/image` | public with a signed link | Load a remote image through the Hub. |
 | `GET /proxy/site-icon?site=` | signed in | The icon of a company's site for sender pictures, fetched by the Hub. |
+| `GET /proxy/bimi` | public with a signed link | A sender domain's BIMI logo. |
+| `GET /proxy/remote?url=` | user | A remote image fetched by the Hub for a device engine (`imagesThroughHub`). |
 | `GET /search/suggest` | user | Search suggestions. |
-| `POST /commands` | user | Mark read, flag, archive, move, tag, snooze, pin, mute, follow up and other actions, in batches. |
+| `POST /commands` | user | Mark read, flag, archive, move, tag, snooze, pin, mute, follow up and other actions, in batches. `folder.markAllRead` and `view.markAllRead` answer with `data.messageIds`, the messages they read, so that an app can undo them. |
 | `GET /folders`, `POST /folders`, `PATCH /folders/{id}`, `GET /folder-prefs` | user | Folders and folder preferences. |
 | `POST /folders/{id}/export` | user | `{url}`: a signed link, valid 10 minutes, to `GET /exports/{id}`, which streams the folder as an mboxrd file (`application/mbox`). |
+| `GET /exports/{id}` | public with a signed link | Download a folder export. |
 | `POST /import` | user | Start an import `{folderId, format}` (`mbox` or `eml`; `pst` answers 400) → `ImportJob` (201). |
 | `PUT /import/{id}/data?offset=`, `POST /import/{id}/files` | user | Upload the next mbox chunk (up to 32 MiB; 409 with `received` when the offset doesn't match) or one `.eml` file (up to 50 MiB). |
 | `POST /import/{id}/finish`, `GET /import/{id}`, `DELETE /import/{id}` | user | Start storing the messages in the background, read the progress (`state`, `received`, `imported`, `failed`, `total`), cancel and delete the upload. |
@@ -305,6 +316,7 @@ paths start with `/api/v1`.
 | `GET /splits`, `POST /splits`, `PATCH /splits/{id}`, `DELETE /splits/{id}` | user | Split inbox tabs. |
 | `GET /marks`, `POST /marks`, `GET /senders`, `POST /senders` | user | Per-message state (snooze, pin, mute, follow-up, screener) and per-sender decisions. |
 | `GET /contacts`, `GET /contacts/{id}`, `PATCH /contacts/{id}` | user | Contacts. |
+| `GET /contacts/lookup?email=` | user | The person card for an address. |
 
 ### Compose and sending
 
@@ -312,11 +324,13 @@ paths start with `/api/v1`.
 |---|---|---|
 | `POST /uploads`, `GET /uploads/{id}` | user | Upload and fetch attachments for a draft. |
 | `POST /compose/prefill` | user | Reply, reply-all and forward contents. |
-| `POST /compose/identity` | user | Suggest the sender identity. |
+| `POST /compose/identity` | user | Suggest the sender identity for new mail: `{to, mailboxId?}` → `{identityId}`, which is `null` when there is no sent history to go by (and no `mailboxId` was given). |
 | `GET /drafts`, `POST /drafts`, `PUT /drafts/{id}`, `DELETE /drafts/{id}` | user | Drafts. |
 | `POST /drafts/{id}/send` | user | Send (with undo send and send later). |
 | `GET /outbox`, `POST /outbox/{id}/cancel`, `POST /outbox/{id}/send-now`, `POST /outbox/adopt` | user | The outbox; `adopt` takes over sends a device queued offline. |
 | `GET /templates`, `POST /templates`, `PATCH /templates/{id}`, `DELETE /templates/{id}` | user | Templates. |
+| `POST /templates/{id}/use` | user | Fresh copies of a template's files for a draft. |
+| `POST /cloud-links` | user | Put a large file in the mailbox account's OneDrive or Google Drive and get a view-only link. |
 
 ### Rules, alerts and AI
 

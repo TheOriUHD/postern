@@ -26,13 +26,25 @@ The Inbox leaves out conversations that are:
 **Pinned** conversations come first, under the heading **Pinned**; the rest follows under
 **Everything else**.
 
-When you have two or more mailboxes, a bar above the Inbox list (**Unread by mailbox**) shows how
-your unread mail is spread across them, one coloured band per mailbox with its unread count.
-Click a band or its name to show only that mailbox. The list then shows a chip
-**Only you@example.com**; click the chip (or the band again) to **Show all mailboxes**.
-
 Clicking a mailbox's address in the sidebar opens that mailbox's Inbox alone. The arrow next to
-it shows or hides its folders.
+it shows or hides its folders, which start closed.
+
+## Above the list
+
+| Control | What it does |
+|---|---|
+| **All accounts** | With two or more mailboxes: narrows the list on screen to one of them. |
+| Filter (**Filter the list**) | Shows only **Unread**, **Flagged**, **To me**, **Attachments** or **VIPs**. |
+| **Sort by** | Date, sender, subject or size, in either direction. The order syncs to all your devices. |
+| **Mark all as read** | Marks every unread conversation of the list, also those not loaded yet. The notice offers **Undo**. |
+| **Empty Trash** / **Empty Spam** | In Trash and Spam: deletes everything there for good, after asking. |
+
+A list sorted by date has headings such as **Today** and **Yesterday** (turn them off with
+**Settings → Appearance → Group by date**). **Settings → Appearance → Group messages into
+conversations** turns conversations off, so every message has a row of its own.
+
+In **Sent**, a conversation is ordered and dated by your own newest message, not by the replies
+that came after it, and opens at that message.
 
 ## Unified folders
 
@@ -120,8 +132,7 @@ Every mailbox has a colour, set in **Settings → Mailboxes → Color**. The col
 - as the **spine**, a thin vertical bar at the left edge of each conversation in a list, with one
   segment per mailbox the conversation lives in (a conversation between two of your own
   mailboxes shows two segments). It is strong for unread conversations and faded for read ones;
-- as a dot next to folders, in the **From** menu of the composer, and in the **Unread by mailbox**
-  bar.
+- as a dot next to folders and in the **From** menu of the composer.
 
 ## Conversations
 
@@ -153,6 +164,25 @@ The arrows **Newer** and **Older** in the toolbar move through the list; the pos
 
 When a message is opened depends on **Settings → Reading & sending → Mark as read**: **When
 opened** (default), **After 2 seconds**, or **Only when I say so**.
+
+### Also in a conversation
+
+- **React** to a message with an emoji (Gmail and Microsoft mailboxes). Gmail shows it as a
+  reaction, other apps as a short email.
+- **Clean up conversation** (three messages or more) moves the messages whose text is quoted in
+  later ones to Trash, after asking.
+- **Report phishing…** moves the mail to Spam. A Microsoft mailbox also reports it to Microsoft;
+  for others you can set an address it is forwarded to (**Settings → Reading & sending → Report
+  phishing to**).
+- **Notify me about replies** notifies you about new replies in this conversation.
+- A tick next to the sender (**Verified sender**) marks a company whose mail passed DMARC and
+  publishes its logo (BIMI).
+
+## No reply yet
+
+At the top of the Inbox, **No reply yet** lists mail you sent a few days ago that nobody answered.
+Set a reminder with **Remind me…** or hide the suggestion with **Dismiss suggestion**. Turn it off
+with **Settings → Reading & sending → Suggest following up on mail without a reply**.
 
 ## Smart From
 

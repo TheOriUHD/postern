@@ -60,7 +60,8 @@ Mail provider ──new mail──▶ Hub ──"device X: new mail"──▶ Pu
    An open browser tab or desktop app gets the notification over its live connection instead.
 4. **The Hub builds the payload.** With previews on, it contains the sender, the subject and
    the first words of the message. With previews off, it contains only a generic title such
-   as "New mail". See [Previews on or off](#previews-on-or-off).
+   as "New mail". For a device with a key (the iPhone, iPad and Android apps) the Hub seals the
+   preview to that device first. See [Previews on or off](#previews-on-or-off).
 5. **The Hub sends it to the relay** (`POST /v1/push`), authenticated with the secret it got
    when it registered. Up to 100 messages go in one request.
 6. **The relay forwards each message** to APNs (iOS) or FCM (Android) and reports back per
@@ -201,9 +202,10 @@ With previews off, other kinds of notification also get a generic title: "Follow
 reminder", "A snoozed conversation is back", "A message could not be sent" or "Your mail
 needs attention".
 
-With previews on, the sender, subject and first words pass through the relay and through
-Apple's or Google's push service. With previews off, none of that text leaves your Hub in a
-push. [What the relay sees](relay/what-it-sees.md) lists every field.
+With previews on, the sender, subject and first words travel through the relay and through
+Apple's or Google's push service sealed to the device's key: they cannot read them. Only a
+device without a key (an older app or sign-in) gets them readable. With previews off, none of
+that text leaves your Hub in a push. [What the relay sees](relay/what-it-sees.md) lists every field.
 
 ## Other ways notifications arrive
 

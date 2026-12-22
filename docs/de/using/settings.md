@@ -125,6 +125,11 @@ die du mit **Immer von example.com laden** erlaubt hast, stehen hier ebenfalls. 
 
 Siehe [Aufgeteilter Posteingang](inbox.md#aufgeteilter-posteingang). Synchronisiert.
 
+### Weitere E-Mail-Bildschirme
+
+**Abos** (siehe [Posteingang](inbox.md#abos)), **Importieren und exportieren** (siehe [Import und
+Export](import-export.md)) und **Abwesenheitsnotiz** (siehe [Abwesenheit](out-of-office.md)).
+
 ### Vorlagen
 
 Text, den du oft sendest, mit optionalem `;kürzel`. **Neue Vorlage**, **Bearbeiten**, Löschen.
@@ -147,7 +152,7 @@ Diese Bildschirme gehören zu den Regeln, die auf deinem Hub laufen. Jeder hat e
 
 | Einstellung | Gilt für | Standard |
 |---|---|---|
-| **Benachrichtige mich über**: **Alle neuen E-Mails**, **Nur VIPs**, **Nichts** | Synchronisiert | **Alle neuen E-Mails** |
+| **Benachrichtige mich über**: **Alle neuen E-Mails**, **Nur Personen**, **Nur VIPs**, **Nichts** | Synchronisiert | **Alle neuen E-Mails** |
 | **Ruhezeiten**, mit Start und Ende | Synchronisiert | Aus, 22:00 bis 07:00 Uhr |
 | **Absender und Betreff auf dem Handy anzeigen** | Synchronisiert | An |
 | **Benachrichtigungen in diesem Browser** / **Benachrichtigungen auf diesem Computer** | Dieses Gerät | An, sobald erlaubt |
@@ -169,6 +174,9 @@ Einzelheiten unter [Benachrichtigungen](notifications.md) und [Regelwarnungen](.
 | **Dichte** | **Komfortabel**, **Kompakt** (mehr Unterhaltungen auf dem Bildschirm, je eine Zeile) | **Komfortabel** |
 | **Lesebereich** | **Rechts**, **Unten**, **Aus** (die Unterhaltung ersetzt die Liste) | **Rechts** |
 | **Gelesene Nachrichten einklappen** | In einer Unterhaltung werden nur die neueste und die ungelesenen Nachrichten vollständig geöffnet. | An |
+| **Nachrichten zu Unterhaltungen gruppieren** | An oder aus | An |
+| **Vorschauzeilen** | Zeilen Nachrichtentext unter dem Betreff | |
+| **Absenderbilder**, **Nach Datum gruppieren** | An oder aus | An |
 | **Zeitformat** | **System**, **12 Stunden**, **24 Stunden** | **System** |
 
 ### Lesen und Senden
@@ -182,11 +190,19 @@ Einzelheiten unter [Benachrichtigungen](notifications.md) und [Regelwarnungen](.
 | | **Nach dem Archivieren oder Löschen** | **Nächste (ältere) Unterhaltung öffnen**, **Vorherige (neuere) Unterhaltung öffnen**, **Zurück zur Liste** | Nächste (ältere) |
 | | **Aufgeteilter Posteingang** | An oder aus (**Tabs auswählen** öffnet den aufgeteilten Posteingang) | Aus |
 | | **Screener** | An oder aus. Siehe [Screener](screener.md). | Aus |
+| | **Lesebestätigungen** (wenn jemand darum bittet) | **Nachfragen**, **Nie senden** | **Nachfragen** |
+| | **Nachfassen bei Mails ohne Antwort vorschlagen** | An oder aus | An |
+| **Datenschutz und Sicherheit** | **Tracking aus Links entfernen** | An oder aus | An |
+| | **Phishing melden an** | Eine Adresse, optional | Leer |
 | **Wischen** | **Nach links wischen** | **Archivieren**, **In den Papierkorb legen**, **Als gelesen oder ungelesen markieren**, **Mit Stern markieren**, **Zurückstellen**, **Nichts** | **Archivieren** |
 | | **Nach rechts wischen** | Dasselbe | **Als gelesen oder ungelesen markieren** |
+| | **Langes Wischen nach links**, **Langes Wischen nach rechts** | Wie kurzes Wischen oder eine beliebige Aktion | Wie kurzes Wischen |
 | **Senden** | **Senden rückgängig machen** | **Aus**, **5 Sekunden**, **10 Sekunden**, **20 Sekunden**, **30 Sekunden** | **10 Sekunden** |
 | | **Standardantwort** | **Antworten**, **Allen antworten**: was das Antwortfeld unter einer Unterhaltung startet | **Antworten** |
 | | **Senden mit** | `⌘/Ctrl+Enter` oder `Enter` (dann beginnt `Shift+Enter` eine neue Zeile) | `⌘/Ctrl+Enter` |
+| | **Vor Empfängern außerhalb meiner Organisation warnen**, **Vor dem Senden bestätigen** | An oder aus | Aus |
+| | **Senden und archivieren**, **Für neue Nachrichten Lesebestätigung anfordern** | An oder aus | Aus |
+| **Zeiten zum Zurückstellen** | **Morgens**, **Abends**, Tag und Zeit fürs Wochenende | | |
 | **Wo deine Mail gespeichert wird** | **Vollständige Kopie meiner Mail auf meinem Hub behalten** | An oder aus | Aus |
 
 Wischen funktioniert auf Touchscreens und in der Handy-App; mit der Maus passiert nichts.
@@ -208,10 +224,10 @@ Websuchen nach einer Pause. Siehe [Konfiguration](../configuration.md).
 
 ### KI-Assistent
 
-Dieser Bildschirm ist für optionale Zusammenfassungen und Antwortentwürfe mit deinem eigenen
-API-Schlüssel gedacht. In dieser Version von Postern bietet kein Hub das an, deshalb zeigt der
-Bildschirm **Der KI-Assistent ist für deinen Hub nicht aktiviert**, und es gibt nichts
-einzustellen.
+Optional **Zusammenfassen**, **Übersetzen** und KI-Antwortentwürfe mit deinem eigenen
+API-Schlüssel: Wähle einen **Anbieter** (auch einen OpenAI-kompatiblen oder lokalen) und ein
+**Modell**, trage den **API-Schlüssel** ein und schalte **KI-Schaltflächen anzeigen** ein. Dein
+Hub spricht mit dem KI-Dienst, und gesendet wird nur, wenn du eine dieser Schaltflächen drückst.
 
 ## Hub
 

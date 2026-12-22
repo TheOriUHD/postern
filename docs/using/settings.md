@@ -120,6 +120,11 @@ Domains allowed with **Always load from example.com** are listed here too. Synce
 
 See [Split inbox](inbox.md#split-inbox). Synced.
 
+### Other mail screens
+
+**Subscriptions** (see [Inbox](inbox.md#subscriptions)), **Import and export** (see [Import and
+export](import-export.md)) and **Out of office** (see [Out of office](out-of-office.md)).
+
 ### Templates
 
 Text you send often, with an optional `;shortcut`. **New template**, **Edit**, delete. See
@@ -142,7 +147,7 @@ These screens belong to rules, which run on your Hub. Each has its own page:
 
 | Setting | Scope | Default |
 |---|---|---|
-| **Notify me about**: **All new mail**, **VIPs only**, **Nothing** | Synced | **All new mail** |
+| **Notify me about**: **All new mail**, **People only**, **VIPs only**, **Nothing** | Synced | **All new mail** |
 | **Quiet hours**, with start and end | Synced | Off, 22:00 to 07:00 |
 | **Show sender and subject on phones** | Synced | On |
 | **Notifications in this browser** / **Notifications on this computer** | This device | On, once allowed |
@@ -164,6 +169,9 @@ Details in [Notifications](notifications.md) and [Rule alerts](../rules/alerts.m
 | **Density** | **Comfortable**, **Compact** (more conversations on screen, one line each) | **Comfortable** |
 | **Reading pane** | **Right**, **Bottom**, **Off** (the conversation replaces the list) | **Right** |
 | **Fold messages you've read** | In a conversation, only the newest and unread messages open in full. | On |
+| **Group messages into conversations** | On or off | On |
+| **Preview lines** | Lines of message text under the subject | |
+| **Sender pictures**, **Group by date** | On or off | On |
 | **Time format** | **System**, **12-hour**, **24-hour** | **System** |
 
 ### Reading & sending
@@ -177,11 +185,19 @@ Details in [Notifications](notifications.md) and [Rule alerts](../rules/alerts.m
 | | **After archiving or deleting** | **Open the next (older) conversation**, **Open the previous (newer) conversation**, **Go back to the list** | Next (older) |
 | | **Split inbox** | On or off (**Choose the tabs** opens Split inbox) | Off |
 | | **Screener** | On or off. See [Screener](screener.md). | Off |
+| | **Read receipts** (when a sender asks) | **Ask me**, **Never send** | **Ask me** |
+| | **Suggest following up on mail without a reply** | On or off | On |
+| **Privacy and safety** | **Remove tracking from links** | On or off | On |
+| | **Report phishing to** | An address, optional | Empty |
 | **Swiping** | **Swipe left** | **Archive**, **Move to Trash**, **Mark as read or unread**, **Star**, **Snooze**, **Nothing** | **Archive** |
 | | **Swipe right** | The same | **Mark as read or unread** |
+| | **Long swipe left**, **Long swipe right** | **Same as a short swipe**, or any action | **Same as a short swipe** |
 | **Sending** | **Undo send** | **Off**, **5 seconds**, **10 seconds**, **20 seconds**, **30 seconds** | **10 seconds** |
 | | **Default reply** | **Reply**, **Reply all**: what the reply box under a conversation starts | **Reply** |
 | | **Send with** | `⌘/Ctrl+Enter`, or `Enter` (then `Shift+Enter` starts a new line) | `⌘/Ctrl+Enter` |
+| | **Warn about recipients outside my organisation**, **Confirm before sending** | On or off | Off |
+| | **Send and archive**, **Request read receipts for new messages** | On or off | Off |
+| **Snooze times** | **Morning**, **Evening**, the weekend's day and time | | |
 | **Where your mail is kept** | **Keep a full copy of my mail on my Hub** | On or off | Off |
 
 Swiping works on touch screens and in the phone app; it does nothing with a mouse.
@@ -202,9 +218,10 @@ See [Configuration](../configuration.md).
 
 ### AI assist
 
-This screen is meant for optional summaries and reply drafts with your own API key. In this
-version of Postern no Hub offers it, so the screen shows **AI assist isn't turned on for your
-Hub**, and there is nothing to set.
+Optional **Summarize**, **Translate** and **Draft with AI** with your own API key: pick a
+**Provider** (also an OpenAI-compatible or local one) and a **Model**, enter the **API key** and
+turn on **Show AI buttons**. Your Hub talks to the AI service, and nothing is sent unless you
+press one of those buttons.
 
 ## Hub
 

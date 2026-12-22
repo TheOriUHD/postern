@@ -21,8 +21,8 @@ true:
 | It is already read | Read at the provider before the Hub saw it. |
 | The sender is blocked | See [Block](inbox.md#pin-mute-and-vip). |
 | The conversation is muted, snoozed or held in the Screener | |
-| **Notify me about** says otherwise | **Nothing**, or **VIPs only** and the sender is not a VIP. |
-| The mailbox's own setting says otherwise | **None**, or **VIPs only**. |
+| **Notify me about** says otherwise | **Nothing**, **VIPs only** and the sender is not a VIP, or **People only** and it is a newsletter or automated mail. |
+| The mailbox's own setting says otherwise | **None**, **VIPs only** or **People only**. |
 | Quiet hours | Unless the sender is a VIP. |
 
 A [rule](../rules/steps.md) can override all of this for the mail it matches, with a notify step
@@ -33,8 +33,9 @@ the first. When a lot of mail arrives at once, the first 9 messages notify one b
 more notification sums up the rest ("14 more new messages").
 
 On iPhone and iPad the app icon shows the number of unread conversations in your Inbox, also
-when the app is closed: each new-mail notification carries it. While the Hub keeps only recent
-mail (you haven't used the web app for a while), the number is updated when you open the app.
+when the app is closed: each new-mail notification carries it. Reading mail elsewhere updates the number too.
+While the Hub keeps only recent mail (you haven't used the web app for a while), the number is
+updated when you open the app.
 
 Besides new mail, the Hub notifies you when a snoozed conversation comes back, when a follow-up
 reminder is due, and when a message could not be sent. These go to every device with
@@ -46,7 +47,7 @@ Open **Settings → Notifications**. The section **What to notify** syncs to all
 
 | Setting | Choices | Default |
 |---|---|---|
-| **Notify me about** | **All new mail**, **VIPs only**, **Nothing** | **All new mail** |
+| **Notify me about** | **All new mail**, **People only** (no newsletters or automated mail), **VIPs only**, **Nothing** | **All new mail** |
 | **Quiet hours** | On or off, with a start and end time | Off, 22:00 to 07:00 |
 | **Show sender and subject on phones** | On or off | On |
 
@@ -66,8 +67,14 @@ Each mailbox has its own **Notifications** setting in **Settings → Mailboxes**
 |---|---|
 | **Use my default** (default) | Follows **Notify me about**. |
 | **All new mail** | Every new message of this mailbox, whatever the default says. |
+| **People only** | No newsletters or automated mail. |
 | **VIPs only** | Only VIP senders. |
 | **None** | Never for this mailbox. |
+
+Each mailbox can also have its own **Sound** (the default, a chime, bell or ping, or none).
+
+Beyond the Inbox, you can be notified about new mail in a folder (turn it on in the folder's menu)
+and about replies in one conversation (**Notify me about replies**).
 
 Quiet hours apply to every mailbox. There is no separate setting per Space; to silence a group
 of mailboxes, set each of them. To silence one conversation, mute it.

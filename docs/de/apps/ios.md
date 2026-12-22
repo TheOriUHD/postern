@@ -21,63 +21,51 @@ Du brauchst das nicht, um Postern zu benutzen. Baue die App nur selbst, wenn du 
 
 ### Was du brauchst
 
-- Einen Mac mit **Xcode** (aus dem App Store) und seinen Befehlszeilentools.
-- **Git**, **Node.js 24** oder neuer mit **pnpm 11** (`corepack enable`) und **Go 1.27** oder neuer.
+- Einen Mac mit **Xcode 26** oder neuer.
+- **Git**, **Go 1.27** oder neuer und **XcodeGen** (`brew install xcodegen`).
 - **gomobile**, das die Mail-Engine als iOS-Framework baut.
-- Für dein eigenes iPhone oder iPad: eine **Apple-Account**-Anmeldung in Xcode. Ein kostenloser Account kann die App zum Testen auf deinen eigenen Geräten installieren; Apple begrenzt solche Installationen auf 7 Tage, danach baust und installierst du erneut. Push-Mitteilungen brauchen eine kostenpflichtige Mitgliedschaft im **Apple Developer Program**.
+- Für dein eigenes iPhone oder iPad: eine kostenpflichtige Mitgliedschaft im **Apple Developer
+  Program**, weil die App Fähigkeiten wie Push-Mitteilungen verlangt. Der Simulator braucht keinen
+  Account.
 
 ### Bauen und starten
+
+Die App ist natives SwiftUI und liegt in `apps/ios`. Baue zuerst die Mail-Engine; ohne sie lässt
+sich das Projekt nicht bauen.
 
 ```sh
 git clone https://github.com/TheOriUHD/postern.git
 cd postern
-corepack enable
-pnpm install
 go install golang.org/x/mobile/cmd/gomobile@latest golang.org/x/mobile/cmd/gobind@latest
 export PATH="$(go env GOPATH)/bin:$PATH"
 gomobile init
-apps/mobile/scripts/build-engine.sh
-pnpm --filter @postern/mobile ios
+apps/mobile/scripts/build-engine.sh ios
+cd apps/ios
+xcodegen
+open Postern.xcodeproj
 ```
 
 | Befehl | Was er tut |
 |---|---|
-| `apps/mobile/scripts/build-engine.sh` | Baut die Mail-Engine mit gomobile nach `apps/mobile/modules/mail-engine/ios/Engine.xcframework` (Gerät und Simulator). `IOS_MIN` legt die minimale iOS-Version des Frameworks fest (Standard `15.1`). |
-| `pnpm --filter @postern/mobile ios` | Führt `expo run:ios` aus: erzeugt das Xcode-Projekt in `apps/mobile/ios/`, installiert die nativen Abhängigkeiten, baut die App und startet sie im iOS-Simulator. |
+| `apps/mobile/scripts/build-engine.sh ios` | Baut die Mail-Engine mit gomobile nach `apps/mobile/modules/mail-engine/ios/Engine.xcframework` (Gerät und Simulator). |
+| `xcodegen` | Schreibt `Postern.xcodeproj` aus `apps/ios/project.yml`. |
 
-> [!IMPORTANT]
-> Ohne `build-engine.sh` lässt sich die App trotzdem bauen, aber ohne Mail-Engine. Sie lädt dann alle Mails über deinen Hub, und **Einstellungen → Info** sagt „Diese Version der App lädt Mails über deinen Hub."
+Wähle in Xcode das Schema **Postern** und einen Simulator, dann **Run**.
 
-> **Prüfen:** Der Simulator öffnet Postern mit **QR-Code scannen**, **Hub-Adresse eingeben** und **Demo ausprobieren**.
+> **Prüfen:** Der Simulator öffnet Postern mit **QR-Code scannen** und **Demo ausprobieren**.
 
-> **Hat es nicht geklappt?** `build-engine.sh` bricht mit „gomobile not found" ab, wenn `gomobile` nicht in deinem `PATH` liegt: Führe die Zeile mit `export PATH` noch einmal aus. Baue die native App (`pnpm --filter @postern/mobile ios`) nach jedem Lauf von `build-engine.sh` neu.
+> **Hat es nicht geklappt?** `build-engine.sh` bricht mit „gomobile not found" ab, wenn `gomobile`
+> nicht in deinem `PATH` liegt: Führe die Zeile mit `export PATH` noch einmal aus. Nach einer
+> Änderung an `project.yml` führst du `xcodegen` erneut aus.
 
 ### Auf dein iPhone oder iPad installieren
 
-1. Verbinde das Gerät per Kabel und schalte darauf den **Entwicklermodus** ein (**Einstellungen → Datenschutz & Sicherheit → Entwicklermodus**), falls iOS danach fragt.
-2. Öffne `apps/mobile/ios/Postern.xcworkspace` in Xcode. Wähle unter **Signing & Capabilities** dein Team für beide Targets, **Postern** und **PosternNotificationService**.
-3. Sagt Xcode, dass die Bundle-ID `app.postern` für dein Team nicht verfügbar ist, setze deine eigene in `apps/mobile/app.json` (`expo.ios.bundleIdentifier`, zum Beispiel `com.example.postern`) und erzeuge das Projekt neu:
-
-   ```sh
-   cd apps/mobile
-   npx expo prebuild --platform ios --clean
-   ```
-
-4. Baue einen Release-Build auf das Gerät:
-
-   ```sh
-   cd apps/mobile
-   npx expo run:ios --device --configuration Release
-   ```
-
-   Wähle dein Gerät aus der Liste.
-
-> **Prüfen:** Postern startet auf dem Gerät.
-
-> **Hat es nicht geklappt?** Öffne auf dem Gerät **Einstellungen → Allgemein → VPN & Geräteverwaltung**, vertraue deinem Entwicklerzertifikat und starte die App dann noch einmal.
-
-> [!NOTE]
-> Ein Debug-Build (ohne `--configuration Release`) lädt seinen Code vom Entwicklungsserver auf deinem Mac (`pnpm --filter @postern/mobile start`) und funktioniert nicht, wenn du dich davon entfernst.
+1. Verbinde das Gerät und schalte darauf den **Entwicklermodus** ein (**Einstellungen →
+   Datenschutz & Sicherheit → Entwicklermodus**), falls iOS danach fragt.
+2. Setze in `apps/ios/project.yml` `DEVELOPMENT_TEAM` auf dein Team. Ist die Bundle-ID
+   `app.postern` für dich nicht verfügbar, ersetze sie (und die App-Gruppe `group.app.postern`)
+   überall in der Datei durch deine eigene.
+3. Führe `xcodegen` erneut aus, wähle in Xcode dein Gerät und dann **Run**.
 
 ### Push-Mitteilungen für deinen eigenen Build
 
@@ -87,64 +75,77 @@ Ohne funktionierendes Relay läuft die App trotzdem; du bekommst nur keine Mitte
 
 ## Mit deinem Hub verbinden
 
-Der erste Bildschirm bietet drei Wege hinein.
+Der erste Bildschirm, **Willkommen bei Postern**, bietet diese Wege hinein.
 
 | Schaltfläche | Was passiert |
 |---|---|
+| **Weiter mit Postern+** | Meldet dich im Browser bei einem Hub an (oder registriert dich), den [wir für dich betreiben](https://posternmail.app/plus/). |
+| **Eigenen Hub verwenden** | Öffnet das Feld **Hub-Adresse**. Gib die Adresse ein, zum Beispiel `mail.example.com`, und tippe auf **Anmelden**. |
 | **QR-Code scannen** | Scanne den Code aus **Einstellungen → Geräte → Gerät verbinden** auf einem Gerät, das schon angemeldet ist, oder in der Web-App. Am schnellsten. Siehe [Ein Gerät verbinden](pairing.md). |
-| **Hub-Adresse eingeben** | Gib die Adresse ein, zum Beispiel `mail.example.com` oder `192.168.1.20:8080`, tippe auf **Fortfahren** und dann auf **Mit Browser anmelden**. |
 | **Demo ausprobieren** | Beispiel-Postfächer auf dem Handy. Es wird nichts gesendet. |
 
-Mit **Hub-Adresse eingeben**:
+Mit deinem eigenen Hub:
 
-1. Die App prüft die Adresse. Sie zeigt Name und Version des Hubs und bei einer unverschlüsselten HTTP-Adresse „Nicht verschlüsselt (HTTP)".
-2. **Mit Browser anmelden** öffnet die Anmeldeseite deines Hubs in einem sicheren Browser-Fenster. Melde dich mit einem Passkey, deinem Passwort (und dem Zwei-Schritt-Code) oder per Single Sign-on an.
-3. Tippe auf **Erlauben und App öffnen**. Das Fenster schließt sich, und die App sagt „Deine Postfächer werden eingerichtet … Beim ersten Mal kann das bis zu einer halben Minute dauern."
+1. Die App prüft die Adresse. Ist der Hub noch nicht eingerichtet, sagt sie das und bietet an, ihn
+   im Browser zu öffnen.
+2. Die Anmeldeseite deines Hubs öffnet sich in einem sicheren Browser-Fenster. Melde dich mit
+   einem Passkey, deinem Passwort (und dem Zwei-Schritt-Code) oder per Single Sign-on an.
+3. Tippe auf **Erlauben und App öffnen**. Das Fenster schließt sich, und die App richtet deine
+   Mails ein.
 
-Die App sieht dein Passwort nie: Sie erhält eine Sitzung über einen Einmalcode, der mit PKCE geschützt ist. Wurde der Hub noch nicht eingerichtet, sagt die App das und bietet **Einrichtung im Browser öffnen** an.
+Die App sieht dein Passwort nie: Sie erhält eine Sitzung über einen Einmalcode, der mit PKCE
+geschützt ist.
 
-Ein Hub hinter Cloudflare Access funktioniert: Das Browser-Fenster fragt zuerst nach deiner E-Mail-Adresse (Cloudflares Code) und zeigt dann die Seite deines Hubs. Wenn du den QR-Code aus der Web-App scannst, entfällt der E-Mail-Schritt.
+Ein Hub hinter Cloudflare Access funktioniert: Das Browser-Fenster fragt zuerst nach deiner
+E-Mail-Adresse (Cloudflares Code) und zeigt dann die Seite deines Hubs. Wenn du den QR-Code aus
+der Web-App scannst, entfällt der E-Mail-Schritt.
 
 ### Unverschlüsselte (HTTP-)Hubs
 
-Die App verbindet sich nur dann ohne Nachfrage über unverschlüsseltes HTTP, wenn der Hub auf dem Gerät oder im lokalen Netzwerk liegt: `localhost`, private Adressen (10.x, 172.16 bis 31.x, 192.168.x, 100.64 bis 127.x), Namen, die auf `.local`, `.lan`, `.home.arpa` oder `.internal` enden, und Namen aus einem einzigen Wort. Jede andere HTTP-Adresse zeigt **Dieser Hub ist nicht verschlüsselt** und braucht **Ohne Verschlüsselung verbinden**.
+**Eine eingetippte Hub-Adresse** muss HTTPS verwenden. Unverschlüsseltes HTTP wird nur für
+`localhost` und Namen auf `.localhost`, `.test` oder `.local` angenommen.
 
-iOS selbst erlaubt unverschlüsseltes HTTP nur zu Adressen im lokalen Netzwerk (IP-Adressen, Ein-Wort-Namen und `.local`-Namen). Ein Hub, den du über HTTP mit einem anderen Namen erreichst, braucht HTTPS. Siehe [HTTPS](../reach/https.md).
+**Ein QR-Code oder Kopplungscode** kann auch einen HTTP-Hub in deinem eigenen Netzwerk nennen:
+eine private IP-Adresse (10.x, 172.16 bis 31.x, 192.168.x, 100.64 bis 127.x) oder einen
+Ein-Wort-Namen. Die App zeigt vor dem Verbinden die Adresse und „Nicht verschlüsselt (HTTP)".
+iOS selbst lehnt unverschlüsseltes HTTP zu anderen Namen ab, auch zu `.lan`; solche Hubs brauchen
+HTTPS. Siehe [HTTPS](../reach/https.md).
 
 ## Woher deine Mails kommen
 
-**Einstellungen → Info** zeigt unter **Deine Mails**:
-
-| Zeile | Werte |
-|---|---|
-| Mails werden geladen | **Auf diesem iPhone** (direkter Modus) oder **Über deinen Hub** |
-| Dein Hub | **Verbunden**, **3 Änderungen werden gesendet …** oder **Nicht erreichbar** (mit der Zahl der wartenden Änderungen) |
-| Zuletzt mit deinem Hub abgeglichen | Wann das Handy zuletzt mit dem Hub synchronisiert hat |
-
-Konnte die Engine nicht starten, nutzt die App die Kopie deines Hubs, zeigt „Mails von deinem Hub" an und bietet **Mails erneut auf diesem iPhone laden** an. Sie versucht es außerdem von selbst, sobald du sie öffnest. Der Abschnitt **Details** darunter listet die App-Version, die Hub-Version und den Verbindungsstatus auf, was hilft, wenn du jemanden um Hilfe bittest.
+**Einstellungen → Info** zeigt unter **Deine Mails**, ob Mails **auf diesem iPhone** (direkter
+Modus) oder **über deinen Hub** geladen werden, und sagt, wenn dein Hub **nicht erreichbar** ist.
+Dort stehen auch Name, Adresse und Version deines Hubs sowie Version und Verbindungsstatus der
+App, was hilft, wenn du jemanden um Hilfe bittest. Solange der Hub weg ist, zeigt die Mailliste
+eine kleine Anzeige **Hub offline**.
 
 ## Mitteilungen
 
-Schalte sie unter **Einstellungen → Mitteilungen → Dieses Gerät → Mitteilungen** ein und erlaube sie, wenn iOS fragt.
+Schalte sie unter **Einstellungen → Mitteilungen → Mitteilungen auf diesem iPhone** ein und
+erlaube sie, wenn iOS fragt. Im selben Bildschirm stehen **Ton**, **Mitteilen bei** (**Alle neuen
+E-Mails**, **Nur VIPs**, **Nur Personen**, **Aus**), **Absender und Betreff anzeigen**,
+**Ruhezeiten** und eine Wahl je Postfach. Hast du die Erlaubnis verweigert, steht das dort, und
+von dort kommst du in die Mitteilungseinstellungen von iOS.
 
-| Meldung | Bedeutung |
-|---|---|
-| Dein Hub ist noch nicht für den Versand von Mitteilungen eingerichtet. Wer ihn betreibt, kann das in den Einstellungen des Hubs einschalten. | Der Hub hat kein Push-Relay (`POSTERN_RELAY_URL` ist leer). Für die App-Store-App setzt du es auf `https://relay.posternmail.app`. |
-| Mitteilungen sind für Postern in der Einstellungen-App ausgeschaltet. | Du hast die Berechtigung verweigert. **Einstellungen öffnen** führt dorthin. |
-| Mitteilungen werden eingeschaltet, sobald dein Hub erreichbar ist. | Der Hub ist nicht erreichbar; die App registriert sich später. |
-
-- Neue Mails erscheinen als Nachricht des Absenders, mit dem Bild des Absenders, dem Betreff und den ersten Worten.
-- **Vorschau auf dem Handy anzeigen** (im selben Bildschirm, für alle Geräte synchronisiert) legt fest, ob Absender und Betreff über das Relay und Apple laufen. Ist die Option aus, steht in der Mitteilung nur „Neue Mail". Siehe [Was das Relay sieht](../relay/what-it-sees.md).
-- Die Schaltflächen **Archivieren** und **Als gelesen markieren** erscheinen, wenn du eine Mitteilung gedrückt hältst. Sie laufen im Hintergrund, ohne die App zu öffnen.
-- Wenn du Mails anderswo liest oder archivierst, verschwinden ihre Mitteilungen bei der nächsten Synchronisierung der App. Sobald im Posteingang nichts Ungelesenes mehr ist, verschwinden alle Mail-Mitteilungen.
-- **Benachrichtige mich über** (**Alle neuen Mails**, **Nur VIPs**, **Nichts**) und **Ruhezeiten** gelten für alle deine Geräte. Siehe [Mitteilungen](../using/notifications.md).
+- Neue Mails erscheinen als Nachricht des Absenders, mit dem Bild des Absenders, dem Betreff und
+  den ersten Worten.
+- Ist **Absender und Betreff anzeigen** aus, laufen Absender und Betreff nicht über das Relay und
+  Apple, und in der Mitteilung steht nur „Neue Mail". Siehe
+  [Was das Relay sieht](../relay/what-it-sees.md).
+- Halte eine Mitteilung gedrückt, um zu **archivieren**, **als gelesen zu markieren** oder zu
+  **antworten**. Das geht, ohne die App zu öffnen, nach Face ID, Touch ID oder deinem Code.
+- Wenn du Mails anderswo liest oder archivierst, verschwinden ihre Mitteilungen und die Zahl am
+  App-Symbol ändert sich, auch bei geschlossener App.
+- Diese Einstellungen gelten für alle deine Geräte, außer **Ton** und ob dieses iPhone
+  Mitteilungen bekommt. Siehe [Mitteilungen](../using/notifications.md).
 
 ## App-Sperre
 
-**Einstellungen → Dieses iPhone → App-Sperre** fragt beim Öffnen von Postern nach Face ID, Touch ID oder deinem Code. Sie ist eine Einstellung pro Gerät und standardmäßig aus.
+**Einstellungen → App-Sperre** fragt beim Öffnen von Postern nach Face ID, Touch ID oder deinem Code. Sie ist eine Einstellung pro Gerät und standardmäßig aus.
 
 - Die Sperre verdeckt die App, bevor Mails zu sehen sind, und auch im App-Umschalter.
-- Sie sperrt erneut, wenn die App länger als eine Minute im Hintergrund war.
+- **Sperren** legt fest, wann sie nach dem Verlassen wieder sperrt: sofort, nach 1 (Standard), 5
+  oder 15 Minuten oder nach einer Stunde.
 - Tippe nach einer abgebrochenen Abfrage auf **Entsperren**. Erkennt dich Face ID oder Touch ID nicht, bietet iOS deinen Code an; schlägt das Entsperren fehl, steht dort „Das hat nicht geklappt. Versuche es noch einmal."
 - Entfernst du den Gerätecode, schaltet sich die App-Sperre selbst aus: Ohne Code ließe sie sich nie wieder entsperren.
 - Eine Anfrage, ein neues Gerät zu verbinden, wartet, bis du die App entsperrst.
@@ -170,12 +171,22 @@ Im direkten Modus liest, durchsucht, sendet und ordnet die App Mails ohne deinen
 
 iOS pausiert Apps kurz nachdem du sie verlassen hast. Solange Postern pausiert ist:
 
-- Es holt keine Mails und hält keine Verbindung zu deinen Anbietern oder deinem Hub.
+- Es hält keine Verbindung zu deinen Anbietern oder deinem Hub. Kommt ein Push über neue Mail an,
+  weckt iOS die App kurz, damit sie die Mail holt.
 - Mitteilungen über neue Mails kommen von deinem Hub über das Push-Relay. Dein Hub überwacht deine Posteingänge ständig, deshalb kommen sie innerhalb von Sekunden an. Die Vorschau (Absender, Betreff, erste Zeilen) ist für dein Handy verschlüsselt: Das Relay und Apple sehen nur „Neue Mail", und das Handy öffnet sie, bevor es die Mitteilung anzeigt.
 - Zeitgesteuertes Senden, Zurückstellen, Nachfassen und Regeln führt dein Hub aus, nicht das Handy.
 - Mails, die du offline schreibst, warten im Postausgang des Handys, bis du die App wieder öffnest.
 
 Öffnest du die App, holt sie sofort auf. Die App nutzt die Hintergrundaktualisierung von iOS nicht, deshalb erscheint ohne Push-Relay nichts Neues, bis du sie öffnest.
+
+## Rund ums System
+
+| | |
+|---|---|
+| Widgets | **Ungelesen**, **Posteingang** und **VIPs** auf Home-Bildschirm, Sperrbildschirm und in StandBy, dazu ein Steuerelement für eine neue Nachricht. |
+| Sende-Countdown | Solange eine Nachricht noch wartet, auf dem Sperrbildschirm und in der Dynamic Island. Er verschwindet, sobald die Zeit vorbei ist. |
+| Teilen-Menü, Siri, Kurzbefehle, Spotlight | Text, Links und Dateien in eine neue Nachricht teilen und Mails vom System aus finden und bearbeiten. |
+| iPad | Nachrichten und Entwürfe lassen sich in eigenen Fenstern öffnen, mit Tastenkürzeln und Befehlspalette. Auf breiten Bildschirmen (auch beim aufgeklappten iPhone Duo) stehen die Aktionen einer Unterhaltung in der oberen Leiste, auf schmalen unten. |
 
 ## Apple Watch
 

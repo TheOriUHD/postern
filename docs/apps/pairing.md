@@ -70,8 +70,7 @@ your Hub, which can't be reached right now".
 ### Type the code instead
 
 No camera, or the camera can't read it: tap **Scan QR code**, then **Enter the code instead**.
-Enter your Hub's address and the code shown next to the QR code, then **Continue**. You can
-also paste the whole link from **Copy link** into **Hub address**.
+Enter your Hub's address and the code shown next to the QR code, then **Continue**. On Android you can also paste the whole link from **Copy link** into **Hub address**.
 
 ## Sign in a browser with a code
 
@@ -112,7 +111,7 @@ request was declined on your other device."
 
 ## Sign in with your Hub address
 
-Phones (**Enter Hub address**) and the desktop app sign in through your Hub's own pages:
+iPhone and iPad (**Use my own Hub**), Android (**Enter Hub address**) and the desktop app sign in through your Hub's own pages:
 
 1. The app opens your Hub's sign-in page: in a secure browser sheet on iOS, a Custom Tab on
    Android, and a sign-in window in the desktop app.
@@ -139,7 +138,7 @@ then hands it to apps that have already passed Access and signed in:
 - in the sign-in result.
 
 A phone that scans the QR code from the web app needs no extra step. A phone that signs in with
-**Enter Hub address** first confirms your email address with Cloudflare in the browser sheet.
+a typed Hub address first confirms your email address with Cloudflare in the browser sheet.
 The token is a second lock in front of the Hub, never a replacement for signing in. Treat a
 pairing QR code like a key while it is valid. See [Cloudflare](../reach/cloudflare.md).
 
@@ -155,7 +154,7 @@ pairing QR code like a key while it is valid. See [Cloudflare](../reach/cloudfla
 | This code has expired / This code has run out. | Device showing the code | 5 minutes passed. Click **New code**. |
 | Too many attempts. Please wait a moment and try again. | Anywhere | A rate limit (below). Wait, then try again. |
 | That password isn't right. | Approving in the web app | The confirmation password was wrong. |
-| Sign in on this device with your password, passkey or single sign-on to use your mailbox credentials here. | New device | It was approved by a session that may not hand out mailbox sign-ins. Sign it in with **Enter Hub address** instead. |
+| Sign in on this device with your password, passkey or single sign-on to use your mailbox credentials here. | New device | It was approved by a session that may not hand out mailbox sign-ins. Sign it in with your Hub's address instead. |
 
 ## Rate limits
 

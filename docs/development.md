@@ -24,7 +24,7 @@ and the security rules.
 | Node.js | 24 or newer (`engines` in `package.json`) | the web, desktop and mobile apps |
 | pnpm | 11 (`packageManager`: `pnpm@11.22.0`) | installing and running the JavaScript packages |
 | Docker | any recent | only for the Docker image |
-| Xcode | 16 or newer | only for the iOS and Mac apps and their engines |
+| Xcode | 26 or newer | only for the iPhone, iPad, Watch and Mac apps and their engines |
 | .NET SDK | 10, on Windows | only for the Windows app |
 | Android SDK, NDK r26 or newer, JDK 17 | | only for the Android app and the Android engine |
 
@@ -73,6 +73,10 @@ postern/
 ├─ apps/
 │  ├─ web/                  @postern/web: the React web app (built into the Hub)
 │  ├─ desktop/              @postern/desktop: the Electron app, the Linux app
+│  ├─ ios/                  the native iPhone and iPad app (SwiftUI, Xcode project from XcodeGen)
+│  ├─ watch/                the Apple Watch app, shipped inside the iPhone app
+│  ├─ shared/               Swift code and sounds the Apple apps share (widgets, share extension, intents)
+│  ├─ plus/                 the account pages of the hosted service (Postern+)
 │  ├─ mac/                  the native Mac app (SwiftUI, Xcode project from XcodeGen)
 │  ├─ windows/              the native Windows app (WinUI 3, C#, .NET 10)
 │  ├─ mobile/               @postern/mobile: the Expo app, used for Android (experimental)
@@ -368,9 +372,22 @@ Code layout: `src/main` (windows, navigation policy, IPC, tray, menu, built-in H
 `src/preload` (the bridge for Hub pages and a small API for the local pages), `src/renderer`
 (connect, offline and **Desktop App Options** pages), `packaging/` (icons for electron-builder).
 
+## iPhone, iPad and Watch app
+
+The native app lives in `apps/ios` (SwiftUI). It shares `PosternKit` with the Mac app, and its
+`project.yml` also builds the Watch app in `apps/watch` (which has its own
+[README](../apps/watch/README.md)). You need [XcodeGen](https://github.com/yonaskolb/XcodeGen)
+and gomobile (installed as below).
+
+```sh
+apps/mobile/scripts/build-engine.sh ios
+cd apps/ios && xcodegen && open Postern.xcodeproj
+```
+
 ## Mobile app
 
-The mobile app lives in `apps/mobile` (Expo, iOS and Android). It includes a Go mail engine
+The Expo app in `apps/mobile` is now used for Android only (experimental); iPhone and iPad have
+the native app above. It includes a Go mail engine
 for direct mode, built with gomobile. Build the engine once, and again when Go code under
 `hub/` changes:
 

@@ -21,6 +21,9 @@ highlighted a suggestion. With an empty box, the list shows your last eight **Re
 (kept on this device only; **Clear** removes them). The command palette (`⌘K` / `Ctrl+K`) also offers **Search mail
 for "…"**.
 
+To end a search, click the **X** (**Clear search**) in the box; in the web app, pressing `Enter`
+in an emptied box does the same. Both bring you back to the Inbox.
+
 Results are conversations, newest first. The words you searched for are highlighted in the
 subject and preview (only the words themselves, not operators or excluded `-words`). The list
 loads 50 at a time; the count says **50+ results** while more can be loaded.
@@ -69,7 +72,7 @@ message it came with. Pictures in signatures and logos are left out, and so are 
 | Sent, Archive, Trash, Spam, Drafts, Starred, Snoozed | Only that view: Postern puts `in:sent`, `in:archive`, `in:trash`, `in:spam`, `in:drafts`, `is:starred` or `is:snoozed` in front of your words. |
 | A folder | Only that folder (`in:` with the folder). |
 | A tag | Only that tag (`tag:`). |
-| A mailbox's Inbox or a band of **Unread by mailbox** | Only that mailbox. |
+| A mailbox's Inbox, or a list narrowed with **All accounts** | Only that mailbox. |
 | Any of these inside a Space | Only the Space's mailboxes. |
 
 The search box says what it will search: **Search Sent**, **Search Work** (a Space), or

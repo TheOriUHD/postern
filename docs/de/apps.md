@@ -58,7 +58,7 @@ Deine Postfach-Zugangsdaten fügst du einmal in einer beliebigen App (oder der W
 | Kopie deiner Mails auf dem Gerät | Was der Browser schon geladen hat (IndexedDB) | Vollständige Kopie | Vollständige Kopie | Vollständige Kopie |
 | Benachrichtigungen über neue Mails | Web Push, auch bei geschlossenem Tab (braucht HTTPS) | Native Benachrichtigungen, solange die App läuft | Push über das Relay (APNs; das offizielle Relay funktioniert) | Push über das Relay (FCM; braucht ein eigenes Relay und eine Firebase-Einrichtung) |
 | Funktioniert ohne den Hub | Nein: zeigt nur, was schon geladen ist | Ja, nach der ersten Anmeldung | Ja, nach der ersten Anmeldung | Ja, nach der ersten Anmeldung (unter Android noch nicht getestet) |
-| Biometrische Sperre | Nein | Nein | Face ID, Touch ID oder Code | Fingerabdruck, Gesicht oder Geräte-PIN |
+| App-Sperre | Nein | Mac (Touch ID oder Passwort), Windows (Windows Hello) | Face ID, Touch ID oder Code | Fingerabdruck, Gesicht oder Geräte-PIN |
 | So bekommst du sie | Von deinem Hub ausgeliefert | [Download-Seite](https://posternmail.app/download/) | [App Store](https://apps.apple.com/app/id6843372124) | [Aus dem Quellcode bauen](apps/android.md#die-app-bauen) |
 
 ## Versionskompatibilität
@@ -80,7 +80,7 @@ Die meisten Einstellungen werden mit all deinen Geräten synchronisiert. Diese g
 |---|---|---|
 | Benachrichtigungen | An | Web und Desktop: **Einstellungen → Benachrichtigungen → Dieses Gerät** (auf Apple-Geräten **Mitteilungen**). Handys: **Einstellungen → Benachrichtigungen → Dieses Gerät** (auf dem iPhone **Mitteilungen**). |
 | Ton | An | Am selben Ort wie die Benachrichtigungen. |
-| App-Sperre (Face ID, Touch ID, Fingerabdruck oder Code) | Aus | Handys: **Einstellungen → Dieses Handy → App-Sperre**. |
+| App-Sperre (Face ID, Touch ID, Fingerabdruck oder Code) | Aus | iPhone und iPad: **Einstellungen → App-Sperre**. Android: **Einstellungen → Dieses Handy → App-Sperre**. Mac und Windows haben eigene Schalter in den Einstellungen. |
 
 Die Desktop-Apps bringen eigene Einstellungen mit, die auf dem Computer liegen und nicht auf dem Hub: siehe [Desktop-Apps](apps/desktop.md) (unter Linux [Optionen der Desktop-App](apps/desktop.md#optionen-der-desktop-app)).
 

@@ -22,14 +22,21 @@ einer dieser Gründe trifft zu:
 | Sie ist schon gelesen | Beim Anbieter gelesen, bevor der Hub sie gesehen hat. |
 | Der Absender ist blockiert | Siehe [Blockieren](inbox.md#anheften-stummschalten-und-vip). |
 | Die Unterhaltung ist stummgeschaltet, zurückgestellt oder im Screener zurückgehalten | |
-| **Benachrichtige mich über** sagt etwas anderes | **Nichts**, oder **Nur VIPs** und der Absender ist kein VIP. |
-| Die Einstellung des Postfachs sagt etwas anderes | **Keine** oder **Nur VIPs**. |
+| **Benachrichtige mich über** sagt etwas anderes | **Nichts**, **Nur VIPs** und der Absender ist kein VIP, oder **Nur Personen** und es ist ein Newsletter oder eine automatische Mail. |
+| Die Einstellung des Postfachs sagt etwas anderes | **Keine**, **Nur VIPs** oder **Nur Personen**. |
 | Ruhezeiten | Außer der Absender ist ein VIP. |
 
 Eine [Regel](../rules/steps.md) kann das alles für die Mail überstimmen, auf die sie zutrifft:
 mit einem Benachrichtigungsschritt, der immer oder nie benachrichtigt.
 
-Für einen Schwung neuer Mail werden höchstens 10 Benachrichtigungen gesendet.
+Jede neue Nachricht bekommt ihre eigene Benachrichtigung; eine zweite in derselben Unterhaltung
+ersetzt die erste nicht. Kommt viel Mail auf einmal an, benachrichtigen die ersten 9 einzeln, und
+eine weitere Benachrichtigung fasst den Rest zusammen („14 weitere neue Nachrichten“).
+
+Auf iPhone und iPad zeigt das App-Symbol die Zahl der ungelesenen Unterhaltungen in deinem
+Posteingang, auch bei geschlossener App: Jede Benachrichtigung über neue Mail bringt sie mit, und
+auch anderswo gelesene Mail ändert sie. Solange der Hub nur neuere Mail vorhält (du hast die
+Web-App länger nicht benutzt), wird die Zahl beim Öffnen der App aktualisiert.
 
 Neben neuer Mail benachrichtigt dich der Hub, wenn eine zurückgestellte Unterhaltung zurückkommt,
 wenn eine Erinnerung zum Nachfassen fällig ist und wenn eine Nachricht nicht gesendet werden
@@ -43,7 +50,7 @@ wird mit allen deinen Geräten synchronisiert:
 
 | Einstellung | Auswahl | Standard |
 |---|---|---|
-| **Benachrichtige mich über** | **Alle neuen E-Mails**, **Nur VIPs**, **Nichts** | **Alle neuen E-Mails** |
+| **Benachrichtige mich über** | **Alle neuen E-Mails**, **Nur Personen** (keine Newsletter und automatischen Mails), **Nur VIPs**, **Nichts** | **Alle neuen E-Mails** |
 | **Ruhezeiten** | An oder aus, mit Start- und Endzeit | Aus, 22:00 bis 07:00 Uhr |
 | **Absender und Betreff auf dem Handy anzeigen** | An oder aus | An |
 
@@ -64,8 +71,16 @@ Jedes Postfach hat in **Einstellungen → Postfächer** eine eigene Einstellung 
 |---|---|
 | **Meinen Standard verwenden** (Standard) | Folgt **Benachrichtige mich über**. |
 | **Alle neuen E-Mails** | Jede neue Nachricht dieses Postfachs, egal was der Standard sagt. |
+| **Nur Personen** | Keine Newsletter und automatischen Mails. |
 | **Nur VIPs** | Nur VIP-Absender. |
 | **Keine** | Nie für dieses Postfach. |
+
+Jedes Postfach kann außerdem einen eigenen **Ton** haben (den Standardton, Glockenspiel, Glocke
+oder Ping, oder keinen).
+
+Über den Posteingang hinaus kannst du dich über neue Mail in einem Ordner benachrichtigen lassen
+(im Menü des Ordners einschalten) und über Antworten in einer einzelnen Unterhaltung (**Bei
+Antworten benachrichtigen**).
 
 Ruhezeiten gelten für jedes Postfach. Pro Space gibt es keine eigene Einstellung; um eine Gruppe
 von Postfächern stummzuschalten, stell jedes einzeln ein. Um eine einzelne Unterhaltung

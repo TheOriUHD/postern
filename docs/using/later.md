@@ -63,6 +63,13 @@ sending it. The presets:
 | **Tomorrow afternoon** | 13:00 tomorrow | Always |
 | **Monday morning** | 8:00 next Monday | Always |
 
+On iPhone and iPad, tap the clock (**Send Later**) in the composer, choose a preset or **Pick a
+time**, and tap **Schedule Send**. To change or drop the time before you close the composer, tap
+the **Sends …** chip.
+
+While a message waits for its undo time or its scheduled time, the iPhone can show a countdown on
+the Lock Screen and in the Dynamic Island. It disappears once the time has passed.
+
 The notice says **Scheduled for …**. Scheduled messages are listed under **Scheduled** in the
 sidebar, which appears while there is one. Each has two buttons:
 

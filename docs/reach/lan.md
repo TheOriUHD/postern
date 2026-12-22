@@ -256,10 +256,13 @@ differ between iOS and Android:
 
 | Address | iOS | Android (release builds) |
 |---|---|---|
-| `http://192.168.1.20:8080` (IP address) | Works | **Blocked** |
+| `http://192.168.1.20:8080` (IP address) | Only by QR or pairing code | **Blocked** |
 | `http://hub.local:8080` (mDNS name) | Works | Works, if the phone resolves `.local` names |
 | `http://hub.lan:8080`, `http://hub.home.arpa:8080`, `http://hub.internal:8080` | Blocked | Works |
-| `http://hub:8080` (single-word name) | Works | Blocked |
+| `http://hub:8080` (single-word name) | Only by QR or pairing code | Blocked |
+
+On iPhone and iPad a typed Hub address has to use HTTPS (`.local` names excepted), so pair with a
+QR code or pairing code for the addresses marked so above.
 
 Android can only allow host names, not IP ranges, so a Hub reached by its LAN IP address over
 plain HTTP is refused there. If you use Android, give the Hub a `.lan` or `.home.arpa` name in

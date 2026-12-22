@@ -11,7 +11,7 @@ every app signs in to your Hub. Your mail and your mailbox passwords never touch
 servers.
 
 > [!WARNING]
-> Postern is in beta (0.9.x). Features are still missing, behaviour changes between versions,
+> Postern is in beta (0.10.x). Features are still missing, behaviour changes between versions,
 > and some things break. Keep your mail at your provider; Postern never needs to be the only
 > copy.
 

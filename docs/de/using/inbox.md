@@ -29,14 +29,26 @@ Der Posteingang lässt Unterhaltungen weg, die:
 **Angeheftete** Unterhaltungen stehen zuerst, unter der Überschrift **Angeheftet**; der Rest folgt
 unter **Alles andere**.
 
-Hast du zwei oder mehr Postfächer, zeigt eine Leiste über der Posteingangsliste (**Ungelesen nach
-Postfach**), wie sich deine ungelesene Mail auf sie verteilt: ein farbiges Band pro Postfach mit
-seiner Anzahl ungelesener Nachrichten. Klicke auf ein Band oder seinen Namen, um nur dieses
-Postfach anzuzeigen. Die Liste zeigt dann einen Chip **Nur you@example.com**; klicke auf den Chip
-(oder noch einmal auf das Band), um **Alle Postfächer anzeigen**.
-
 Ein Klick auf die Adresse eines Postfachs in der Seitenleiste öffnet nur den Posteingang dieses
-Postfachs. Der Pfeil daneben blendet seine Ordner ein oder aus.
+Postfachs. Der Pfeil daneben blendet seine Ordner ein oder aus; anfangs sind sie zugeklappt.
+
+## Über der Liste
+
+| Bedienelement | Was es tut |
+|---|---|
+| **Alle Konten** | Bei zwei oder mehr Postfächern: schränkt die angezeigte Liste auf eines davon ein. |
+| Filter (**Liste filtern**) | Zeigt nur **Ungelesen**, **Markiert**, **An mich**, **Anhänge** oder **VIPs**. |
+| **Sortieren nach** | Datum, Absender, Betreff oder Größe, in beide Richtungen. Die Reihenfolge wird mit all deinen Geräten synchronisiert. |
+| **Alle als gelesen markieren** | Markiert jede ungelesene Unterhaltung der Liste, auch noch nicht geladene. Der Hinweis bietet **Rückgängig**. |
+| **Papierkorb leeren** / **Spam leeren** | Im Papierkorb und im Spam: löscht nach Rückfrage alles darin endgültig. |
+
+Eine nach Datum sortierte Liste hat Überschriften wie **Heute** und **Gestern** (abschaltbar unter
+**Einstellungen → Darstellung → Nach Datum gruppieren**). **Einstellungen → Darstellung →
+Nachrichten zu Unterhaltungen gruppieren** schaltet Unterhaltungen ab; dann hat jede Nachricht
+eine eigene Zeile.
+
+In **Gesendet** richten sich Reihenfolge und Datum einer Unterhaltung nach deiner eigenen neuesten
+Nachricht, nicht nach späteren Antworten, und sie öffnet sich an dieser Nachricht.
 
 ## Gemeinsame Ordner
 
@@ -132,8 +144,7 @@ Farbe erscheint:
   Liste, mit einem Segment pro Postfach, in dem die Unterhaltung liegt (eine Unterhaltung
   zwischen zwei deiner eigenen Postfächer zeigt zwei Segmente). Er ist kräftig bei ungelesenen
   und verblasst bei gelesenen Unterhaltungen;
-- als Punkt neben Ordnern, im Menü **Von** des Schreibfensters und in der Leiste **Ungelesen nach
-  Postfach**.
+- als Punkt neben Ordnern und im Menü **Von** des Schreibfensters.
 
 ## Unterhaltungen
 
@@ -169,6 +180,26 @@ Position steht als **3 von 50** da. Kalendereinladungen zeigen eine Karte mit **
 
 Wann eine Nachricht als gelesen gilt, hängt von **Einstellungen → Lesen und Senden → Als gelesen
 markieren** ab: **Beim Öffnen** (Standard), **Nach 2 Sekunden** oder **Nur auf mein Zeichen**.
+
+### Außerdem in einer Unterhaltung
+
+- Mit **Reagieren** antwortest du auf eine Nachricht mit einem Emoji (Gmail- und
+  Microsoft-Postfächer). Gmail zeigt das als Reaktion, andere Apps als kurze E-Mail.
+- **Unterhaltung aufräumen** (ab drei Nachrichten) legt nach Rückfrage die Nachrichten in den
+  Papierkorb, deren Text in späteren zitiert wird.
+- **Phishing melden …** verschiebt die Mail in den Spam. Ein Microsoft-Postfach meldet sie auch
+  an Microsoft; für andere kannst du eine Adresse eintragen, an die sie weitergeleitet wird
+  (**Einstellungen → Lesen und Senden → Phishing melden an**).
+- **Bei Antworten benachrichtigen** meldet dir neue Antworten in dieser Unterhaltung.
+- Ein Häkchen neben dem Absender (**Bestätigter Absender**) kennzeichnet eine Firma, deren Mail
+  DMARC bestanden hat und die ihr Logo veröffentlicht (BIMI).
+
+## Noch keine Antwort
+
+Oben im Posteingang listet **Noch keine Antwort** Mail auf, die du vor ein paar Tagen gesendet
+hast und auf die niemand geantwortet hat. Mit **Erinnere mich…** setzt du eine Erinnerung, mit
+**Ausblenden** verschwindet der Vorschlag. Abschalten kannst du das unter **Einstellungen → Lesen
+und Senden → Nachfassen bei Mails ohne Antwort vorschlagen**.
 
 ## Smart From
 
@@ -264,17 +295,40 @@ und archivieren** an, was die Unterhaltung archiviert und dann:
 | Was der Absender anbietet | Was Postern tut | Was du siehst |
 |---|---|---|
 | Abbestellen mit einem Klick (RFC 8058) über HTTPS | Der Hub sendet die Abbestell-Anfrage selbst. | **Abbestellt. Du solltest keine Mail mehr von dieser Liste bekommen.** |
-| Nur einen Weblink | Öffnet die Seite des Absenders in einem neuen Tab. | **Die Abbestellseite des Absenders ist in einem neuen Tab geöffnet. Schließe dort ab.** |
-| Nur eine E-Mail-Adresse | Es wird noch nichts für dich gesendet. | Dieselbe Meldung „Abbestellt". |
+| Eine Webseite (HTTPS) | Öffnet die Seite des Absenders; dort schließt du ab. Es wird nichts für dich gesendet. | **Die Abbestellseite des Absenders ist in einem neuen Tab geöffnet. Schließe dort ab.** |
+| Nur eine E-Mail-Adresse | Der Hub sendet die Abbestell-Mail selbst, aus dem Postfach, in dem die Listenmail ankam, mit Betreff und Text, die die Liste verlangt (Betreff **unsubscribe**, wenn sie keinen nennt). | Ein Hinweis, dass die Abbestell-Mail an die Adresse gesendet wurde. |
 
-> [!WARNING]
-> Bei Listen, die zum Abbestellen nur eine E-Mail-Adresse anbieten, sendet Postern diese Mail noch
-> nicht, obwohl es **Abbestellt** sagt. Kommt weiter Mail an, bestelle auf der Website des
-> Absenders ab oder blockiere den Absender.
+Bietet eine Liste mehreres an, nutzt Postern es in dieser Reihenfolge: erst der eine Klick, dann
+die Webseite, dann die E-Mail. Webseiten müssen HTTPS verwenden. Die Abbestell-Mail ist eine
+normale Nachricht aus deinem Postfach, dein Anbieter kann also eine Kopie unter Gesendet ablegen.
+Die Unterhaltung wird erst archiviert, wenn das Abbestellen geklappt hat.
 
-Der Hub kontaktiert dafür nur öffentliche Internetadressen. Schlägt die Anfrage mit einem Klick
-fehl und die Liste bietet nichts anderes an, siehst du **Abbestellen nicht möglich.** mit dem
-Grund.
+Der Hub kontaktiert für den einen Klick nur öffentliche Internetadressen. Klappt nichts, zum
+Beispiel weil die Anfrage scheitert und die E-Mail nicht gesendet werden kann, siehst du
+**Abbestellen nicht möglich.** mit dem Grund, und nichts behauptet, du wärst abbestellt.
+
+## Abos
+
+**Abos** listet jede Mailingliste und jeden Newsletter, der dir im letzten Jahr geschrieben hat:
+Du öffnest die Liste in der Seitenleiste (Web), über **E-Mail → Abos** in der Menüleiste oder die
+Seitenleiste (Mac), in der Postfachliste (iPhone und iPad) oder in der Navigation (Windows). Im
+Web steht sie auch unter **Einstellungen → Abos**. Jede Zeile zeigt Name und Adresse der Liste,
+wie viele Mails sie in den letzten 30 Tagen geschickt hat, wann die letzte kam und in welche
+Postfächer sie schreibt. Die eifrigsten Listen stehen oben.
+
+Für eine Liste oder eine Auswahl mehrerer:
+
+- **Abbestellen** bittet den Absender aufzuhören, wie oben beschrieben.
+- **Abbestellen und archivieren** nimmt außerdem alles von ihr aus deinem Posteingang.
+- **Alle archivieren** nimmt ihre Unterhaltungen aus dem Posteingang und lässt das Abo bestehen.
+  Du kannst das rückgängig machen.
+- **Blockieren** schickt ihre künftige Mail in den Spam. Du kannst das rückgängig machen oder den
+  Absender später unter **Einstellungen → Absender** entsperren.
+
+Abbestellte Listen zeigen **Abbestellt**. Postern fasst eine Liste an ihrem `List-Id`-Header
+zusammen, oder an der Absenderadresse, wenn sie keinen hat; ein Shop mit zwei Newslettern zeigt
+also zwei Zeilen. Eine Liste ohne Möglichkeit zum Abbestellen lässt sich trotzdem archivieren oder
+blockieren.
 
 ## Externe Bilder
 

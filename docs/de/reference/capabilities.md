@@ -200,9 +200,10 @@ Standardwerten zusammen, wenn eine App danach fragt.
 | `screener` | true oder false | `false` | **Screener** für Erstabsender |
 | `swipeLeft` | `archive`, `trash`, `read`, `flag`, `snooze`, `none` | `archive` | Was das Wischen einer Nachricht nach links bewirkt |
 | `swipeRight` | wie `swipeLeft` | `read` | Was das Wischen einer Nachricht nach rechts bewirkt |
-| `shortcuts` | `default`, `off` | `default` | Tastaturkürzel an oder aus |
+| `swipeLeftLong`, `swipeRightLong` | `same` oder ein Wert von `swipeLeft` | `same` | Was ein langes (ganzes) Wischen bewirkt; `same` wiederholt das kurze |
+| `shortcuts` | `default`, `outlook`, `off` | `default` | Tastenkürzel: die Standardtasten, die Tasten von Outlook oder aus |
 | `customShortcuts` | Objekt aus Aktions-ID und Tastenkombination, höchstens 200 Einträge, jeder Name und Wert höchstens 64 Zeichen | `{}` | Deine eigenen Tastenkürzel |
-| `notifyMode` | `all`, `vip`, `none` | `all` | Welche neuen E-Mails dich benachrichtigen |
+| `notifyMode` | `all`, `vip`, `people`, `none` | `all` | Welche neuen E-Mails dich benachrichtigen (`people`: E-Mails von Personen, keine Newsletter oder automatischen Nachrichten, dazu VIPs) |
 | `quietHours` | `{"enabled": bool, "start": "HH:MM", "end": "HH:MM"}` in 24-Stunden-Zeit | aus, `22:00` bis `07:00` | Keine Benachrichtigungen in diesem Zeitraum |
 | `notifyPreviewOnMobile` | true oder false | `true` | Absender und Betreff in Benachrichtigungen auf dem Smartphone anzeigen (sie laufen dann über Apple oder Google) |
 | `defaultReply` | `reply`, `replyAll` | `reply` | Standardaktion beim Antworten |
@@ -212,6 +213,21 @@ Standardwerten zusammen, wenn eine App danach fragt.
 | `timeFormat` | `system`, `12h`, `24h` | `system` | Uhrzeitformat |
 | `aiEnabled` | true oder false | `false` | KI-Assistent verwenden (braucht die Capability `ai`, siehe oben) |
 | `hubMailCopy` | `auto`, `always` | `auto` | **Vollständige Kopie meiner E-Mails auf meinem Hub behalten**. `auto` behält nur eine vollständige Kopie, solange du die Web-App nutzt. Sonst beobachtet der Hub nur deine Posteingänge. Siehe [Speicher und Synchronisierung](../configuration.md#speicher-und-synchronisierung). |
+| `timeZone` | eine IANA-Zeitzone oder leer | leer (die des Hubs) | Deine Zeitzone, von den Apps gesetzt; Ruhezeiten und Regelzeiten nutzen sie |
+| `stripLinkTracking` | true oder false | `true` | Tracking-Parameter aus Links in empfangenen E-Mails entfernen |
+| `warnExternalRecipients` | true oder false | `false` | Beim Verfassen vor Empfängern außerhalb deiner Domain warnen |
+| `confirmBeforeSend` | true oder false | `false` | Vor jedem Senden nachfragen |
+| `phishingReportAddress` | eine E-Mail-Adresse oder leer | leer | **Phishing melden** leitet die Nachricht auch hierhin weiter (nicht bei Microsoft 365) |
+| `sendAndArchive` | true oder false | `false` | Eine Antwort archiviert auch die Unterhaltung |
+| `readReceipts` | `ask`, `never` | `ask` | Wie Anfragen nach Lesebestätigungen beantwortet werden |
+| `requestReadReceipts` | true oder false | `false` | Neue Nachrichten fordern eine Lesebestätigung an |
+| `nudges` | true oder false | `true` | Vorschläge „Noch keine Antwort“ zu gesendeten E-Mails |
+| `sortBy` | `date`, `from`, `subject`, `size` | `date` | Wonach E-Mail-Listen sortiert sind |
+| `sortOrder` | `desc`, `asc` | `desc` | Richtung der Sortierung |
+| `dateGroups` | true oder false | `true` | Datumsüberschriften in Listen, die nach Datum sortiert sind |
+| `previewLines` | `0` bis `3` | `2` | Vorschauzeilen je Unterhaltung |
+| `showAvatars` | true oder false | `true` | Absenderbilder in Listen |
+| `snoozeTimes` | `{"morning", "evening", "weekend", "weekendTime"}`; Zeiten `HH:MM`, `weekend` `sat` oder `sun` | `08:00`, `18:00`, `sat`, `09:00` | Uhrzeiten hinter den Auswahlen beim Zurückstellen |
 
 Wo jede Einstellung in der App erscheint, steht unter [Einstellungen](../using/settings.md).
 
@@ -225,6 +241,7 @@ Jedes angemeldete Gerät hat seinen eigenen Satz. Ein Gerät kann nur seine eige
 | `sound` | true oder false | `true` | Ton bei Benachrichtigungen |
 | `cacheDays` | ganze Zahl von 1 bis 3650 | `90` | Für wie viele Tage dieses Gerät E-Mails für die Offline-Nutzung behält |
 | `appLock` | true oder false | `false` | Die Desktop- oder Mobil-App mit Biometrie sperren |
+| `imagesThroughHub` | true oder false | `false` | Direktmodus: externe Bilder über den Hub laden, solange er erreichbar ist |
 
 ### Regeleinstellungen
 

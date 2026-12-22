@@ -23,6 +23,9 @@ deine letzten acht **Letzten Suchen** (nur auf diesem Gerät gespeichert; **Lös
 sie). Die Befehlspalette
 (`⌘K` / `Ctrl+K`) bietet außerdem **E-Mails durchsuchen nach „…"** an.
 
+Eine Suche beendest du mit dem **X** im Suchfeld; in der Web-App tut `Enter` in einem geleerten
+Feld dasselbe. Beides bringt dich zurück zum Posteingang.
+
 Die Ergebnisse sind Unterhaltungen, die neueste zuerst. Die gesuchten Wörter sind in Betreff und
 Vorschau hervorgehoben (nur die Wörter selbst, keine Operatoren und keine ausgeschlossenen
 `-Wörter`). Die Liste lädt je 50 Einträge; die Anzahl zeigt **50+ Ergebnisse**, solange sich
@@ -76,7 +79,7 @@ fehlen, ebenso Papierkorb und Spam.
 | Gesendet, Archiv, Papierkorb, Spam, Entwürfe, Mit Stern, Zurückgestellt | Nur diese Ansicht: Postern setzt `in:sent`, `in:archive`, `in:trash`, `in:spam`, `in:drafts`, `is:starred` oder `is:snoozed` vor deine Wörter. |
 | Ein Ordner | Nur dieser Ordner (`in:` mit dem Ordner). |
 | Ein Tag | Nur dieser Tag (`tag:`). |
-| Der Posteingang eines Postfachs oder ein Band von **Ungelesen nach Postfach** | Nur dieses Postfach. |
+| Der Posteingang eines Postfachs oder eine mit **Alle Konten** eingeschränkte Liste | Nur dieses Postfach. |
 | Eines davon innerhalb eines Spaces | Nur die Postfächer des Spaces. |
 
 Das Suchfeld sagt dir, was es durchsucht: **Gesendet durchsuchen**, **Work durchsuchen** (ein

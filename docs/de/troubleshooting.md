@@ -548,7 +548,8 @@ Hinter Cloudflare Access funktioniert nur das Scannen, nicht das Eintippen des C
 ### Das Handy erreicht den Hub zu Hause nicht
 
 Bei einer Adresse mit einfachem HTTP: Android-Release-Builds lehnen einfaches HTTP zu IP-Adressen wie
-`http://192.168.1.20:8080` ab, und iOS lehnt es zu Namen wie `hub.lan` ab. Siehe die Tabelle unter
+`http://192.168.1.20:8080` ab, iOS lehnt es zu Namen wie `hub.lan` ab, und auf iPhone und iPad muss eine eingetippte Adresse
+HTTPS verwenden (verbinde stattdessen per QR-Code). Siehe die Tabelle unter
 [Nur im Heimnetz](reach/lan.md#smartphones). Prüfe bei Tailscale, ob die Tailscale-App verbunden ist.
 
 „Unter dieser Adresse gibt es keinen Postern-Hub. Prüfe die Adresse und versuche es erneut.“ heißt,

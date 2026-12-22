@@ -197,6 +197,7 @@ WebSocket-Nachrichten sind JSON-Objekte mit einem `type`:
 | Hub → Client | `notification` | Eine Benachrichtigung zum Anzeigen (neue E-Mail, Nachfassen, Zurückstellen, fehlgeschlagenes Senden, System). |
 | Hub → Client | `pairing.request` | Ein neues Gerät bittet darum, verbunden zu werden: Bestätige oder lehne es ab. |
 | Hub → Client | `session.revoked` | Dieses Gerät wurde abgemeldet. |
+| Hub → Client | `hub.updating` | `{"version": "…", "updating": true}`: Der Hub startet gleich neu (ein Update oder ein anderes Herunterfahren); `updating: false`, wenn ein Update nicht installiert wurde. |
 | Hub → Client | `pong` | Antwort auf `ping`. |
 | Hub → Client | `error` | Zum Beispiel ein Authentifizierungsfehler, gefolgt vom Close-Code `4401`. |
 | Engine → Client | `engine.status` | Nur im Direktmodus: ob der Hub erreichbar ist und wie viele lokale Änderungen warten. |
@@ -280,27 +281,38 @@ Zugriff: **public** (keine Anmeldung), **user** (jeder angemeldete Nutzer), **ad
 | `GET /oauth/callback/google`, `GET /oauth/callback/microsoft` | public | Rückkehr von der Anmeldung beim Anbieter. |
 | `POST /mailboxes/oauth/device/start`, `GET /mailboxes/oauth/device/{flowId}` | user | Anmeldung bei Microsoft mit Gerätecode. |
 | `GET /mailboxes/{id}/snapshot` | user | Eine Geräte-Engine kopiert die Nachrichtenliste des Hubs für ihren ersten Download. |
+| `POST /mailboxes/{id}/shared` | user | Ein freigegebenes oder delegiertes Microsoft-Postfach hinzufügen `{email, displayName?}`, das die Anmeldung von Postfach `{id}` nutzt. |
+| `GET /mailboxes/{id}/aliases` | user | Die „Senden als“-Adressen, die der Anbieter für das Postfach kennt. |
+| `POST /mailboxes/{id}/contacts/sync` | user | Das Adressbuch beim Anbieter erneut lesen. |
 | `GET /vault/mailboxes`, `PUT /vault/mailboxes/{id}` | user | Direktmodus: Zugangsdaten für Postfächer für die eigenen Geräte des Nutzers, und Zugangsdaten, die ein Gerät offline hinzugefügt hat. |
 
 ### Lesen und Organisieren
 
 | Methode und Pfad | Zugriff | Zweck |
 |---|---|---|
-| `GET /threads` | user | Thread-Liste für eine Ansicht, einen Ordner, einen Tag oder eine Suche (`q`). |
+| `GET /threads` | user | Thread-Liste für eine Ansicht, einen Ordner, einen Tag oder eine Suche (`q`). Eine Unterhaltung, in der du etwas gesendet hast, trägt `sentAt`, `sentMessageId` und `sentSnippet` (deine neueste gesendete Nachricht); `view=sent` sortiert nach `sentAt`, Antworten verschieben sie also nicht. |
 | `GET /threads/{id}` | user | Eine Unterhaltung mit ihren Nachrichten. |
 | `GET /threads/lookup` | user | Einen Thread über den Header `Message-ID` finden. |
+| `POST /threads/{id}/cleanup` | user | Unterhaltung aufräumen: Nachrichten, die in späteren vollständig zitiert sind, in den Papierkorb verschieben (`dryRun` listet sie nur auf). |
+| `GET /nudges`, `POST /nudges/{threadId}/dismiss` | user | Vorschläge „Noch keine Antwort“ zu gesendeten E-Mails; einen verwerfen. |
 | `GET /counts` | user | Zähler für ungelesene und alle Nachrichten. |
 | `GET /messages/{id}`, `GET /messages/{id}/body`, `GET /messages/{id}/raw` | user | Metadaten einer Nachricht, bereinigter Text, Originalquelltext. `body?format=text` liefert nur den reinen Text. Der Text trägt `quoteLine` (erste Zeile des zitierten Verlaufs in `text`) und `signature` (PGP- oder S/MIME-Prüfung: `kind`, `status` valid, invalid, untrusted oder unknownKey, `signer`, `email`, `keyId`, `detail`). In `html` markiert ein Element mit `data-quote` den Anfang des zitierten Verlaufs, und jeder http(s)-Link hat `data-host` (wohin er führt) und, wenn sein Text eine andere Domain zeigt, `data-mismatch`. |
 | `GET /messages/{id}/headers` | user | Woher sie kam (mailed-by, signed-by, SPF/DKIM/DMARC, TLS) und jede Header-Zeile. |
+| `POST /messages/{id}/read-receipt` | user | Eine Anfrage nach einer Lesebestätigung beantworten: `{send: true}` sendet sie, `false` merkt sich nur die Antwort. |
+| `POST /messages/{id}/react` | user | Eine Emoji-Reaktion senden `{emoji}`. |
 | `GET /message-source` | user | Direktmodus: der gespeicherte Quelltext einer Nachricht über `Message-ID`. |
 | `GET /attachments/{id}` | public mit signiertem Link, sonst user | Einen Anhang herunterladen. Dateien in `winmail.dat` erscheinen als eigene Anhänge. |
 | `GET /attachments/{id}/message` | user | Eine angehängte Nachricht (`message: true`) als `EmbeddedMessage`, mit eigenem bereinigtem Text, eigener Signatur und eigenen Anhängen (IDs `<id>~<n>`). `?remote=load` lädt ihre Bilder. |
 | `GET /messages/{id}/attachments.zip` | user | Alle Anhänge, die nicht im Text stehen, als eine ZIP-Datei mit dem Betreff als Namen. |
 | `GET /proxy/image` | public mit signiertem Link | Ein externes Bild über den Hub laden. |
+| `GET /proxy/site-icon?site=` | angemeldet | Das Symbol der Website einer Firma für Absenderbilder, vom Hub geholt. |
+| `GET /proxy/bimi` | public mit signiertem Link | Das BIMI-Logo einer Absenderdomain. |
+| `GET /proxy/remote?url=` | user | Ein externes Bild, das der Hub für eine Geräte-Engine holt (`imagesThroughHub`). |
 | `GET /search/suggest` | user | Suchvorschläge. |
-| `POST /commands` | user | Als gelesen markieren, markieren, archivieren, verschieben, taggen, zurückstellen, anheften, stummschalten, nachfassen und weitere Aktionen, in Stapeln. |
+| `POST /commands` | user | Als gelesen markieren, markieren, archivieren, verschieben, taggen, zurückstellen, anheften, stummschalten, nachfassen und weitere Aktionen, in Stapeln. `folder.markAllRead` und `view.markAllRead` antworten mit `data.messageIds`, den dabei gelesenen Nachrichten, damit eine App das rückgängig machen kann. |
 | `GET /folders`, `POST /folders`, `PATCH /folders/{id}`, `GET /folder-prefs` | user | Ordner und Ordnereinstellungen. |
 | `POST /folders/{id}/export` | user | `{url}`: ein signierter Link, 10 Minuten gültig, zu `GET /exports/{id}`, das den Ordner als mboxrd-Datei (`application/mbox`) streamt. |
+| `GET /exports/{id}` | public mit signiertem Link | Einen Ordner-Export herunterladen. |
 | `POST /import` | user | Einen Import starten `{folderId, format}` (`mbox` oder `eml`; `pst` antwortet 400) → `ImportJob` (201). |
 | `PUT /import/{id}/data?offset=`, `POST /import/{id}/files` | user | Das nächste mbox-Stück hochladen (bis 32 MiB; 409 mit `received`, wenn der Offset nicht passt) oder eine `.eml`-Datei (bis 50 MiB). |
 | `POST /import/{id}/finish`, `GET /import/{id}`, `DELETE /import/{id}` | user | Die Nachrichten im Hintergrund speichern, den Fortschritt lesen (`state`, `received`, `imported`, `failed`, `total`), abbrechen und den Upload löschen. |
@@ -310,6 +322,7 @@ Zugriff: **public** (keine Anmeldung), **user** (jeder angemeldete Nutzer), **ad
 | `GET /splits`, `POST /splits`, `PATCH /splits/{id}`, `DELETE /splits/{id}` | user | Tabs des aufgeteilten Posteingangs. |
 | `GET /marks`, `POST /marks`, `GET /senders`, `POST /senders` | user | Zustand pro Nachricht (zurückgestellt, angeheftet, stummgeschaltet, Nachfassen, Screener) und Entscheidungen pro Absender. |
 | `GET /contacts`, `GET /contacts/{id}`, `PATCH /contacts/{id}` | user | Kontakte. |
+| `GET /contacts/lookup?email=` | user | Die Personenkarte zu einer Adresse. |
 
 ### Verfassen und Senden
 
@@ -317,11 +330,13 @@ Zugriff: **public** (keine Anmeldung), **user** (jeder angemeldete Nutzer), **ad
 |---|---|---|
 | `POST /uploads`, `GET /uploads/{id}` | user | Anhänge für einen Entwurf hochladen und abrufen. |
 | `POST /compose/prefill` | user | Inhalte für Antworten, Allen antworten und Weiterleiten. |
-| `POST /compose/identity` | user | Die Absenderidentität vorschlagen. |
+| `POST /compose/identity` | user | Die Absenderidentität für eine neue E-Mail vorschlagen: `{to, mailboxId?}` → `{identityId}`. Der Wert ist `null`, wenn es keinen Sendeverlauf dafür gibt (und kein `mailboxId` angegeben wurde). |
 | `GET /drafts`, `POST /drafts`, `PUT /drafts/{id}`, `DELETE /drafts/{id}` | user | Entwürfe. |
 | `POST /drafts/{id}/send` | user | Senden (mit Senden rückgängig machen und Später senden). |
 | `GET /outbox`, `POST /outbox/{id}/cancel`, `POST /outbox/{id}/send-now`, `POST /outbox/adopt` | user | Der Postausgang. `adopt` übernimmt Sendungen, die ein Gerät offline eingereiht hat. |
 | `GET /templates`, `POST /templates`, `PATCH /templates/{id}`, `DELETE /templates/{id}` | user | Vorlagen. |
+| `POST /templates/{id}/use` | user | Frische Kopien der Dateien einer Vorlage für einen Entwurf. |
+| `POST /cloud-links` | user | Eine große Datei im OneDrive oder Google Drive des Postfachkontos ablegen und einen Link zum Ansehen erhalten. |
 
 ### Regeln, Warnungen und KI
 

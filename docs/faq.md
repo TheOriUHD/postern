@@ -150,9 +150,10 @@ your Exchange server has IMAP and SMTP turned on, connect it as an IMAP mailbox.
 
 ### Does Postern support PGP or S/MIME?
 
-No. Postern cannot encrypt, decrypt or sign mail with PGP or S/MIME. Signed messages are shown
-with their text; the signature appears as an attachment (`.asc` or `.p7s`) and is not checked.
-Encrypted messages cannot be read in Postern.
+For received mail, yes: Postern checks OpenPGP and S/MIME signatures and shows a badge next to
+the sender (see [Signed messages](using/reading.md#signed-messages)). It can't sign, encrypt or
+decrypt mail, so your own messages go out unsigned and encrypted messages can't be read in
+Postern.
 
 ### Does Postern do calendars and contacts?
 
@@ -205,9 +206,10 @@ The Hub can push to UnifiedPush endpoints, but the Android app does not register
 
 ### What does the push relay see?
 
-With previews off: the device's push token, a type, a thread ID and the badge count. With
-previews on: also the sender and subject. Never the message body, your addresses or mailbox
-credentials. See [What the relay sees](relay/what-it-sees.md) and
+With previews off: the device's push token, a type, IDs and the badge count. With previews on:
+also the sender, subject and first words, sealed to your device so that the relay cannot read
+them (only a device without a key gets them readable). Never the full message, your mailbox
+addresses or credentials. See [What the relay sees](relay/what-it-sees.md) and
 [Run your own relay](relay/run-your-own.md).
 
 ## Privacy and data

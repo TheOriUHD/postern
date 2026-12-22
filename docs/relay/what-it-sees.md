@@ -16,8 +16,9 @@ The short version:
 - With previews **off**, a push says only that something happened ("New mail") and carries
   IDs that let the app find the message.
 - With previews **on** (the default), a push also carries the sender's name and address, the
-  subject and the first words of the message. That text passes through the relay and through
-  Apple's or Google's push service.
+  subject and the first words of the message. The Hub seals that text to the device's key, so
+  the relay and Apple or Google only see "New mail" and an encrypted block that the app on the
+  device opens. Only a device without a key (an older app or sign-in) gets it readable.
 - The relay stores one row per registered Hub and nothing about devices or messages.
 
 ## What the Hub sends
@@ -42,8 +43,8 @@ The request has no user data. The relay answers with a random Hub ID and secret.
 |---|---|
 | `platform` | `ios` or `android`. |
 | `token` | The device's push token from Apple or Google. Needed to deliver anything. |
-| `collapseKey` | The Hub's thread ID, so a newer notification for the same conversation replaces the older one. For notifications without a thread, the kind (for example `mail`). |
-| `priority` | Always `high`. |
+| `collapseKey` | For new mail the message's ID (one notification per message). For other notifications the kind and thread ID, and `badge` for the icon's number. |
+| `priority` | `high`; `normal` for pushes that show nothing. |
 | `payload` | See the next table. |
 
 The payload, field by field:
@@ -57,7 +58,19 @@ The payload, field by field:
 | `senderEmail` | not sent | The sender's address, lower case |
 | `threadId` | The Hub's ID of the conversation (a random ID such as `thr_...`) | same |
 | `messageIdHeader` | The message's `Message-ID` header | same |
-| `badge` | not sent | not sent |
+| `badge` | The number of unread conversations in the inbox, when the Hub keeps the whole inbox | same |
+| `mailboxId`, `messageId` | The Hub's IDs of the mailbox and message | same |
+| `sound` | The notification sound | same |
+| `count` | Only on a summary of many new messages: how many | same |
+
+**Sealed previews.** For a device with a key (the iPhone, iPad and Android apps), `title` is
+the generic one, and `subtitle`, `body`, `senderEmail`, `messageIdHeader` and the real title
+travel only inside `sealed`, encrypted to that device. The table's **Previews on** column is
+what the device sees after opening it.
+
+Besides mail, the Hub sends a `badge` push (only the icon's number, when you read mail
+elsewhere) and, for accounts with an encryption password, a silent `wake` push that asks the
+app to unlock the Hub.
 
 Never sent, with either setting: the full message, attachments, recipients, other headers,
 your mailbox addresses, mailbox credentials, your Hub's address, your account name or email,
@@ -152,10 +165,10 @@ device token, signed with your APNs key:
 | Header | Value |
 |---|---|
 | `apns-topic` | The app's bundle ID (`APNS_TOPIC`). |
-| `apns-push-type` | `alert`. |
-| `apns-priority` | `10`. |
+| `apns-push-type` | `alert` (`background` for a `wake` push). |
+| `apns-priority` | `10` (`5` for a `wake` push). |
 | `apns-expiration` | 24 hours from now. |
-| `apns-collapse-id` | The collapse key (thread ID). |
+| `apns-collapse-id` | The collapse key. |
 
 The body:
 
@@ -164,12 +177,16 @@ The body:
 | `aps.alert.title` | Generic title ("New mail", ...) | Sender name |
 | `aps.alert.subtitle` | none | Subject |
 | `aps.alert.body` | none | First words |
-| `aps.sound` | `default` | `default` |
+| `aps.sound` | the chosen sound | the chosen sound |
 | `aps.thread-id` | Thread ID | Thread ID |
 | `aps.category` | `mail` (the notification's Archive and Mark as Read buttons) | `mail` |
 | `aps.mutable-content` | `1` | `1` |
 | `type`, `hubId`, `threadId`, `messageIdHeader` | sent | sent |
 | `senderEmail` | none | Sender's address |
+
+With a sealed preview the body says "New mail" and carries `sealed`; the app's extension opens
+it on the phone and fills in sender, subject and text. `badge` and `content-available` are set
+too, so the app can update its icon and fetch the mail.
 
 `mutable-content` lets the app's notification extension change the notification before it
 is shown. With previews on, it uses `senderEmail` to show the sender's picture: a photo from
@@ -191,8 +208,11 @@ The relay sends a Firebase Cloud Messaging v1 request for your Firebase project:
 | `android.collapse_key`, `android.notification.tag` | Collapse key | Collapse key |
 | `android.ttl` | `86400s` (24 hours) | `86400s` |
 
-The subject, `senderEmail` and `messageIdHeader` are not passed to Google. On Android a
-notification with previews shows the sender and the first words, but not the subject.
+With a sealed preview the relay sends a data-only message (no `notification`), with `sealed`
+in `data`; the app builds the notification itself. The subject, `senderEmail` and `messageIdHeader` are never passed to Google in readable form.
+With a sealed preview the relay sends a data-only message (no `notification`) with `sealed` in
+`data`, and the app builds the notification itself. A device without a key gets a notification
+with the sender and the first words, but not the subject.
 
 ### How to send them less
 

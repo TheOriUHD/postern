@@ -36,9 +36,13 @@ of changes waiting ("Hub offline · 3 changes waiting"). The tooltip explains th
 working and that changes sync when the Hub is back. While the waiting changes are being sent,
 it says **Syncing…**.
 
-**iOS and Android.** A strip at the top says the Hub can't be reached and that mail still
-works and changes sync later. **Settings → About** shows **Your Hub: Can't be reached · 3
-changes waiting**, and **Last in step with your Hub**.
+**iPhone and iPad.** The mail list shows a small **Hub offline** pill (**Reconnecting…** when
+the connection to the mail engine dropped), and **Settings → About** says **Your Hub: Can't be
+reached**.
+
+**Android.** A strip at the top says the Hub can't be reached and that mail still works and
+changes sync later. **Settings → About** shows **Your Hub: Can't be reached · 3 changes
+waiting**, and **Last in step with your Hub**.
 
 **No network at all.** The apps say **You're offline** and show the mail they have. Mail
 actions and sends wait in the device's outbox until the network is back.
@@ -147,5 +151,5 @@ The web app gets everything from the Hub, so it can do much less without it:
 retries after 5, 10 and 20 seconds, then every 30 seconds. See
 [Desktop app](desktop.md#starting-restarting-and-being-offline).
 
-**iOS and Android without the engine:** the app shows the mail it saved on the phone ("Showing
+**Android without the engine:** the app shows the mail it saved on the phone ("Showing
 saved mail. Changes are sent when it's back.") and queues your changes.

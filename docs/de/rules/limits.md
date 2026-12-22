@@ -24,7 +24,7 @@ bekommst eine Warnung.“ Die Einstellungen gelten pro Nutzer und für alle dein
 | **Pausieren für** … **Minuten** | 15 | 1 bis 1.440 | Wie lange die Pause dauert |
 | **Entfernte E-Mails aufbewahren für** … **Tage** | 30 | 1 bis 3.650 | Wie lange der Hub umgeleitete und endgültig gelöschte E-Mails aufbewahrt. Siehe [Abgefangene E-Mails](captured-mail.md). |
 | **Aktivitätsprotokoll aufbewahren für** … **Tage** | 90 | 1 bis 3.650 | Siehe [Aktivität und Rückgängig](activity.md) |
-| **Zeitzone für „Empfangszeit“** | **Zeitzone deines Hubs** | Jede Zeitzone | Wird von der Bedingung [Empfangszeit](conditions.md#empfangszeit) verwendet |
+| **Zeitzone für „Empfangszeit“** | **Zeitzone deines Hubs** | Jede Zeitzone | Wird von den Bedingungen [Empfangszeit](conditions.md#empfangszeit), [Alter](conditions.md#alter) und [Empfangsdatum](conditions.md#empfangsdatum) verwendet |
 
 Ändere einen Wert und wähle **Speichern**. Ein Wert, der keine ganze Zahl ab 1 ist, wird mit
 „Verwende ganze Zahlen ab 1.“ abgelehnt. Ein Wert über dem Maximum wird vom Hub abgelehnt, zum

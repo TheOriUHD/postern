@@ -5,11 +5,18 @@ sidebar: Android-App
 
 # Android-App
 
-Postern für Android ist **experimentell**. Es ist eine eigene App (Expo, in `apps/mobile`), nicht die native [iOS-App](ios.md), und auf einem echten Handy hat sie noch niemand getestet. Wenn du sie ausprobierst, [melde bitte, was geht und was nicht](https://github.com/TheOriUHD/postern/issues). Diese Seite behandelt, was unter Android anders ist: wie du die App baust, was Benachrichtigungen brauchen und Androids Regeln für Hubs ohne HTTPS. Verbinden, App-Sperre, Wischaktionen und die Offline-Nutzung funktionieren wie auf der iOS-Seite beschrieben.
+Postern für Android ist **experimentell**. Es ist eine eigene App (Expo, in `apps/mobile`), nicht die native [iOS-App](ios.md), und auf einem echten Handy hat sie noch niemand getestet. Wenn du sie ausprobierst, [melde bitte, was geht und was nicht](https://github.com/TheOriUHD/postern/issues). Diese Seite behandelt, was unter Android anders ist: wie du die App baust, was Benachrichtigungen brauchen und Androids Regeln für Hubs ohne HTTPS. App-Sperre, Wischaktionen und die Offline-Nutzung funktionieren weitgehend wie auf der iOS-Seite beschrieben.
 
 ## Status
 
 Es gibt kein Android-Release und keinen Play-Store-Eintrag: Du baust die App aus dem Quellcode. Das offizielle Push-Relay erreicht Android nicht, deshalb brauchen Benachrichtigungen ein eigenes Relay (siehe unten). Die Mail-Engine in der App ist für Android eingerichtet (`build-engine.sh android`), wurde aber noch nicht durchgängig unter Android getestet, ebenso wenig Push. Fehlt die Engine oder startet sie nicht, lädt die App die Mails über deinen Hub und sagt das unter **Einstellungen → Info**.
+
+## Mit deinem Hub verbinden
+
+Der erste Bildschirm hat **QR-Code scannen** (siehe [Ein Gerät verbinden](pairing.md)),
+**Hub-Adresse eingeben** und **Demo ausprobieren**. Bei **Hub-Adresse eingeben** tippst du die
+Adresse ein, dann **Fortfahren** und **Mit Browser anmelden** und erlaubst die App auf der Seite
+deines Hubs.
 
 ## Die App bauen
 

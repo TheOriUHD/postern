@@ -266,10 +266,13 @@ Regeln unterscheiden sich zwischen iOS und Android:
 
 | Adresse | iOS | Android (Release-Builds) |
 |---|---|---|
-| `http://192.168.1.20:8080` (IP-Adresse) | Funktioniert | **Blockiert** |
+| `http://192.168.1.20:8080` (IP-Adresse) | Nur per QR- oder Kopplungscode | **Blockiert** |
 | `http://hub.local:8080` (mDNS-Name) | Funktioniert | Funktioniert, wenn das Smartphone `.local`-Namen auflöst |
 | `http://hub.lan:8080`, `http://hub.home.arpa:8080`, `http://hub.internal:8080` | Blockiert | Funktioniert |
-| `http://hub:8080` (Name aus einem Wort) | Funktioniert | Blockiert |
+| `http://hub:8080` (Name aus einem Wort) | Nur per QR- oder Kopplungscode | Blockiert |
+
+Auf iPhone und iPad muss eine eingetippte Hub-Adresse HTTPS verwenden (außer `.local`-Namen);
+für die so markierten Adressen verbindest du per QR- oder Kopplungscode.
 
 Android kann nur Hostnamen erlauben, keine IP-Bereiche, deshalb wird ein Hub, den du über seine
 LAN-IP-Adresse mit unverschlüsseltem HTTP erreichst, dort abgelehnt. Wenn du Android benutzt,

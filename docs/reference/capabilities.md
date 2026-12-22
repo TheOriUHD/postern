@@ -194,9 +194,10 @@ app asks.
 | `screener` | true or false | `false` | **Screener** for first-time senders |
 | `swipeLeft` | `archive`, `trash`, `read`, `flag`, `snooze`, `none` | `archive` | What swiping a message to the left does |
 | `swipeRight` | same as `swipeLeft` | `read` | What swiping a message to the right does |
-| `shortcuts` | `default`, `off` | `default` | Keyboard shortcuts on or off |
+| `swipeLeftLong`, `swipeRightLong` | `same` or a `swipeLeft` value | `same` | What a long (full) swipe does; `same` repeats the short swipe |
+| `shortcuts` | `default`, `outlook`, `off` | `default` | Keyboard shortcuts: the standard keys, Outlook's keys, or off |
 | `customShortcuts` | object of action ID to key combination, at most 200 entries, each name and value at most 64 characters | `{}` | Your own shortcut keys |
-| `notifyMode` | `all`, `vip`, `none` | `all` | Which new mail notifies you |
+| `notifyMode` | `all`, `vip`, `people`, `none` | `all` | Which new mail notifies you (`people`: mail from a person, not newsletters or automated mail, plus VIPs) |
 | `quietHours` | `{"enabled": bool, "start": "HH:MM", "end": "HH:MM"}` in 24-hour time | off, `22:00` to `07:00` | No notifications in this window |
 | `notifyPreviewOnMobile` | true or false | `true` | Include sender and subject in phone notifications (they then pass through Apple or Google) |
 | `defaultReply` | `reply`, `replyAll` | `reply` | Default reply action |
@@ -206,6 +207,21 @@ app asks.
 | `timeFormat` | `system`, `12h`, `24h` | `system` | Clock format |
 | `aiEnabled` | true or false | `false` | Use AI assist (needs the `ai` capability, see above) |
 | `hubMailCopy` | `auto`, `always` | `auto` | **Keep a full copy of my mail on my Hub**. `auto` keeps a full copy only while you use the web app; otherwise the Hub only watches your inboxes. See [Storage and sync](../configuration.md#storage-and-sync). |
+| `timeZone` | an IANA time zone, or empty | empty (the Hub's) | Your time zone, set by the apps; quiet hours and rule times use it |
+| `stripLinkTracking` | true or false | `true` | Remove tracking parameters from links in received mail |
+| `warnExternalRecipients` | true or false | `false` | Warn in compose about recipients outside your domain |
+| `confirmBeforeSend` | true or false | `false` | Ask before every send |
+| `phishingReportAddress` | an email address, or empty | empty | **Report phishing** also forwards the message here (not used for Microsoft 365) |
+| `sendAndArchive` | true or false | `false` | A reply also archives the conversation |
+| `readReceipts` | `ask`, `never` | `ask` | How read-receipt requests are answered |
+| `requestReadReceipts` | true or false | `false` | New messages ask for a read receipt |
+| `nudges` | true or false | `true` | "No reply yet" suggestions for sent mail |
+| `sortBy` | `date`, `from`, `subject`, `size` | `date` | Sort order of mail lists |
+| `sortOrder` | `desc`, `asc` | `desc` | Direction of the sort |
+| `dateGroups` | true or false | `true` | Date headings in lists sorted by date |
+| `previewLines` | `0` to `3` | `2` | Preview lines per conversation |
+| `showAvatars` | true or false | `true` | Sender pictures in lists |
+| `snoozeTimes` | `{"morning", "evening", "weekend", "weekendTime"}`; times `HH:MM`, `weekend` `sat` or `sun` | `08:00`, `18:00`, `sat`, `09:00` | Times behind the snooze choices |
 
 For where each setting appears in the app, see [Settings](../using/settings.md).
 
@@ -219,6 +235,7 @@ Each signed-in device has its own set. A device can only read and change its own
 | `sound` | true or false | `true` | Notification sound |
 | `cacheDays` | whole number from 1 to 3650 | `90` | How many days of mail this device keeps for offline use |
 | `appLock` | true or false | `false` | Lock the desktop or mobile app with biometrics |
+| `imagesThroughHub` | true or false | `false` | Direct mode: load remote images through the Hub while it is reachable |
 
 ### Rule settings
 

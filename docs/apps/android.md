@@ -9,8 +9,8 @@ Postern for Android is **experimental**. It is a separate app (Expo, in `apps/mo
 native [iOS app](ios.md), and nobody has tested it on a real phone yet. If you try it, please
 [report what works and what doesn't](https://github.com/TheOriUHD/postern/issues). This
 page covers what is different on Android: how to build it, what push notifications need, and
-Android's rules for Hubs without HTTPS. Connecting, App Lock, swipe actions and offline use
-work as described on the iOS page.
+Android's rules for Hubs without HTTPS. App Lock, swipe actions and offline use work much as
+described on the iOS page.
 
 ## Status
 
@@ -19,6 +19,12 @@ push relay doesn't reach Android, so notifications need a relay of your own (see
 for Android (`build-engine.sh android`), but it has not been tested end to end on Android yet,
 and neither has push. If the engine is missing or doesn't start, the app loads mail through
 your Hub and says so under **Settings → About**.
+
+## Connect to your Hub
+
+The first screen has **Scan QR code** (see [Pairing a device](pairing.md)), **Enter Hub
+address** and **Try the demo**. With **Enter Hub address**, type the address, tap **Continue**,
+then **Sign in with browser**, and allow the app on your Hub's page.
 
 ## Build the app
 

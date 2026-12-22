@@ -56,7 +56,7 @@ Die Hub-Adresse im QR-Code und im Link ist `POSTERN_PUBLIC_URL`, wenn sie gesetz
 
 ### Den Code stattdessen eingeben
 
-Keine Kamera, oder die Kamera kann ihn nicht lesen: Tippe auf **QR-Code scannen** und dann auf **Code stattdessen eingeben**. Gib die Adresse deines Hubs und den Code neben dem QR-Code ein und tippe auf **Fortfahren**. Du kannst auch den ganzen Link aus **Link kopieren** in **Hub-Adresse** einfügen.
+Keine Kamera, oder die Kamera kann ihn nicht lesen: Tippe auf **QR-Code scannen** und dann auf **Code stattdessen eingeben**. Gib die Adresse deines Hubs und den Code neben dem QR-Code ein und tippe auf **Fortfahren**. Unter Android kannst du auch den ganzen Link aus **Link kopieren** in **Hub-Adresse** einfügen.
 
 ## Einen Browser mit einem Code anmelden
 
@@ -84,7 +84,7 @@ Die Anfrage muss innerhalb von 5 Minuten beantwortet werden. **Ablehnen** beende
 
 ## Mit deiner Hub-Adresse anmelden
 
-Handys (**Hub-Adresse eingeben**) und die Desktop-App melden sich über die eigenen Seiten deines Hubs an:
+iPhone und iPad (**Eigenen Hub verwenden**), Android (**Hub-Adresse eingeben**) und die Desktop-App melden sich über die eigenen Seiten deines Hubs an:
 
 1. Die App öffnet die Anmeldeseite deines Hubs: in einem sicheren Browser-Fenster unter iOS, einem Custom Tab unter Android und einem Anmeldefenster in der Desktop-App.
 2. Melde dich mit einer beliebigen Methode an, die dein Hub anbietet: Passkey, Passwort und Zwei-Schritt-Code oder Single Sign-on.
@@ -101,7 +101,7 @@ Schützt Cloudflare Access deinen Hub, brauchen die Apps sein Service-Token bei 
 - bei der Rückgabe der Browser-Anmeldung an die App;
 - im Ergebnis der Anmeldung.
 
-Ein Handy, das den QR-Code aus der Web-App scannt, braucht keinen zusätzlichen Schritt. Ein Handy, das sich mit **Hub-Adresse eingeben** anmeldet, bestätigt zuerst im Browser-Fenster deine E-Mail-Adresse bei Cloudflare. Das Token ist ein zweites Schloss vor dem Hub, nie ein Ersatz für die Anmeldung. Behandle einen QR-Code zum Verbinden wie einen Schlüssel, solange er gültig ist. Siehe [Cloudflare](../reach/cloudflare.md).
+Ein Handy, das den QR-Code aus der Web-App scannt, braucht keinen zusätzlichen Schritt. Ein Handy, das sich mit eingetippter Hub-Adresse anmeldet, bestätigt zuerst im Browser-Fenster deine E-Mail-Adresse bei Cloudflare. Das Token ist ein zweites Schloss vor dem Hub, nie ein Ersatz für die Anmeldung. Behandle einen QR-Code zum Verbinden wie einen Schlüssel, solange er gültig ist. Siehe [Cloudflare](../reach/cloudflare.md).
 
 ## Meldungen
 
@@ -115,7 +115,7 @@ Ein Handy, das den QR-Code aus der Web-App scannt, braucht keinen zusätzlichen 
 | Dieser Code ist abgelaufen / Dieser Code ist aufgebraucht. | Gerät, das den Code zeigt | 5 Minuten sind vergangen. Klicke auf **Neuer Code**. |
 | Zu viele Versuche. Warte einen Moment und versuche es erneut. | Überall | Ein Limit (unten). Warte und versuche es dann erneut. |
 | Das Passwort stimmt nicht. | Bestätigen in der Web-App | Das Passwort zur Bestätigung war falsch. |
-| Melde dich auf diesem Gerät mit deinem Passwort, Passkey oder Single Sign-on an, um deine Postfach-Zugangsdaten hier zu nutzen. | Neues Gerät | Es wurde von einer Sitzung bestätigt, die keine Postfach-Zugangsdaten herausgeben darf. Melde es stattdessen mit **Hub-Adresse eingeben** an. |
+| Melde dich auf diesem Gerät mit deinem Passwort, Passkey oder Single Sign-on an, um deine Postfach-Zugangsdaten hier zu nutzen. | Neues Gerät | Es wurde von einer Sitzung bestätigt, die keine Postfach-Zugangsdaten herausgeben darf. Melde es stattdessen mit der Adresse deines Hubs an. |
 
 ## Ratenbegrenzungen
 

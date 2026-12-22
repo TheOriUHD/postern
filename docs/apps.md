@@ -75,7 +75,7 @@ device through the Hub. You don't add mailboxes per device.
 | Copy of your mail on the device | What the browser already loaded (IndexedDB) | Full copy | Full copy | Full copy |
 | New-mail notifications | Web Push, also with the tab closed (needs HTTPS) | Native notifications while the app runs | Push through the relay (APNs; the official relay works) | Push through the relay (FCM; needs your own relay and Firebase setup) |
 | Works without the Hub | No: shows only what it already loaded | Yes, after the first sign-in | Yes, after the first sign-in | Yes, after the first sign-in (not yet tested on Android) |
-| Biometric lock | No | No | Face ID, Touch ID or passcode | Fingerprint, face or device PIN |
+| App Lock | No | Mac (Touch ID or password), Windows (Windows Hello) | Face ID, Touch ID or passcode | Fingerprint, face or device PIN |
 | How to get it | Served by your Hub | [Download page](https://posternmail.app/download/) | [App Store](https://apps.apple.com/app/id6843372124) | [Build from source](apps/android.md#build-the-app) |
 
 ## Version compatibility
@@ -112,7 +112,7 @@ the defaults below.
 |---|---|---|
 | Notifications | On | Web and desktop: **Settings → Notifications → This device**. Phones: **Settings → Notifications → This device**. |
 | Sound | On | Same place as Notifications. |
-| App Lock (Face ID, Touch ID, fingerprint or passcode) | Off | Phones: **Settings → This phone → App Lock**. |
+| App Lock (Face ID, Touch ID, fingerprint or passcode) | Off | iPhone and iPad: **Settings → App Lock**. Android: **Settings → This phone → App Lock**. Mac and Windows have their own switch in Settings. |
 
 The desktop apps add settings of their own that live on the computer, not on the Hub: see
 [Desktop apps](apps/desktop.md) (on Linux, [Desktop App Options](apps/desktop.md#desktop-app-options)).

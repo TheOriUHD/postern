@@ -27,6 +27,9 @@ E-Mail, auch wenn dein Computer und dein Handy ausgeschaltet sind.
 - Regeln laufen nicht noch einmal für E-Mails, die du schon hast. Um die einfachen Aktionen einer
   Regel auf vorhandene E-Mails anzuwenden, nutze im Editor **Speichern und auf vorhandene E-Mails
   anwenden** (siehe [unten](#eine-regel-auf-vorhandene-e-mails-anwenden)).
+- Eine Regel kann auch [zu anderen Zeiten](rules/triggers.md) laufen: regelmäßig über deine
+  Ordner, bei Mails, die du sendest, oder nur, wenn du sie selbst startest (als Schnellaktion auf
+  ausgewählte Mails oder auf einen ganzen Ordner).
 - Bei einer Regel, die den Nachrichtentext, einen Anhangsnamen oder einen ungewöhnlichen Header
   braucht (siehe
   [Bedingungen](rules/conditions.md#bedingungen-die-den-nachrichtentext-brauchen)), entscheidet
@@ -49,6 +52,7 @@ E-Mail, auch wenn dein Computer und dein Handy ausgeschaltet sind.
 | Teil | Im Editor | Bedeutung |
 |---|---|---|
 | Name | **Name** | Wird in der Regelliste, im Aktivitätsprotokoll und in der Sendewarteschlange angezeigt. Bis zu 200 Zeichen. |
+| Läuft | **Läuft** | Wann die Regel läuft: bei neuen Mails (Standard), regelmäßig, bei Mails, die du sendest, oder wenn du sie startest. Siehe [Wann Regeln laufen](rules/triggers.md). |
 | Modus | **Modus**: **Live** oder **Test** | Live-Regeln handeln. Regeln im Test schreiben nur ins Aktivitätsprotokoll, was sie tun würden. Siehe [Testmodus](rules/test-mode.md). |
 | Postfächer | **In Postfächern**: **Alle** oder ein oder mehrere Postfächer | Welche Postfächer die Regel überwacht. **Alle** schließt Postfächer ein, die du später hinzufügst. |
 | Bedingungen | **Wenn**, mit **alle zutreffen** oder **mindestens eine zutrifft** | Wie eine Nachricht aussehen muss. Bis zu 20 Bedingungen. Siehe [Bedingungen](rules/conditions.md). |

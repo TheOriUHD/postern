@@ -65,6 +65,14 @@ sie zu senden. Die Voreinstellungen:
 | **Morgen Nachmittag** | 13:00 Uhr morgen | Immer |
 | **Montagmorgen** | 8:00 Uhr am nächsten Montag | Immer |
 
+Auf iPhone und iPad tippst du im Schreibfenster auf die Uhr (**Später senden**), wählst einen
+Vorschlag oder **Zeit wählen** und tippst auf **Senden planen**. Um die Zeit zu ändern oder zu
+entfernen, bevor du das Fenster schließt, tippe auf den Chip mit der Sendezeit.
+
+Solange eine Nachricht auf das Ende der Rückgängig-Zeit oder ihre geplante Zeit wartet, kann das
+iPhone auf dem Sperrbildschirm und in der Dynamic Island einen Countdown zeigen. Er verschwindet,
+sobald die Zeit vorbei ist.
+
 Die Meldung sagt **Geplant für …**. Geplante Nachrichten stehen in der Seitenleiste unter
 **Geplant**, das erscheint, solange es eine gibt. Jede hat zwei Schaltflächen:
 

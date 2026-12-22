@@ -534,7 +534,8 @@ Behind Cloudflare Access only scanning works, not typing the code. See [Pairing]
 ### The phone cannot reach the Hub at home
 
 With a plain HTTP address: Android release builds refuse plain HTTP to IP addresses such as
-`http://192.168.1.20:8080`, and iOS refuses it to names like `hub.lan`. See the table in
+`http://192.168.1.20:8080`, iOS refuses it to names like `hub.lan`, and on iPhone and iPad a typed address has to use HTTPS
+(pair with a QR code instead). See the table in
 [LAN only](reach/lan.md#phones). With Tailscale, check that the Tailscale app is connected.
 
 "There's no Postern Hub at this address. Check the address and try again." means something

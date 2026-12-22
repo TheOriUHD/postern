@@ -11,7 +11,7 @@ Postfächer einmal mit ihm, und alle Apps melden sich an deinem Hub an. Deine Ma
 Postfach-Passwörter kommen nie auf die Server des Projekts.
 
 > [!WARNING]
-> Postern ist in der Beta (0.9.x). Es fehlen noch Funktionen, das Verhalten ändert sich von
+> Postern ist in der Beta (0.10.x). Es fehlen noch Funktionen, das Verhalten ändert sich von
 > Version zu Version, und manches funktioniert nicht. Lass deine Mails bei deinem Anbieter:
 > Postern soll nie die einzige Kopie sein.
 

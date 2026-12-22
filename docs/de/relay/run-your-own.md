@@ -40,9 +40,9 @@ und signiert hat, erreicht es nicht: Die Builds von Postern aus dem App Store un
 TestFlight sind nur über das offizielle Relay erreichbar, das den APNs-Schlüssel des Projekts
 selbst hält.
 
-Die Kennungen der Postern-App stehen in `apps/mobile/app.json`: `ios.bundleIdentifier` und
-`android.package` sind beide `app.postern`. Diese Bundle-ID gehört zum Apple-Team des
-Projekts. Für eine selbst gebaute iOS-App änderst du deshalb `ios.bundleIdentifier` in eine
+Die Bundle-ID der iOS-App ist `app.postern` (in `apps/ios/project.yml`), und das
+`android.package` der Android-App in `apps/mobile/app.json` ist dieselbe. Diese Bundle-ID gehört
+zum Apple-Team des Projekts. Für eine selbst gebaute iOS-App änderst du sie deshalb in eine
 Kennung aus deinem Team (zum Beispiel `com.example.postern`) und nutzt genau diesen Wert als
 `APNS_TOPIC`. Wie du die Apps baust, steht unter [iOS-App](../apps/ios.md) und
 [Android-App](../apps/android.md).

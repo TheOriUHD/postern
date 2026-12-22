@@ -66,7 +66,8 @@ Mail provider ──new mail──▶ Hub ──"device X: new mail"──▶ Pu
    Desktop-App bekommt die Benachrichtigung stattdessen über die bestehende Live-Verbindung.
 4. **Der Hub baut die Nutzdaten.** Mit Vorschau enthalten sie Absender, Betreff und die ersten
    Wörter der Nachricht. Ohne Vorschau enthalten sie nur einen allgemeinen Titel wie „New
-   mail". Siehe [Vorschau an oder aus](#vorschau-an-oder-aus).
+   mail". Für ein Gerät mit Schlüssel (die Apps für iPhone, iPad und Android) versiegelt der Hub
+   die Vorschau vorher für dieses Gerät. Siehe [Vorschau an oder aus](#vorschau-an-oder-aus).
 5. **Der Hub schickt sie an das Relay** (`POST /v1/push`), beglaubigt mit dem Secret, das er
    bei der Registrierung bekommen hat. Bis zu 100 Nachrichten gehen in einer Anfrage.
 6. **Das Relay leitet jede Nachricht weiter** an APNs (iOS) oder FCM (Android) und meldet pro
@@ -212,9 +213,11 @@ Ohne Vorschau bekommen auch andere Arten von Benachrichtigungen einen allgemeine
 „Follow-up reminder", „A snoozed conversation is back", „A message could not be sent" oder
 „Your mail needs attention".
 
-Mit Vorschau laufen Absender, Betreff und die ersten Wörter durch das Relay und durch den
-Push-Dienst von Apple oder Google. Ohne Vorschau verlässt keiner dieser Texte deinen Hub in
-einem Push. [Was das Relay sieht](relay/what-it-sees.md) listet jedes Feld auf.
+Mit Vorschau laufen Absender, Betreff und die ersten Wörter für den Schlüssel des Geräts
+versiegelt durch das Relay und den Push-Dienst von Apple oder Google: Die können sie nicht
+lesen. Nur ein Gerät ohne Schlüssel (ältere App oder Anmeldung) bekommt sie lesbar. Ohne
+Vorschau verlässt nichts von diesem Text deinen Hub in einem Push.
+[Was das Relay sieht](relay/what-it-sees.md) führt jedes Feld auf.
 
 ## Andere Wege für Benachrichtigungen
 

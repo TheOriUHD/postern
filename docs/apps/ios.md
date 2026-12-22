@@ -33,78 +33,50 @@ update itself.
 
 ### What you need
 
-- A Mac with **Xcode** (from the App Store) and its command line tools.
-- **Git**, **Node.js 24** or newer with **pnpm 11** (`corepack enable`), and **Go 1.27** or
-  newer.
+- A Mac with **Xcode 26** or later.
+- **Git**, **Go 1.27** or newer, and **XcodeGen** (`brew install xcodegen`).
 - **gomobile**, which builds the mail engine as an iOS framework.
-- For your own iPhone or iPad: an **Apple account** signed in to Xcode. A free account can
-  install the app on your own devices for testing; Apple limits such installs to 7 days, after
-  which you build and install again. Push notifications need a paid **Apple Developer Program**
-  membership.
+- For your own iPhone or iPad: a paid **Apple Developer Program** membership, because the app
+  asks for capabilities such as push notifications. The simulator needs no account.
 
 ### Build and run
+
+The app is native SwiftUI, in `apps/ios`. Build the mail engine first; the project doesn't build
+without it.
 
 ```sh
 git clone https://github.com/TheOriUHD/postern.git
 cd postern
-corepack enable
-pnpm install
 go install golang.org/x/mobile/cmd/gomobile@latest golang.org/x/mobile/cmd/gobind@latest
 export PATH="$(go env GOPATH)/bin:$PATH"
 gomobile init
-apps/mobile/scripts/build-engine.sh
-pnpm --filter @postern/mobile ios
+apps/mobile/scripts/build-engine.sh ios
+cd apps/ios
+xcodegen
+open Postern.xcodeproj
 ```
 
 | Command | What it does |
 |---|---|
-| `apps/mobile/scripts/build-engine.sh` | Builds the mail engine with gomobile into `apps/mobile/modules/mail-engine/ios/Engine.xcframework` (device and simulator). `IOS_MIN` sets the minimum iOS version of the framework (default `15.1`). |
-| `pnpm --filter @postern/mobile ios` | Runs `expo run:ios`: generates the Xcode project in `apps/mobile/ios/`, installs the native dependencies, builds the app and starts it in the iOS simulator. |
+| `apps/mobile/scripts/build-engine.sh ios` | Builds the mail engine with gomobile into `apps/mobile/modules/mail-engine/ios/Engine.xcframework` (device and simulator). |
+| `xcodegen` | Writes `Postern.xcodeproj` from `apps/ios/project.yml`. |
 
-> [!IMPORTANT]
-> Without `build-engine.sh` the app still builds, but without the mail engine. It then loads
-> all mail through your Hub, and **Settings → About** says "This version of the app loads mail
-> through your Hub."
+In Xcode, choose the **Postern** scheme and a simulator, then **Run**.
 
-> **Check:** the simulator opens Postern with **Scan QR code**, **Enter Hub address** and **Try
-> the demo**.
+> **Check:** the simulator opens Postern with **Scan QR Code** and **Try the Demo**.
 
 > **If it did not work:** `build-engine.sh` stops with "gomobile not found" when `gomobile` is
-> not on your `PATH`: run the `export PATH` line again. Rebuild the native app
-> (`pnpm --filter @postern/mobile ios`) after every `build-engine.sh` run.
+> not on your `PATH`: run the `export PATH` line again. Run `xcodegen` again after a change to
+> `project.yml`.
 
 ### Install it on your iPhone or iPad
 
-1. Connect the device with a cable and turn on **Developer Mode** on it (**Settings → Privacy
-   & Security → Developer Mode**) if iOS asks for it.
-2. Open `apps/mobile/ios/Postern.xcworkspace` in Xcode. Under **Signing & Capabilities**,
-   choose your team for both targets, **Postern** and **PosternNotificationService**.
-3. If Xcode says the bundle identifier `app.postern` is not available to your team, set your
-   own in `apps/mobile/app.json` (`expo.ios.bundleIdentifier`, for example
-   `com.example.postern`) and regenerate the project:
-
-   ```sh
-   cd apps/mobile
-   npx expo prebuild --platform ios --clean
-   ```
-
-4. Build a release build onto the device:
-
-   ```sh
-   cd apps/mobile
-   npx expo run:ios --device --configuration Release
-   ```
-
-   Pick your device from the list.
-
-> **Check:** Postern starts on the device.
-
-> **If it did not work:** on the device, open **Settings → General → VPN & Device
-> Management** and trust your developer certificate, then start the app again.
-
-> [!NOTE]
-> A debug build (without `--configuration Release`) loads its code from the development server
-> on your Mac (`pnpm --filter @postern/mobile start`) and does not work away from it.
+1. Connect the device and turn on **Developer Mode** on it (**Settings → Privacy & Security →
+   Developer Mode**) if iOS asks for it.
+2. In `apps/ios/project.yml`, set `DEVELOPMENT_TEAM` to your team. If the bundle identifier
+   `app.postern` isn't available to you, replace it (and the app group `group.app.postern`) with
+   your own throughout the file.
+3. Run `xcodegen` again, pick your device in Xcode, and **Run**.
 
 ### Push notifications for your own build
 
@@ -118,25 +90,25 @@ Without a working relay the app still works; you only get no notifications while
 
 ## Connect to your Hub
 
-The first screen offers three ways in.
+The first screen, **Welcome to Postern**, offers these ways in.
 
 | Button | What happens |
 |---|---|
-| **Scan QR code** | Scan the code from **Settings → Devices → Connect a device** on a device that is already signed in, or in the web app. Fastest. See [Pairing a device](pairing.md). |
-| **Enter Hub address** | Type the address, for example `mail.example.com` or `192.168.1.20:8080`, tap **Continue**, then **Sign in with browser**. |
-| **Try the demo** | Sample mailboxes on the phone. Nothing is sent. |
+| **Continue with Postern+** | Signs you in (or up) for a Hub [we run for you](https://posternmail.app/plus/), in the browser. |
+| **Use my own Hub** | Opens the **Hub address** field. Type the address, for example `mail.example.com`, and tap **Sign In**. |
+| **Scan QR Code** | Scan the code from **Settings → Devices → Connect a device** on a device that is already signed in, or in the web app. Fastest. See [Pairing a device](pairing.md). |
+| **Try the Demo** | Sample mailboxes on the phone. Nothing is sent. |
 
-With **Enter Hub address**:
+With your own Hub:
 
-1. The app checks the address. It shows the Hub's name and version, and "Not encrypted (HTTP)"
-   for a plain HTTP address.
-2. **Sign in with browser** opens your Hub's sign-in page in a secure browser sheet. Sign in
-   with a passkey, your password (and two-step code), or single sign-on.
-3. Tap **Allow and open the app**. The sheet closes and the app says "Setting up your
-   mailboxes… The first time can take up to half a minute."
+1. The app checks the address. If the Hub hasn't been set up yet, it says so and offers to open
+   it in your browser.
+2. Your Hub's sign-in page opens in a secure browser sheet. Sign in with a passkey, your
+   password (and two-step code), or single sign-on.
+3. Tap **Allow and open the app**. The sheet closes and the app sets up your mail.
 
 The app never sees your password: it receives a session through a one-time code protected with
-PKCE. If the Hub hasn't been set up yet, the app says so and offers **Open setup in browser**.
+PKCE.
 
 A Hub behind Cloudflare Access works: the browser sheet first asks for your email address
 (Cloudflare's code), then shows your Hub's page. Scanning the QR code from the web app skips
@@ -144,60 +116,50 @@ the email step.
 
 ### Unencrypted (HTTP) Hubs
 
-The app connects over plain HTTP without asking only when the Hub is on the device or the local
-network: `localhost`, private addresses (10.x, 172.16 to 31.x, 192.168.x, 100.64 to 127.x),
-names ending in `.local`, `.lan`, `.home.arpa` or `.internal`, and single-word names. Any other
-HTTP address shows **This Hub isn't encrypted** and needs **Connect without encryption**.
+**A typed Hub address** has to use HTTPS. Plain HTTP is accepted only for `localhost` and names
+ending in `.localhost`, `.test` or `.local`.
 
-iOS itself allows plain HTTP only to local network addresses (IP addresses, single-word names
-and `.local` names). A Hub reached over HTTP by any other name needs HTTPS. See
-[HTTPS](../reach/https.md).
+**A QR code or a pairing code** can also name an HTTP Hub on your own network: a private IP
+address (10.x, 172.16 to 31.x, 192.168.x, 100.64 to 127.x) or a single-word name. The app shows
+the address and "Not encrypted (HTTP)" before it connects. iOS itself refuses plain HTTP to
+other names, including `.lan`; those Hubs need HTTPS. See [HTTPS](../reach/https.md).
 
 ## Where your mail comes from
 
-**Settings → About** shows under **Your mail**:
-
-| Row | Values |
-|---|---|
-| Mail is loaded | **On this iPhone** (direct mode) or **Through your Hub** |
-| Your Hub | **Connected**, **Sending 3 changes…**, or **Can't be reached** (with the number of changes waiting) |
-| Last in step with your Hub | When the phone last synced with the Hub |
-
-If the engine couldn't start, the app uses your Hub's copy, shows "Showing mail from your Hub"
-and offers **Try loading mail on this iPhone again**. It also tries again by itself whenever
-you open it. The **Details** section below lists the app version, the Hub version and the
-connection state, which helps when you ask someone for help.
+**Settings → About** shows under **Your mail** whether mail is loaded **On this iPhone** (direct
+mode) or **Through your Hub**, and says when your Hub **Can't be reached**. It also lists your
+Hub's name, address and version, and the app's version and connection state, which helps when
+you ask someone for help. While the Hub is away, the mail list shows a small **Hub offline**
+pill.
 
 ## Notifications
 
-Turn them on in **Settings → Notifications → This device → Notifications** and allow them when
-iOS asks.
-
-| Message | Meaning |
-|---|---|
-| Your Hub isn't set up to send notifications yet. Whoever runs it can turn that on in the Hub's settings. | The Hub has no push relay (`POSTERN_RELAY_URL` is empty). For the App Store app, set it to `https://relay.posternmail.app`. |
-| Notifications are turned off for Postern in the Settings app. | You denied permission. **Open Settings** goes there. |
-| Notifications will be turned on as soon as your Hub can be reached. | The Hub is down; the app registers later. |
+Turn them on in **Settings → Notifications → Notifications on this iPhone** and allow them when
+iOS asks. The same screen has **Sound**, **Notify me about** (**All new mail**, **VIPs only**,
+**People only**, **Off**), **Show sender and subject**, **Quiet hours** and a choice for each
+mailbox. If you denied the permission, it says so; **Open iOS notification settings** takes you
+there.
 
 - New mail shows as a message from its sender, with the sender's picture, the subject and the
   first words.
-- **Show previews on phones** (in the same screen, synced for all devices) controls whether
-  the sender and subject travel through the relay and Apple. Turned off, the notification
-  only says "New mail". See [What the relay sees](../relay/what-it-sees.md).
-- **Archive** and **Mark as Read** buttons appear when you press and hold a notification. They
-  run in the background, without opening the app.
-- When you read or archive mail elsewhere, its notifications are removed the next time the app
-  syncs. Once nothing in the Inbox is unread, all mail notifications go.
-- **Notify me about** (**All new mail**, **VIPs only**, **Nothing**) and **Quiet hours** apply
-  to all your devices. See [Notifications](../using/notifications.md).
+- With **Show sender and subject** off, the sender and subject don't travel through the relay
+  and Apple, and the notification only says "New mail". See
+  [What the relay sees](../relay/what-it-sees.md).
+- Press and hold a notification for **Archive**, **Mark as Read** and **Reply**. They work
+  without opening the app, after Face ID, Touch ID or your passcode.
+- When you read or archive mail elsewhere, its notifications are removed and the number on the
+  app icon changes, also with the app closed.
+- These choices (except **Sound** and whether this iPhone gets notifications) apply to all your
+  devices. See [Notifications](../using/notifications.md).
 
 ## App Lock
 
-**Settings → This iPhone → App Lock** asks for Face ID, Touch ID or your passcode when you open
+**Settings → App Lock** asks for Face ID, Touch ID or your passcode when you open
 Postern. It is a per-device setting and off by default.
 
 - The lock covers the app before any mail is shown, and covers it in the app switcher.
-- It locks again after the app has been in the background for more than a minute.
+- **Lock** chooses when it locks again after you leave: immediately, after 1 (the default), 5 or
+  15 minutes, or after an hour.
 - After a cancelled prompt, tap **Unlock**. If Face ID or Touch ID doesn't recognise you, iOS
   offers your passcode; a failed unlock says "That didn't work. Try again."
 - If you remove the device passcode, App Lock turns itself off: without a passcode it could never
@@ -227,7 +189,8 @@ the changes when it is back. See [Working offline](offline.md).
 
 iOS pauses apps soon after you leave them. While Postern is paused:
 
-- It doesn't fetch mail and keeps no connection to your providers or your Hub.
+- It keeps no connection to your providers or your Hub. When a push for new mail arrives, iOS
+  wakes it for a moment to fetch that mail.
 - New-mail notifications come from your Hub through the push relay. Your Hub watches your
   inboxes all the time, so these arrive within seconds. The preview (sender, subject, first
   lines) is encrypted for your phone: the relay and Apple see only "New mail", and the phone
@@ -237,6 +200,15 @@ iOS pauses apps soon after you leave them. While Postern is paused:
 
 When you open the app, it catches up at once. The app does not use iOS background refresh, so
 without a push relay nothing new shows until you open it.
+
+## Around the system
+
+| | |
+|---|---|
+| Widgets | **Unread**, **Inbox** and **VIPs** on the Home Screen, Lock Screen and in StandBy, and a **New Message** control. |
+| Send countdown | While a message waits to go out, on the Lock Screen and in the Dynamic Island. It goes away once the time has passed. |
+| Share sheet, Siri, Shortcuts, Spotlight | Share text, links and files into a new message, and find and act on mail from the system. |
+| iPad | Messages and drafts can open in windows of their own, with keyboard shortcuts and a command palette. On a wide screen (also an opened iPhone Duo) the actions of a conversation sit in the top bar; on a narrow one, along the bottom. |
 
 ## Apple Watch
 

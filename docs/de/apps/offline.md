@@ -28,7 +28,11 @@ Bildschirme, die den Hub brauchen, sagen das, zum Beispiel „Google verbinden b
 
 **Desktop-App.** Die Seitenleiste und der Kopf der **Einstellungen** sagen **Hub offline**, mit der Zahl der wartenden Änderungen („Hub offline · 3 Änderungen warten"). Der Hinweis erklärt, dass Mails weiter funktionieren und Änderungen synchronisiert werden, sobald der Hub wieder da ist. Während die wartenden Änderungen gesendet werden, steht dort **Synchronisiere …**.
 
-**iOS und Android.** Ein Streifen oben sagt, dass der Hub nicht erreichbar ist, dass Mails weiter funktionieren und Änderungen später synchronisiert werden. **Einstellungen → Info** zeigt **Dein Hub: Nicht erreichbar · 3 Änderungen warten** und **Zuletzt mit deinem Hub abgeglichen**.
+**iPhone und iPad.** Die Mailliste zeigt eine kleine Anzeige **Hub offline**
+(**Verbindung wird wiederhergestellt…**, wenn die Verbindung zur Mail-Engine abgerissen ist), und
+**Einstellungen → Info** sagt unter **Dein Hub**, dass er **nicht erreichbar** ist.
+
+**Android.** Ein Streifen oben sagt, dass der Hub nicht erreichbar ist, dass Mails weiter funktionieren und Änderungen später synchronisiert werden. **Einstellungen → Info** zeigt **Dein Hub: Nicht erreichbar · 3 Änderungen warten** und **Zuletzt mit deinem Hub abgeglichen**.
 
 **Gar kein Netzwerk.** Die Apps sagen **Du bist offline** und zeigen die Mails, die sie haben. Mail-Aktionen und Sendungen warten im Postausgang des Geräts, bis das Netzwerk wieder da ist.
 
@@ -108,4 +112,4 @@ Die Web-App bekommt alles vom Hub, deshalb kann sie ohne ihn viel weniger:
 
 **Desktop-App mit Keine Mails auf diesem Computer speichern:** Das Fenster zeigt eine Offline-Seite und versucht es nach 5, 10 und 20 Sekunden erneut, danach alle 30 Sekunden. Siehe [Desktop-App](desktop.md#starten-neustarten-und-offline-betrieb).
 
-**iOS und Android ohne Engine:** Die App zeigt die Mails, die sie auf dem Handy gespeichert hat („Gespeicherte Mails werden angezeigt. Änderungen werden gesendet, sobald der Hub wieder da ist."), und stellt deine Änderungen in eine Warteschlange.
+**Android ohne Engine:** Die App zeigt die Mails, die sie auf dem Handy gespeichert hat („Gespeicherte Mails werden angezeigt. Änderungen werden gesendet, sobald der Hub wieder da ist."), und stellt deine Änderungen in eine Warteschlange.
