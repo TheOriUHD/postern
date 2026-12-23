@@ -6,10 +6,11 @@ import { t, tc } from "@/lib/i18n";
 /** What one mailbox notifies about. "default" follows the global choice. */
 export type MailboxNotify = Mailbox["notify"];
 
-export const MAILBOX_NOTIFY: MailboxNotify[] = ["default", "all", "vip", "none"];
+export const MAILBOX_NOTIFY: MailboxNotify[] = ["default", "all", "people", "vip", "none"];
 
 export const GLOBAL_NOTIFY_LABEL: Record<AccountSettings["notifyMode"], string> = {
   all: t("All new mail"),
+  people: t("People only"),
   vip: t("VIPs only"),
   none: t("Off"),
 };
@@ -20,7 +21,7 @@ export function notifyChoiceLabel(value: MailboxNotify): string {
 
 /** The short value at the end of a mailbox row. */
 export function notifyRowValue(value: MailboxNotify): string {
-  return value === "default" ? t("Global") : value === "vip" ? t("VIPs") : value === "all" ? tc("notify value", "All") : t("Off");
+  return value === "default" ? t("Global") : value === "vip" ? t("VIPs") : value === "people" ? t("People only") : value === "all" ? tc("notify value", "All") : t("Off");
 }
 
 /** Counts bulk saves, so the list can leave its selection mode once one happened. */
