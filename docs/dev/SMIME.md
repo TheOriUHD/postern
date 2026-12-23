@@ -7,6 +7,8 @@ that address is then signed, whichever device or the web sends it. No other setu
 
 - The Hub opens the file, keeps the key and chain sealed with the user's key (`smime_certs`),
   and never keeps the password.
+- Files written by Java software (Actalis, for one) are BER, which the PKCS#12 library doesn't
+  read; `smimesign/ber.go` rewrites them to DER after checking the file's checksum.
 - A desktop or phone engine sends mail itself, so it caches a sealed copy
   (`GET /vault/smime`, the same trust rule as mailbox sign-ins): shortly after start, every
   10 minutes, and before signing. It can sign while the Hub is away.

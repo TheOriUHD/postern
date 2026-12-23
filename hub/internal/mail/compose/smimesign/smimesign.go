@@ -52,7 +52,10 @@ var oidEmail = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 9, 1}
 
 // Load opens a .p12 / .pfx file.
 func Load(data []byte, password string, now time.Time) (*Identity, Info, error) {
-	key, cert, chain, err := pkcs12.DecodeChain(data, password)
+	key, cert, chain, err := decode(data, password)
+	if trimmed := strings.TrimSpace(password); errors.Is(err, pkcs12.ErrIncorrectPassword) && trimmed != password {
+		key, cert, chain, err = decode(data, trimmed) // pasted with a space or line break
+	}
 	if errors.Is(err, pkcs12.ErrIncorrectPassword) {
 		return nil, Info{}, ErrPassword
 	}
@@ -99,6 +102,21 @@ func Load(data []byte, password string, now time.Time) (*Identity, Info, error) 
 		id.Chain = append(id.Chain, c.Raw)
 	}
 	return id, info, nil
+}
+
+func decode(data []byte, password string) (any, *x509.Certificate, []*x509.Certificate, error) {
+	key, cert, chain, err := pkcs12.DecodeChain(data, password)
+	if err == nil || errors.Is(err, pkcs12.ErrIncorrectPassword) {
+		return key, cert, chain, err
+	}
+	der, berErr := berToDER(data, password)
+	if errors.Is(berErr, ErrPassword) {
+		return nil, nil, nil, pkcs12.ErrIncorrectPassword
+	}
+	if berErr != nil {
+		return nil, nil, nil, err
+	}
+	return pkcs12.DecodeChain(der, password)
 }
 
 func describe(c *x509.Certificate) Info {
