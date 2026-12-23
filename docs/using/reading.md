@@ -50,7 +50,8 @@ to text. **Show formatted** goes back. The choice lasts until you leave the conv
 ## Signed messages
 
 Postern checks digital signatures made with OpenPGP (PGP/MIME and inline "BEGIN PGP SIGNED
-MESSAGE") and S/MIME, and shows a badge next to the sender:
+MESSAGE") and S/MIME, and shows a badge next to the sender. The signature file itself
+(`smime.p7s` or `signature.asc`) isn't listed as an attachment:
 
 | Badge | Meaning |
 |---|---|

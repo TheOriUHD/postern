@@ -111,6 +111,10 @@ func TestReadingPGPKeyLearnedFromAutocrypt(t *testing.T) {
 	if !strings.Contains(b.Text, "Signed hello") {
 		t.Errorf("text %q", b.Text)
 	}
+	// The signature is the badge, not a file.
+	if m := e.msgByHeader(userA, "s1@x"); m.HasAttachments || m.AttachmentNames != "" {
+		t.Errorf("signature counted as an attachment: %+v", m)
+	}
 	// Mail with an Autocrypt header teaches the key; the signed mail verifies.
 	acct.SetRaw("ac@x", autocrypt)
 	acct.Deliver("INBOX", msg("ac@x", "Hi", addr("Ann", "ann@x.com"), e.clock.now()))

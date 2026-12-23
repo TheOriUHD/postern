@@ -53,7 +53,8 @@ verlässt.
 ## Signierte Nachrichten
 
 Postern prüft digitale Signaturen mit OpenPGP (PGP/MIME und eingebettet „BEGIN PGP SIGNED
-MESSAGE“) und S/MIME und zeigt neben dem Absender ein Abzeichen:
+MESSAGE“) und S/MIME und zeigt neben dem Absender ein Abzeichen. Die Signaturdatei selbst
+(`smime.p7s` oder `signature.asc`) steht nicht bei den Anhängen:
 
 | Abzeichen | Bedeutung |
 |---|---|

@@ -332,7 +332,7 @@ func (s *Service) storeBodyParts(ctx context.Context, userID, msgID string, raw 
 		snippet = mailmime.Snippet(text, 200)
 	}
 	var names []string
-	hasAtt := m.HasAttachments
+	hasAtt := m.HasAttachments && !parsed.Signed // a provider may count the signature as a file
 	for _, a := range parsed.Attachments {
 		if a.Filename != "" {
 			names = append(names, strings.ToLower(a.Filename))

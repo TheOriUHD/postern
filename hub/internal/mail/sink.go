@@ -771,6 +771,8 @@ func (w *worker) upsertOne(ctx context.Context, tx *store.Tx, env *mbxEnv, pm *p
 		}
 		if existing.HasAttachments {
 			row.HasAttachments = true
+		} else if existing.BodyState == "available" {
+			row.HasAttachments = false // the body knows better: a provider may count a signature as a file
 		}
 		// Local tags (not represented at this provider) survive.
 		for _, t := range existing.TagIDs {

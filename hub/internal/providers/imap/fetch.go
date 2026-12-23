@@ -9,6 +9,7 @@ import (
 	"io"
 	"mime/quotedprintable"
 	"net/textproto"
+	"postern/hub/internal/mail/mailmime"
 	"regexp"
 	"strconv"
 	"strings"
@@ -268,6 +269,7 @@ func hasAttachments(bs goimap.BodyStructure) bool {
 		}
 		mt := sp.MediaType()
 		switch {
+		case mailmime.IsSignature(mt): // shown as the message's signature, not a file
 		case disp == "attachment":
 			found = true
 		case disp == "inline" && sp.ID != "":

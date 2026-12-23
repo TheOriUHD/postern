@@ -50,6 +50,18 @@ type Parsed struct {
 	// Reaction: the message is an email reaction (a valid
 	// text/vnd.google.email-reaction+json part that isn't an attachment).
 	Reaction *Reaction
+	// Signed: a multipart/signed message. Its detached signature is not in
+	// Attachments: it is shown as the message's signature (msgsig), not as a file.
+	Signed bool
+}
+
+// IsSignature reports a detached S/MIME or PGP signature part.
+func IsSignature(mediaType string) bool {
+	switch strings.ToLower(mediaType) {
+	case "application/pkcs7-signature", "application/x-pkcs7-signature", "application/pgp-signature":
+		return true
+	}
+	return false
 }
 
 // Limits protecting against hostile input.
@@ -711,6 +723,7 @@ type assembler struct {
 	inlineOK map[int]bool // parts inside multipart/related with a Content-ID
 	ics      string
 	reaction *Reaction
+	signed   bool // a detached signature was left out of atts
 }
 
 func assemble(root *node) *Parsed {
@@ -754,6 +767,7 @@ func assemble(root *node) *Parsed {
 	}
 	p.Text = textB.String()
 	p.HTML = htmlB.String()
+	p.Signed = a.signed
 
 	var tnefBodies []*tnef.Data
 	lowerHTML := strings.ToLower(p.HTML)
@@ -985,8 +999,8 @@ func (a *assembler) walk(n *node, inRelated bool) {
 		}
 	default: // mixed, digest, report, signed, unknown
 		for _, c := range n.children {
-			if n.mediaType == "multipart/signed" && (c.mediaType == "application/pgp-signature" || c.mediaType == "application/pkcs7-signature" || c.mediaType == "application/x-pkcs7-signature") {
-				a.atts = append(a.atts, c)
+			if n.mediaType == "multipart/signed" && IsSignature(c.mediaType) {
+				a.signed = true
 				continue
 			}
 			a.walk(c, inRelated)
@@ -1008,6 +1022,7 @@ func (a *assembler) walkAlternative(n *node) {
 		sub := &assembler{inlineOK: map[int]bool{}}
 		sub.walk(c, false)
 		alts = append(alts, alt{sub.segs, sub.atts, sub.inlineOK, sub.ics})
+		a.signed = a.signed || sub.signed
 		if a.reaction == nil && sub.reaction != nil {
 			a.reaction = sub.reaction
 		}

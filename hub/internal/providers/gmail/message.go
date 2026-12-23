@@ -5,6 +5,7 @@ import (
 	"net/mail"
 	"net/textproto"
 	"net/url"
+	"postern/hub/internal/mail/mailmime"
 	"strconv"
 	"strings"
 	"time"
@@ -146,7 +147,7 @@ func hasAttachments(p *apiPart, contentType string) bool {
 }
 
 func partHasFilename(p *apiPart) bool {
-	if p.Filename != "" {
+	if p.Filename != "" && !mailmime.IsSignature(p.MimeType) {
 		return true
 	}
 	for i := range p.Parts {
