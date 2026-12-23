@@ -3,6 +3,8 @@ package bimi
 import (
 	"context"
 	"errors"
+	"net"
+	"os"
 	"testing"
 	"time"
 )
@@ -53,7 +55,7 @@ func TestResolve(t *testing.T) {
 			if v, ok := dns[n]; ok {
 				return v, nil
 			}
-			return nil, errors.New("nxdomain")
+			return nil, &net.DNSError{Err: "no such host", Name: n, IsNotFound: true}
 		},
 		Fetch: func(_ context.Context, u string, _ int64) ([]byte, error) { return []byte(logo), nil },
 		Now:   time.Now,
@@ -64,5 +66,48 @@ func TestResolve(t *testing.T) {
 	}
 	if r, _ := l.Resolve(context.Background(), "lax.example", "lax.example"); r.SVG != nil {
 		t.Fatal("logo without an enforcing DMARC policy")
+	}
+}
+
+// A lookup that fails for now is an error, so a known logo is kept.
+func TestResolveUnreachable(t *testing.T) {
+	down := errors.New("no network")
+	l := Lookup{
+		TXT:   func(context.Context, string) ([]string, error) { return nil, down },
+		Fetch: func(context.Context, string, int64) ([]byte, error) { return nil, down },
+		Now:   time.Now,
+	}
+	if _, err := l.Resolve(context.Background(), "acme.example", "acme.example"); err == nil {
+		t.Fatal("no error without DNS")
+	}
+	l.TXT = func(_ context.Context, n string) ([]string, error) {
+		if n == "_dmarc.acme.example" {
+			return []string{"v=DMARC1; p=reject"}, nil
+		}
+		return []string{"v=BIMI1; l=https://acme.example/logo.svg; a=https://acme.example/vmc.pem"}, nil
+	}
+	l.Fetch = func(_ context.Context, u string, _ int64) ([]byte, error) {
+		if u == "https://acme.example/logo.svg" {
+			return []byte(logo), nil
+		}
+		return nil, down
+	}
+	if r, err := l.Resolve(context.Background(), "acme.example", "acme.example"); err == nil || r.Verified || len(r.SVG) == 0 {
+		t.Fatalf("%v %+v", err, r)
+	}
+}
+
+// Amazon's published certificate, checked against the built-in issuers.
+func TestVerifyVMC(t *testing.T) {
+	chain, err := os.ReadFile("testdata/amazon.de.pem")
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	if svg, err := VerifyVMC(chain, "amazon.de", at); err != nil || len(svg) == 0 {
+		t.Fatalf("%v, %d bytes", err, len(svg))
+	}
+	if _, err := VerifyVMC(chain, "amaz0n.example", at); err == nil {
+		t.Fatal("accepted for another domain")
 	}
 }

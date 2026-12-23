@@ -16,6 +16,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"io"
+	"net"
 	"net/url"
 	"regexp"
 	"strings"
@@ -204,12 +205,21 @@ func logotype(der []byte) []byte {
 	if i < 0 {
 		return nil
 	}
-	b := der[i+len(mark):]
+	// The URL is an IA5String (tag 0x16); its length says where the logo ends
+	// (the bytes that follow can look like more base64).
 	n := 0
-	for n < len(b) && (b[n] >= 'A' && b[n] <= 'Z' || b[n] >= 'a' && b[n] <= 'z' || b[n] >= '0' && b[n] <= '9' || b[n] == '+' || b[n] == '/' || b[n] == '=') {
-		n++
+	switch {
+	case i >= 4 && der[i-4] == 0x16 && der[i-3] == 0x82:
+		n = int(der[i-2])<<8 | int(der[i-1])
+	case i >= 3 && der[i-3] == 0x16 && der[i-2] == 0x81:
+		n = int(der[i-1])
+	case i >= 2 && der[i-2] == 0x16 && der[i-1] < 0x80:
+		n = int(der[i-1])
 	}
-	out, err := base64.StdEncoding.DecodeString(string(b[:n]))
+	if n < len(mark) || i+n > len(der) {
+		return nil
+	}
+	out, err := base64.StdEncoding.DecodeString(string(der[i+len(mark) : i+n]))
 	if err != nil {
 		return nil
 	}
@@ -231,10 +241,13 @@ type Result struct {
 }
 
 // Resolve looks up the BIMI logo of a sender domain (its organisational
-// domain is tried when the domain itself has no record).
+// domain is tried when the domain itself has no record). An error means the
+// answer is incomplete (no network, a server that did not answer): what was
+// known before still counts.
 func (l Lookup) Resolve(ctx context.Context, domain, orgDomain string) (Result, error) {
 	var res Result
 	policy := false
+	var down error // a lookup that failed for now, not a missing record
 	for _, d := range uniq(domain, orgDomain) {
 		if txts, err := l.TXT(ctx, "_dmarc."+d); err == nil {
 			for _, t := range txts {
@@ -243,17 +256,22 @@ func (l Lookup) Resolve(ctx context.Context, domain, orgDomain string) (Result, 
 					goto checked
 				}
 			}
+		} else if !noRecord(err) {
+			down = err
 		}
 	}
 checked:
 	if !policy {
-		return res, nil
+		return res, down
 	}
 	var rec Record
 	found := false
 	for _, d := range uniq(domain, orgDomain) {
 		txts, err := l.TXT(ctx, "default._bimi."+d)
 		if err != nil {
+			if !noRecord(err) {
+				down = err
+			}
 			continue
 		}
 		for _, t := range txts {
@@ -266,11 +284,17 @@ checked:
 			break
 		}
 	}
-	if !found || rec.Logo == "" {
+	if !found {
+		return res, down
+	}
+	if rec.Logo == "" {
 		return res, nil
 	}
+	var noCert error
 	if rec.VMC != "" {
-		if chain, err := l.Fetch(ctx, rec.VMC, 64<<10); err == nil {
+		chain, err := l.Fetch(ctx, rec.VMC, 64<<10)
+		noCert = err
+		if err == nil {
 			if svg, err := VerifyVMC(chain, domain, l.Now()); err == nil {
 				return Result{SVG: svg, Verified: true}, nil
 			} else if orgDomain != domain {
@@ -288,7 +312,13 @@ checked:
 	if err != nil {
 		return res, nil // a bad logo is no logo
 	}
-	return Result{SVG: svg}, nil
+	return Result{SVG: svg}, noCert
+}
+
+// noRecord reports whether a DNS error says the name has no such record.
+func noRecord(err error) bool {
+	var d *net.DNSError
+	return errors.As(err, &d) && d.IsNotFound
 }
 
 func uniq(a, b string) []string {

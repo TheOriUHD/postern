@@ -316,15 +316,15 @@ private struct HoverRow<Content: View>: View {
             .accessibilityAction(named: Text(thread.isUnread ? "Mark as Read" : "Mark as Unread")) { model.toggleRead(key) }
     }
 
-    private func button(_ title: LocalizedStringKey, _ symbol: String, _ action: @escaping () -> Void) -> some View {
+    private func button(_ title: LocalizedStringResource, _ symbol: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 11))
                 .frame(width: 22, height: 18)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(RowHoverButtonStyle())
-        .help(Text(title))
+        .buttonStyle(IconBarButtonStyle())
+        .quickTip(title)
         .accessibilityLabel(Text(title))
     }
 }
@@ -1084,31 +1084,6 @@ private struct OutboxList: View {
             } catch {
                 ToastCenter.shared.show(error.localizedDescription)
             }
-        }
-    }
-}
-
-
-/// The row's hover actions: a soft highlight under the pointer and a stronger one while pressed,
-/// so each button shows it is the one that will act.
-private struct RowHoverButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Inner(configuration: configuration)
-    }
-
-    private struct Inner: View {
-        let configuration: ButtonStyleConfiguration
-        @State private var over = false
-
-        var body: some View {
-            configuration.label
-                .foregroundStyle(over ? Color.primary : Color.secondary)
-                .background(
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(Color.primary.opacity(configuration.isPressed ? 0.16 : over ? 0.09 : 0))
-                )
-                .animation(.easeOut(duration: 0.12), value: over)
-                .onHover { over = $0 }
         }
     }
 }

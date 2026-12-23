@@ -49,7 +49,8 @@ type Options struct {
 	From string
 	// Keys returns the OpenPGP public keys known to the user (nil: none).
 	Keys func() openpgp.EntityList
-	// Roots are the trusted S/MIME roots; nil uses the system's.
+	// Roots are the trusted S/MIME roots; nil uses the built-in list of email
+	// authorities, then the system's.
 	Roots *x509.CertPool
 	// Text is the message's decoded text body, for inline (clearsigned)
 	// PGP when the message has no MIME signature.
@@ -327,13 +328,7 @@ func verifySMIME(signed, der []byte, opaque bool, opt Options) *Result {
 	for _, c := range p7.Certificates {
 		inter.AddCert(c)
 	}
-	roots := opt.Roots
-	if roots == nil {
-		if sys, err := x509.SystemCertPool(); err == nil {
-			roots = sys
-		}
-	}
-	if _, err := cert.Verify(x509.VerifyOptions{Roots: roots, Intermediates: inter, CurrentTime: now,
+	if err := verifyChain(cert, x509.VerifyOptions{Roots: opt.Roots, Intermediates: inter, CurrentTime: now,
 		KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageAny}}); err != nil {
 		res.Status = Untrusted
 		res.Detail = "the certificate is not issued by a trusted authority"

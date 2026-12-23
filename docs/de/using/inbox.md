@@ -192,7 +192,8 @@ markieren** ab: **Beim Öffnen** (Standard), **Nach 2 Sekunden** oder **Nur auf 
   (**Einstellungen → Lesen und Senden → Phishing melden an**).
 - **Bei Antworten benachrichtigen** meldet dir neue Antworten in dieser Unterhaltung.
 - Ein Häkchen neben dem Absender (**Bestätigter Absender**) kennzeichnet eine Firma, deren Mail
-  DMARC bestanden hat und die ihr Logo veröffentlicht (BIMI).
+  DMARC bestanden hat und deren veröffentlichtes Logo (BIMI) ein Zertifikat bestätigt. Ein Logo
+  ohne Zertifikat erscheint ohne Häkchen.
 
 ## Noch keine Antwort
 

@@ -13,6 +13,7 @@ import { App } from "./app/App";
 import { boot, isDemo } from "./app/client";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { currentLanguage, savedLanguage, setLanguage, subscribeLocale } from "./lib/i18n";
+import { watchTabFocus } from "./lib/tabFocus";
 
 // The saved theme is put on <html> by /theme-boot.js before the first paint. If that file
 // didn't load (first offline start before it was cached), fall back to the system's theme.
@@ -22,6 +23,9 @@ try {
 } catch {
   /* ignore */
 }
+
+// Focus outlines only while moving around with Tab.
+watchTabFocus();
 
 // Touch screens hide keyboard hints (keycaps) until a hardware keyboard is used: a key pressed
 // outside a text field cannot come from the on-screen keyboard.

@@ -174,6 +174,7 @@ struct MailWindow: View {
         } message: { c in
             Text(Self.confirmMessage(c))
         }
+        .focusOnlyByTab()
         .focusedSceneValue(\.windowModel, AppLock.shared.locked && AppLock.shared.enabled ? nil : model)
         .background(WindowAccessor { window in
             keys.attach(window: window, model: model)

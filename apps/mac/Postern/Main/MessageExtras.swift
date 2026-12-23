@@ -86,14 +86,14 @@ struct ReactionChips: View {
 struct ReactButton: View {
     let message: Message
     let model: WindowModel
-    @State private var shown = false
+    @Binding var shown: Bool
 
     var body: some View {
         Button { shown = true } label: {
-            Image(systemName: "face.smiling").frame(width: 24, height: 20)
+            Image(systemName: "face.smiling").frame(width: 26, height: 22).contentShape(Rectangle())
         }
-        .buttonStyle(.borderless)
-        .help("React")
+        .buttonStyle(IconBarButtonStyle())
+        .quickTip("React")
         .accessibilityLabel("React")
         .accessibilityIdentifier("message.hover.react")
         .popover(isPresented: $shown, arrowEdge: .bottom) {

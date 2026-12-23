@@ -66,7 +66,8 @@ MESSAGE“) und S/MIME und zeigt neben dem Absender ein Abzeichen. Die Signaturd
 Ein Klick auf das Abzeichen zeigt die Einzelheiten: PGP oder S/MIME, den Unterzeichner, den
 Fingerabdruck des Schlüssels oder Zertifikats und warum eine Signatur nicht vertrauenswürdig ist.
 
-S/MIME-Zertifikate werden gegen die Zertifizierungsstellen geprüft, denen das System deines Hubs
+S/MIME-Zertifikate werden gegen die Zertifizierungsstellen geprüft, denen Mozilla für E-Mail
+vertraut (sie sind in Postern eingebaut), und dann gegen die, denen dein Hub oder Gerät selbst
 vertraut. PGP-Schlüssel lernt Postern aus Mails, die du bekommst: aus der Kopfzeile `Autocrypt`,
 die viele Mailprogramme mitschicken, und aus öffentlichen Schlüsseln im Anhang
 (`application/pgp-keys`). Ein Schlüssel aus einer Autocrypt-Kopfzeile gilt nur für die Adresse,

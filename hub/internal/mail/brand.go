@@ -125,6 +125,15 @@ func (s *Service) lookupBrand(domain string) {
 		res, err := l.Resolve(ctx, domain, phish.Registrable(domain))
 		if err != nil {
 			s.log.Debug("brand logo lookup", "domain", domain, "err", err)
+			// The network failed, not the logo: a known one stays, and the
+			// next look comes in an hour instead of a day.
+			if old, ok := s.loadBrand(ctx, domain); ok && len(old.svg) > 0 {
+				if _, err := s.d.Store.W.ExecContext(ctx, `UPDATE mail_bimi SET checked_at = ? WHERE domain = ?`,
+					store.FormatTime(s.nowUTC().Add(brandRetry-brandFresh)), domain); err != nil {
+					s.log.Warn("store brand logo", "domain", domain, "err", err)
+				}
+				return
+			}
 		}
 		if _, err := s.d.Store.W.ExecContext(ctx, `INSERT INTO mail_bimi(domain, svg, verified, checked_at) VALUES (?, ?, ?, ?)
 			ON CONFLICT(domain) DO UPDATE SET svg = excluded.svg, verified = excluded.verified, checked_at = excluded.checked_at`,

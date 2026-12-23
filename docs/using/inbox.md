@@ -176,7 +176,8 @@ opened** (default), **After 2 seconds**, or **Only when I say so**.
   phishing to**).
 - **Notify me about replies** notifies you about new replies in this conversation.
 - A tick next to the sender (**Verified sender**) marks a company whose mail passed DMARC and
-  publishes its logo (BIMI).
+  whose published logo (BIMI) is confirmed by a certificate. A logo without one shows without the
+  tick.
 
 ## No reply yet
 

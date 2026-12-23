@@ -63,7 +63,8 @@ MESSAGE") and S/MIME, and shows a badge next to the sender. The signature file i
 Click the badge for the details: PGP or S/MIME, the signer, the key or certificate fingerprint
 and why a signature isn't trusted.
 
-S/MIME certificates are checked against the certificate authorities your Hub's system trusts.
+S/MIME certificates are checked against the authorities Mozilla trusts for email, which are built
+into Postern, and then against those your Hub or device trusts itself.
 PGP keys are learned from mail you receive: from the `Autocrypt` header that many mail programs
 add, and from public keys attached to a message (`application/pgp-keys`). A key from an
 Autocrypt header is only taken for the address the message comes from. Keys are stored for your

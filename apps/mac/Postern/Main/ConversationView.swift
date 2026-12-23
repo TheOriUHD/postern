@@ -296,6 +296,8 @@ struct MessageView: View {
     @State private var bodyHeight: CGFloat = 0
     @State private var waited = false
     @State private var hovering = false
+    /// The reactions are open: the bar stays while the pointer is on them.
+    @State private var reacting = false
     @State private var darkened: Bool?
     @AppStorage("darkenDesignedMail") private var darkenByDefault = false
     @Environment(\.colorScheme) private var scheme
@@ -366,22 +368,11 @@ struct MessageView: View {
                     } else {
                         senderName.layoutPriority(1)
                     }
-                    if expanded, message.from.name != nil {
-                        // In a narrow pane the hover buttons leave a few letters of the address;
-                        // it steps aside for them instead.
-                        ViewThatFits(in: .horizontal) {
-                            senderAddress.fixedSize()
-                            if hovering { Color.clear.frame(width: 0, height: 0) } else { senderAddress }
-                        }
-                    }
+                    if expanded, message.from.name != nil { senderAddress }
                     if !message.seen { Circle().fill(Color.accentColor).frame(width: 7, height: 7) }
                     Spacer(minLength: 8)
-                    if expanded && hovering {
-                        hoverActions
-                    } else {
-                        if message.flagged { Image(systemName: "star.fill").foregroundStyle(.orange).font(.caption) }
-                        if !message.visibleAttachments.isEmpty { Image(systemName: "paperclip").foregroundStyle(.secondary).font(.caption) }
-                    }
+                    if message.flagged { Image(systemName: "star.fill").foregroundStyle(.orange).font(.caption) }
+                    if !message.visibleAttachments.isEmpty { Image(systemName: "paperclip").foregroundStyle(.secondary).font(.caption) }
                     if expanded, let sig = signature {
                         SignatureBadgeButton(signature: sig)
                     }
@@ -392,7 +383,15 @@ struct MessageView: View {
                         .help(message.date.formatted(date: .complete, time: .standard))
                 }
                 if expanded {
-                    recipients
+                    // The buttons have their place under the date at all times and only fade in:
+                    // nothing moves when the pointer comes and goes.
+                    HStack(alignment: .top, spacing: 12) {
+                        recipients.frame(maxWidth: .infinity, alignment: .leading)
+                        hoverActions
+                            .opacity(hovering || reacting ? 1 : 0)
+                            .allowsHitTesting(hovering || reacting)
+                            .animation(.easeOut(duration: 0.12), value: hovering || reacting)
+                    }
                 } else {
                     Text(message.snippet.isEmpty ? " " : message.snippet)
                         .font(.callout)
@@ -441,7 +440,7 @@ struct MessageView: View {
             iconButton("arrowshape.turn.up.left.2", "Reply All") { model.reply(.replyAll, to: message) }
             iconButton("arrowshape.turn.up.right", "Forward") { model.reply(.forward, to: message) }
             if model.canReact(to: message) {
-                ReactButton(message: message, model: model)
+                ReactButton(message: message, model: model, shown: $reacting)
             }
             if isDesigned && scheme == .dark {
                 iconButton(isDarkened ? "sun.max" : "moon", isDarkened ? "Show Original Colors" : "Show in Dark") { darkened = !isDarkened }
@@ -449,27 +448,30 @@ struct MessageView: View {
             Menu {
                 MessageMenu(message: message, detail: detail, model: model, translate: translate)
             } label: {
-                Image(systemName: "ellipsis.circle")
+                Image(systemName: "ellipsis").frame(width: 26, height: 22).contentShape(Rectangle())
             }
-            .menuStyle(.borderlessButton)
+            .menuStyle(.button)
+            .buttonStyle(.plain)
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("More")
+            .modifier(IconBarHighlight())
+            .quickTip("More")
             .accessibilityLabel("More")
             .accessibilityIdentifier("message.hover.more")
         }
-        .padding(.horizontal, 4)
-        .background(.regularMaterial, in: Capsule())
-        .transition(.opacity)
+        .padding(2)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5))
+        .fixedSize()
     }
 
-    private func iconButton(_ symbol: String, _ label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+    private func iconButton(_ symbol: String, _ label: LocalizedStringResource, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol).frame(width: 24, height: 20)
+            Image(systemName: symbol).frame(width: 26, height: 22).contentShape(Rectangle())
         }
-        .buttonStyle(.borderless)
-        .help(label)
-        .accessibilityLabel(label)
+        .buttonStyle(IconBarButtonStyle())
+        .quickTip(label)
+        .accessibilityLabel(Text(label))
         .accessibilityIdentifier("message.hover." + symbol)
     }
 

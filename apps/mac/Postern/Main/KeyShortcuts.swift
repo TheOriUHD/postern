@@ -72,6 +72,7 @@ final class KeyShortcutMonitor {
     func attach(window: NSWindow, model: WindowModel) {
         self.window = window
         self.model = model
+        TabFocus.shared.watch(window)
         guard monitor == nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             MainActor.assumeIsolated { self?.handle(event) ?? false } ? nil : event
@@ -113,6 +114,9 @@ final class KeyShortcutMonitor {
             if !model.selection.isEmpty { model.selection = []; return true }
             return false
         }
+        // ← and → would hand the keyboard to the sidebar or the message: only after Tab.
+        if combo == "arrowleft" || combo == "arrowright", !TabFocus.shared.active,
+           let table = window.firstResponder as? NSTableView, table.effectiveStyle != .sourceList { return true }
         // Arrows and Return belong to the list.
         if combo == "enter" || named?.hasPrefix("arrow") == true { return false }
 

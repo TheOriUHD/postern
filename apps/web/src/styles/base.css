@@ -72,9 +72,10 @@ button:disabled {
 /*
  * Keyboard focus: an outline that follows the element's own shape. It never replaces a
  * box-shadow (many borders here are drawn with one) and never changes the corner radius, so
- * round things stay round.
+ * round things stay round. Only while moving around with Tab (lib/tabFocus.ts): browsers also
+ * show it after any other key, which lights up whatever was clicked last.
  */
-:focus-visible {
+:where(html[data-tab-focus]) :focus-visible {
   outline: 2px solid var(--focus-color);
   outline-offset: 2px;
 }
