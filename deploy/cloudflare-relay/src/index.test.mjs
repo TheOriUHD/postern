@@ -395,3 +395,12 @@ test('a sealed preview and a wake reason reach the device unchanged', async () =
   assert.deepEqual(byToken[TOKEN_A].aps.alert, { title: 'New mail' });
   assert.equal(byToken[TOKEN_B].reason, 'unlock');
 });
+
+test('the mailbox, message, sound and summary count reach the device', () => {
+  const build = (extra) => JSON.parse(buildPayload('hub_x', { payload: { type: 'mail', ...extra } }).body);
+  const n = build({ mailboxId: 'mbx_1', messageId: 'msg_1', sound: 'chime.wav', count: 12 });
+  assert.deepEqual([n.mailboxId, n.messageId, n.sound, n.count, n.aps.sound], ['mbx_1', 'msg_1', 'chime.wav', 12, 'chime.wav']);
+  assert.equal('sound' in build({ sound: 'none' }).aps, false);
+  assert.equal(build({ sound: '../x.wav' }).aps.sound, 'default');
+  assert.equal(build({}).aps.sound, 'default');
+});

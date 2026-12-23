@@ -42,6 +42,12 @@ export async function signToken(key, keyId, teamId, nowMs) {
   return `${signing}.${b64url(sig)}`;
 }
 
+/** aps.sound for a payload's sound: '' (silent) for "none", a short bundled file name as is, else the default. */
+export function apnsSound(s) {
+  if (s === 'none') return '';
+  return s && s.length <= 32 && /^[a-z0-9_.-]+\.(wav|caf|aiff)$/.test(s) ? s : 'default';
+}
+
 /**
  * The JSON body, apns-push-type and apns-priority for a message (relay/internal/apns BuildPayload):
  * "mail" is a visible alert with mutable-content (the notification service extension fetches the details from the
@@ -59,7 +65,8 @@ export function buildPayload(hubId, m) {
     if (p.body) alert.body = p.body;
     aps = { alert };
     if (p.badge !== undefined && p.badge !== null) aps.badge = p.badge;
-    aps.sound = 'default';
+    const sound = apnsSound(p.sound);
+    if (sound) aps.sound = sound;
     if (p.threadId) aps['thread-id'] = p.threadId;
     aps.category = 'mail'; // the app's Archive / Mark as Read buttons
     aps['mutable-content'] = 1;
@@ -88,6 +95,11 @@ export function buildPayload(hubId, m) {
   // Zero-access (docs/dev/ZERO-ACCESS.md): the preview sealed to the device; only its app can read it.
   if (p.sealed) n.sealed = p.sealed;
   if (p.reason) n.reason = p.reason;
+  // For the app: Focus filters and the mailbox's sound, notification actions, summaries.
+  if (p.mailboxId) n.mailboxId = p.mailboxId;
+  if (p.messageId) n.messageId = p.messageId;
+  if (p.sound) n.sound = p.sound;
+  if (p.count) n.count = p.count;
   const body = JSON.stringify(n);
   if (utf8(body).length > MAX_PAYLOAD_BYTES) return { error: ERR.tooLarge };
   return { body, pushType, priority };

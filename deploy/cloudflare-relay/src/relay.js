@@ -100,8 +100,8 @@ function wellFormed(req) {
     if (!optString(m.platform) || !optString(m.token) || !optString(m.collapseKey) || !optString(m.priority)) return false;
     const p = m.payload ?? {};
     if (typeof p !== 'object' || Array.isArray(p)) return false;
-    for (const k of ['type', 'title', 'subtitle', 'body', 'senderEmail', 'threadId', 'messageIdHeader', 'sealed', 'reason']) if (!optString(p[k])) return false;
-    if (p.badge !== undefined && p.badge !== null && !Number.isInteger(p.badge)) return false;
+    for (const k of ['type', 'title', 'subtitle', 'body', 'senderEmail', 'threadId', 'messageIdHeader', 'sealed', 'reason', 'mailboxId', 'messageId', 'sound']) if (!optString(p[k])) return false;
+    for (const k of ['badge', 'count']) if (p[k] !== undefined && p[k] !== null && !Number.isInteger(p[k])) return false;
   }
   return true;
 }
