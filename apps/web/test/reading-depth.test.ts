@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
-// The app's client reads the page address when it loads.
+// The app's client reads the page address and the tab's storage when it loads (Node 24 has neither).
 vi.hoisted(() => {
   (globalThis as { location?: unknown }).location ??= new URL("https://hub.test/");
+  (globalThis as { sessionStorage?: unknown }).sessionStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 });
 import { downloadUrlData, safeFileName } from "../src/lib/download";
 import { nextZoom, READING_ZOOM_STEPS } from "../src/features/mail/readingZoom";
