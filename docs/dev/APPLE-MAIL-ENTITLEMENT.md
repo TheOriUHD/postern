@@ -1,8 +1,8 @@
 # Default mail app on iPhone and iPad (`com.apple.developer.mail-client`)
 
 iOS and iPadOS only let an app be chosen under Settings ▸ Apps ▸ Default Mail App when it carries
-the **Default Mail Client** managed entitlement. Apple grants it on request; we have not asked
-yet. Everything else is ready:
+the **Default Mail Client** managed entitlement. Apple grants it on request. **Requested on
+2026-12-08; waiting for Apple's answer** (don't submit it again). Everything else is ready:
 
 - Postern opens `mailto:` links itself (`CFBundleURLSchemes: mailto` in `apps/ios/project.yml`,
   `MailtoLink` in PosternKit), so links work once the system routes them to us.
@@ -11,7 +11,7 @@ yet. Everything else is ready:
 
 The Mac needs no entitlement: System Settings / Mail ▸ Default email reader already lists Postern.
 
-## Submitting (owner, once)
+## How it was requested (kept in case Apple asks again)
 
 1. Open Apple's "Default Mail Client Entitlement" request form (developer.apple.com, linked from
    the "Preparing your app to be the default email client" documentation) and sign in with the
