@@ -37,6 +37,8 @@ public partial class App : Application
         Toasts.Register();
         Registration.RegisterMailto();
         Registration.RegisterPosternLinks();
+        // Focus rectangles only while the user moves with Tab (every window).
+        TabFocus.Start();
         try
         {
             var first = Program.FirstActivation;
