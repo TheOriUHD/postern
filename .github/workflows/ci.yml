@@ -37,9 +37,38 @@ jobs:
       - name: go vet
         run: go vet ./...
       - name: go test
-        run: go test -race -count=1 ./...
+        # hub/internal/mail runs in go-mail, in parts.
+        run: go test -race -count=1 $(go list ./... | grep -v '/internal/mail$')
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  # With the race detector this one package takes about as long as go test's
+  # 10-minute limit, so its tests are dealt out to three runners.
+  go-mail:
+    name: Go (hub mail, part ${{ matrix.part }} of 3)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: hub
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: hub/go.mod
+          cache-dependency-path: hub/go.*
+      - name: go test
+        run: |
+          go test -race -c -o mail.test ./internal/mail
+          cd internal/mail
+          ../../mail.test -test.list '^(Test|Fuzz|Example)' > "$RUNNER_TEMP/all"
+          names=$(awk -v p=${{ matrix.part }} 'NR % 3 == p % 3' "$RUNNER_TEMP/all" | paste -sd '|' -)
+          test -n "$names"
+          ../../mail.test -test.count=1 -test.timeout=10m -test.run "^($names)\$"
 
   go-arm64:
     name: Go tests on arm64 (hub)
