@@ -202,7 +202,7 @@ describe("review: requests and retargeting", () => {
   });
 
   it("a 401 from the old target after a retarget signs nobody out and the request asks the new one", async () => {
-    const t = recording((req) => (req.headers.Authorization === "Bearer new" ? { status: 200, body: { ok: 2 } } : { status: 401, body: { error: { code: "unauthorized", message: "Sign in required" } } }), 20);
+    const t = recording((req) => (req.headers.Authorization === "Bearer new" ? { status: 200, body: { ok: 2 } } : { status: 401, body: { error: { code: "unauthorized", message: "Sign in required" } } }), 250);
     const api = new ApiClient({ client: "ios", baseUrl: "http://old", auth: { kind: "bearer", token: "old" }, transport: t.transport });
     let signedOut = 0;
     api.events.on("unauthorized", () => signedOut++);
