@@ -2,7 +2,7 @@
 # made-up people) and a start script that sets both up on every start. Built by wrangler with
 # the repository as the context (wrangler.toml, image_build_context; Dockerfile.dockerignore
 # lets only the Hub's Go sources and the start script in).
-ARG HUB_VERSION=0.10.0
+ARG HUB_VERSION=0.11.1
 
 FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS devmail
 ARG TARGETARCH
