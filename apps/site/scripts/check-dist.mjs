@@ -15,7 +15,7 @@ function walk(dir) {
 }
 
 const files = walk(dist);
-for (const required of ["index.html", "download/index.html", "privacy/index.html", "plus/index.html", "imprint/index.html", "404.html", "de/index.html", "de/download/index.html", "de/privacy/index.html", "de/plus/index.html", "de/impressum/index.html", "de/404.html", "_headers", "_redirects", "docs/de/index.html", "docs/de/setup/index.html", "docs/de/search-index.json", "robots.txt", "sitemap.xml", "favicon.svg", "og.png", "theme.js", "docs-os.js", "docs/index.html", "docs/index.md", "docs/setup/index.html", "docs/setup.md", "docs/search-index.json", "docs/sitemap.xml", "docs/robots.txt", "llms.txt", "llms-full.txt"]) {
+for (const required of ["index.html", "download/index.html", "privacy/index.html", "plus/index.html", "changelog/index.html", "imprint/index.html", "404.html", "de/index.html", "de/download/index.html", "de/privacy/index.html", "de/plus/index.html", "de/changelog/index.html", "de/impressum/index.html", "de/404.html", "_headers", "_redirects", "docs/de/index.html", "docs/de/setup/index.html", "docs/de/search-index.json", "robots.txt", "sitemap.xml", "favicon.svg", "og.png", "theme.js", "docs-os.js", "docs/index.html", "docs/index.md", "docs/setup/index.html", "docs/setup.md", "docs/search-index.json", "docs/sitemap.xml", "docs/robots.txt", "llms.txt", "llms-full.txt"]) {
   if (!existsSync(join(dist, required))) problems.push(`missing ${required}`);
 }
 
@@ -86,7 +86,7 @@ for (const file of files.filter((f) => /\.(html|css)$/.test(f))) {
 }
 
 // Every site page (not the docs) has a German version; both name both.
-const SITE_PAGES = [["/", "/de/"], ["/download/", "/de/download/"], ["/privacy/", "/de/privacy/"], ["/plus/", "/de/plus/"], ["/imprint/", "/de/impressum/"]];
+const SITE_PAGES = [["/", "/de/"], ["/download/", "/de/download/"], ["/privacy/", "/de/privacy/"], ["/plus/", "/de/plus/"], ["/changelog/", "/de/changelog/"], ["/imprint/", "/de/impressum/"]];
 for (const [en, de] of SITE_PAGES) {
   for (const path of [en, de]) {
     const name = `${path.slice(1)}index.html`;

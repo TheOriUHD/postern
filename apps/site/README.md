@@ -9,7 +9,7 @@ see docs/dev/UPDATES.md) for the version and file sizes.
 apps/site/
   src/pages/, src/pages/de/       one file per page
   src/components/, src/i18n.ts    the home and download pages and their copy
-  src/content/*.html              Postern+, privacy, imprint and 404 text (EN and DE)
+  src/content/*.html              Postern+, changelog, privacy, imprint and 404 text (EN and DE)
   src/styles/                     site.css has the tokens, header and footer
   src/docs/                       the docs' script and styles
   docs-plugin/                    turns ../../docs/*.md into pages, with the site's header/footer
@@ -44,6 +44,11 @@ that does not exist, or uses an inline script or style attribute (`scripts/check
 - Serve `/x/` from `x/index.html`, and answer unknown paths with `404.html` and status 404.
 - Send the headers in `dist/_headers` (Cloudflare Pages / Netlify format): a strict
   Content-Security-Policy, HSTS and caching rules. `dist/_redirects` sends `/docs/` to the docs host.
+
+## Changelog
+
+Every release links to `/changelog/#<version>`, so add the version to `src/content/changelog.en.html` and
+`changelog.de.html` before releasing.
 
 ## Languages
 

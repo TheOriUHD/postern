@@ -5,6 +5,9 @@ contract every part follows (feed layout, manifest, signatures, targets) is [UPD
 
 ## One command
 
+First add the version to the website's changelog (`apps/site/src/content/changelog.{en,de}.html`): every release
+links to `https://posternmail.app/changelog/#<version>`.
+
 ```bash
 pnpm release 0.9.0 --dry-run      # build, sign and verify everything into a local feed folder; publishes nothing
 pnpm release 0.9.0                # the release: builds, verifies, asks once, then publishes

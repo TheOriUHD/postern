@@ -16,7 +16,7 @@ const en = {
     groups: { postern: 'Postern', resources: 'Resources', project: 'Project' },
     footer: {
       install: 'Install', setup: 'Setup guide', providers: 'Connect mailboxes', rules: 'Rules guide', faq: 'FAQ',
-      license: 'License', security: 'Security', report: 'Report a security issue', privacy: 'Privacy', imprint: 'Imprint',
+      license: 'License', changelog: 'What\'s new', security: 'Security', report: 'Report a security issue', privacy: 'Privacy', imprint: 'Imprint',
     },
     note: '© 2026 Philipp Henning Buß. Source-available under PolyForm Noncommercial 1.0.0. This site sets no cookies and loads nothing from third parties.',
   },
@@ -187,7 +187,7 @@ const de: typeof en = {
     groups: { postern: 'Postern', resources: 'Ressourcen', project: 'Projekt' },
     footer: {
       install: 'Installieren', setup: 'Einrichtung', providers: 'Postfächer verbinden', rules: 'Regeln-Anleitung', faq: 'Fragen',
-      license: 'Lizenz', security: 'Sicherheit', report: 'Sicherheitslücke melden', privacy: 'Datenschutz', imprint: 'Impressum',
+      license: 'Lizenz', changelog: 'Neuigkeiten', security: 'Sicherheit', report: 'Sicherheitslücke melden', privacy: 'Datenschutz', imprint: 'Impressum',
     },
     note: '© 2026 Philipp Henning Buß. Quellcode öffentlich unter PolyForm Noncommercial 1.0.0. Diese Website setzt keine Cookies und lädt nichts von Dritten.',
   },

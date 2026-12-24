@@ -196,7 +196,7 @@ function forDocsHost(html) {
   return html
     .replace(/(href|src|data-search-index)="(\/[^"]*)"/g, (whole, attr, path) => {
       if (path === "/docs" || path.startsWith("/docs/")) return `${attr}="${docsHostPath(path)}"`;
-      if (path === "/" || path.startsWith("/#") || /^\/(download|privacy|plus|imprint|de)(\/|$)/.test(path)) return `${attr}="${SITE}${path}"`;
+      if (path === "/" || path.startsWith("/#") || /^\/(download|privacy|plus|changelog|imprint|de)(\/|$)/.test(path)) return `${attr}="${SITE}${path}"`;
       return whole;
     });
 }
@@ -826,11 +826,13 @@ export function buildDocs(assets, { docsHost = true } = {}) {
       { loc: `${SITE}/download/`, date: gitDate("apps/site/src/components/Download.astro") },
       { loc: `${SITE}/plus/`, date: gitDate("apps/site/src/content/plus.en.html") },
       { loc: `${SITE}/privacy/`, date: gitDate("apps/site/src/content/privacy.en.html") },
+      { loc: `${SITE}/changelog/`, date: gitDate("apps/site/src/content/changelog.en.html") },
       { loc: `${SITE}/imprint/`, date: gitDate("apps/site/src/content/imprint.en.html") },
       { loc: `${SITE}/de/`, date: gitDate("apps/site/src/i18n.ts") },
       { loc: `${SITE}/de/download/`, date: gitDate("apps/site/src/components/Download.astro") },
       { loc: `${SITE}/de/plus/`, date: gitDate("apps/site/src/content/plus.de.html") },
       { loc: `${SITE}/de/privacy/`, date: gitDate("apps/site/src/content/privacy.de.html") },
+      { loc: `${SITE}/de/changelog/`, date: gitDate("apps/site/src/content/changelog.de.html") },
       { loc: `${SITE}/de/impressum/`, date: gitDate("apps/site/src/content/imprint.de.html") },
     ]),
   );

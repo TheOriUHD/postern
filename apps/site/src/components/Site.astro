@@ -33,7 +33,7 @@ const navHref = (id: string) => id === 'plus' ? `${p}/plus/` : `${p}/#${id}`;
 const groups = [
   { name: t.groups.postern, links: [...nav.map(([id, label]) => [label, navHref(id)]), [t.download, `${p}/download/`]] },
   { name: t.groups.resources, links: [[t.footer.install, `${p}/#install`], [t.footer.setup, docs+'setup/'], [t.footer.providers, docs+'providers/'], [t.footer.rules, docs+'rules/'], [t.footer.faq, `${p}/#faq`]] },
-  { name: t.groups.project, links: [['GitHub', github], [t.footer.license, docs+'license/'], [t.footer.security, docs+'security/'], [t.footer.report, github+'/security/advisories/new'], [t.footer.privacy, `${p}/privacy/`], [t.footer.imprint, lang === 'de' ? '/de/impressum/' : '/imprint/']] },
+  { name: t.groups.project, links: [['GitHub', github], [t.footer.changelog, `${p}/changelog/`], [t.footer.license, docs+'license/'], [t.footer.security, docs+'security/'], [t.footer.report, github+'/security/advisories/new'], [t.footer.privacy, `${p}/privacy/`], [t.footer.imprint, lang === 'de' ? '/de/impressum/' : '/imprint/']] },
 ];
 const logo = mark.replace(/<style>.*?<\/style>/s, '').replaceAll('class="b"', 'fill="currentColor"');
 ---
