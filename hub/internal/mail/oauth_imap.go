@@ -43,6 +43,7 @@ func (s *Service) microsoftIMAPTokenSource(ctx context.Context, m *mailboxRow, t
 	return microsoft.IMAPTokenSource(microsoft.IMAPTokenConfig{
 		TokenURL:     s.oauthEP.Microsoft(app.tenant).TokenURL,
 		ClientID:     app.clientID,
+		ClientSecret: app.secret,
 		RefreshToken: tok.RefreshToken,
 		HTTPClient:   s.httpClient,
 		OnRefreshToken: func(rt string) {

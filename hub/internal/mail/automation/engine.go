@@ -304,6 +304,7 @@ type msgPlan struct {
 	tags     []string
 	read     bool
 	flag     bool
+	color    *int   // the first matching rule that sets one wins
 	locKind  string // trash | spam | move | archive (winner so far)
 	locMove  string
 	locs     []*actEntry
@@ -420,6 +421,11 @@ func (s *Service) entry(b *evalBatch, r *mailapi.Rule, rm *mailapi.RuleMessage, 
 	return e
 }
 
+// colorUndo takes a colour off again.
+func colorUndo(threadID string) *mailapi.RuleUndo {
+	return &mailapi.RuleUndo{Commands: []mailapi.Command{{Type: "thread.color", ThreadIDs: []string{threadID}, Color: mailapi.OptInt{Set: true}}}}
+}
+
 // planRule records a matched rule's actions and, in live mode, plans them.
 func (s *Service) planRule(ctx context.Context, b *evalBatch, p *msgPlan, r *mailapi.Rule, rm *mailapi.RuleMessage,
 	content func(context.Context) (*mailapi.Content, error)) {
@@ -464,6 +470,19 @@ func (s *Service) planRule(ctx context.Context, b *evalBatch, p *msgPlan, r *mai
 			if !m.Flagged {
 				e.undo = &mailapi.RuleUndo{Commands: []mailapi.Command{{Type: "message.flag", MessageIDs: []string{m.ID}, Flagged: mailapi.Bool(false)}}}
 			}
+		}
+	}
+	if a.Color != nil {
+		e := s.entry(b, r, rm, rulematch.ActColor, "color", rulematch.SummarizeAction(rulematch.ActColor, a, ""))
+		switch {
+		case !live:
+		case p.color != nil:
+			e.row.Outcome, e.row.Detail = mailapi.OutcomeSkipped, "Another rule already set the color"
+		default:
+			c := *a.Color
+			p.color = &c
+			e.cmdIDs = []string{p.prefix + "color"}
+			e.undo = colorUndo(m.ThreadID)
 		}
 	}
 	if kind := legacyLocation(a); kind != "" {
@@ -599,6 +618,9 @@ func (s *Service) finishMessage(b *evalBatch, p *msgPlan, rm *mailapi.RuleMessag
 	}
 	if p.flag {
 		b.addCmd(mailapi.Command{ID: p.prefix + "flag", Type: "message.flag", MessageIDs: []string{m.ID}, Flagged: mailapi.Bool(true)})
+	}
+	if p.color != nil {
+		b.addCmd(mailapi.Command{ID: p.prefix + "color", Type: "thread.color", ThreadIDs: threads, Color: mailapi.OptInt{Set: true, V: p.color}})
 	}
 	for _, c := range p.stepCmds {
 		b.addCmd(c)

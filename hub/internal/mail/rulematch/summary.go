@@ -19,6 +19,7 @@ const (
 	ActMove     = "move"
 	ActCategory = "category"
 	ActNotify   = "notify"
+	ActColor    = "color"
 )
 
 // SummarizeStep describes a step in plain English (activity log, test).
@@ -81,9 +82,15 @@ func SummarizeAction(action string, a mailapi.RuleActions, tagID string) string 
 			return "Don't notify"
 		}
 		return "Always notify"
+	case ActColor:
+		if a.Color != nil && *a.Color >= 0 && *a.Color < len(colorNames) {
+			return "Color " + colorNames[*a.Color]
+		}
 	}
 	return action
 }
+
+var colorNames = [7]string{"red", "orange", "yellow", "green", "blue", "purple", "gray"}
 
 func safeHost(raw string) string {
 	s := raw

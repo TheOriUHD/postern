@@ -64,13 +64,14 @@ type Config struct {
 	CFAccountID  string // POSTERN_PLUS_CF_ACCOUNT_ID (Cloudflare Email Service)
 	CFToken      string // POSTERN_PLUS_CF_EMAIL_TOKEN
 
-	Billing        string // POSTERN_PLUS_BILLING: off (default, everything free) | fake (test provider, never in production)
-	billingIgnored bool   // fake was asked for in production
-	WebhookSecret  string // POSTERN_PLUS_WEBHOOK_SECRET (generated and stored when empty)
-	WebhookURL     string // POSTERN_PLUS_WEBHOOK_URL: where the fake provider delivers (default the service itself)
-	GoogleClientID string // POSTERN_GOOGLE_CLIENT_ID: passed to every Hub
-	GoogleSecret   string // POSTERN_GOOGLE_CLIENT_SECRET
-	MicrosoftID    string // POSTERN_MICROSOFT_CLIENT_ID
+	Billing         string // POSTERN_PLUS_BILLING: off (default, everything free) | fake (test provider, never in production)
+	billingIgnored  bool   // fake was asked for in production
+	WebhookSecret   string // POSTERN_PLUS_WEBHOOK_SECRET (generated and stored when empty)
+	WebhookURL      string // POSTERN_PLUS_WEBHOOK_URL: where the fake provider delivers (default the service itself)
+	GoogleClientID  string // POSTERN_GOOGLE_CLIENT_ID: passed to every Hub
+	GoogleSecret    string // POSTERN_GOOGLE_CLIENT_SECRET
+	MicrosoftID     string // POSTERN_MICROSOFT_CLIENT_ID
+	MicrosoftSecret string // POSTERN_MICROSOFT_CLIENT_SECRET
 
 	TurnstileSiteKey string // POSTERN_PLUS_TURNSTILE_SITE_KEY
 	TurnstileSecret  string // POSTERN_PLUS_TURNSTILE_SECRET
@@ -120,6 +121,7 @@ func LoadConfig() (*Config, error) {
 		GoogleClientID:   env("POSTERN_GOOGLE_CLIENT_ID", ""),
 		GoogleSecret:     env("POSTERN_GOOGLE_CLIENT_SECRET", ""),
 		MicrosoftID:      env("POSTERN_MICROSOFT_CLIENT_ID", ""),
+		MicrosoftSecret:  env("POSTERN_MICROSOFT_CLIENT_SECRET", ""),
 		TurnstileSiteKey: env("POSTERN_PLUS_TURNSTILE_SITE_KEY", ""),
 		TurnstileSecret:  env("POSTERN_PLUS_TURNSTILE_SECRET", ""),
 		Downloads:        map[string]string{},

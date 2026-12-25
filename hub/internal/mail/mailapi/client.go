@@ -49,6 +49,8 @@ type Mark struct {
 	// FlagColor / FlagDueAt: the colour (0–6) and due date of a flagged message.
 	FlagColor *int   `json:"flagColor,omitempty"`
 	FlagDueAt string `json:"flagDueAt,omitempty"`
+	// Color (0–6) tints the conversation in the mail list (capability "threadColor").
+	Color *int `json:"color,omitempty"`
 	// ReceiptState: the answer to the message's read-receipt request ("sent" or "declined").
 	ReceiptState string `json:"receiptState,omitempty"`
 	// NudgeDismissed: the "no reply yet" suggestion for the conversation this message ends was dismissed.
@@ -69,6 +71,8 @@ type MarkUpdate struct {
 	// FlagColor / FlagDueAt: absent = unchanged, null clears.
 	FlagColor OptInt    `json:"flagColor,omitzero"`
 	FlagDueAt OptString `json:"flagDueAt,omitzero"`
+	// Color: absent = unchanged, null clears.
+	Color OptInt `json:"color,omitzero"`
 	// ReceiptState ("", "sent", "declined") and NudgeDismissed: nil = unchanged.
 	ReceiptState   *string `json:"receiptState,omitempty"`
 	NudgeDismissed *bool   `json:"nudgeDismissed,omitempty"`

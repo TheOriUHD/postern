@@ -343,7 +343,7 @@ const messageListCols = `m.id, m.thread_id, m.subject, m.snippet, m.from_name, m
 	m.received_at, m.mailbox_id, m.in_inbox,
 	(SELECT json_group_array(mf.folder_id) FROM mail_message_folders mf WHERE mf.message_id = m.id),
 	t.tag_ids, t.pinned, t.muted, t.snoozed_until, t.follow_up_at, t.category, t.is_vip, t.screened, t.notify_replies,
-	t.flag_color, t.flag_due_at`
+	t.flag_color, t.flag_due_at, t.thread_color`
 
 // scanMessageRow reads a row of messageListCols as a ThreadSummary of one
 // message: id is the conversation, messageId the message; the conversation's
@@ -353,10 +353,10 @@ func scanMessageRow(sc scanner) (mailapi.ThreadSummary, error) {
 	var fromName, fromEmail, mailbox, folders, tags string
 	var seen, flagged bool
 	var snoozed, follow, flagDue sql.NullString
-	var flagColor sql.NullInt64
+	var flagColor, color sql.NullInt64
 	err := sc.Scan(&t.MessageID, &t.ID, &t.Subject, &t.Snippet, &fromName, &fromEmail, &seen, &flagged, &t.HasAttachments, &t.Size,
 		&t.LastMessageAt, &mailbox, &t.InInbox, &folders, &tags, &t.Pinned, &t.Muted, &snoozed, &follow, &t.Category, &t.IsVIP,
-		&t.Screened, &t.NotifyReplies, &flagColor, &flagDue)
+		&t.Screened, &t.NotifyReplies, &flagColor, &flagDue, &color)
 	if err != nil {
 		return t, err
 	}
@@ -370,6 +370,10 @@ func scanMessageRow(sc scanner) (mailapi.ThreadSummary, error) {
 	t.MailboxIDs = []string{mailbox}
 	t.FolderIDs = nonNil(parseJSON[[]string](folders))
 	t.TagIDs = nonNil(parseJSON[[]string](tags))
+	if color.Valid {
+		c := int(color.Int64)
+		t.Color = &c
+	}
 	t.Flagged = flagged
 	if flagged {
 		if flagColor.Valid {

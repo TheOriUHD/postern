@@ -642,7 +642,7 @@ const defaultAccountSettings = `{"theme":"system","accent":"#3b6cf6","density":"
 	`"screener":false,"swipeLeft":"archive","swipeRight":"read","swipeLeftLong":"same","swipeRightLong":"same","shortcuts":"default","customShortcuts":{},"notifyMode":"all",` +
 	`"quietHours":{"enabled":false,"start":"22:00","end":"07:00"},"notifyPreviewOnMobile":false,"defaultReply":"reply",` +
 	`"sendShortcut":"mod+enter","afterArchive":"next","language":"system","timeFormat":"system","aiEnabled":false,"hubMailCopy":"auto","timeZone":"",` +
-	`"stripLinkTracking":true,"warnExternalRecipients":true,"confirmBeforeSend":false,"phishingReportAddress":"",` +
+	`"stripLinkTracking":true,"warnExternalRecipients":false,"confirmBeforeSend":false,"phishingReportAddress":"",` +
 	`"sendAndArchive":false,"readReceipts":"ask","requestReadReceipts":false,"nudges":true,` +
 	`"sortBy":"date","sortOrder":"desc","dateGroups":true,"previewLines":2,"showAvatars":true,` +
 	`"snoozeTimes":{"morning":"08:00","evening":"18:00","weekend":"sat","weekendTime":"09:00"}}`

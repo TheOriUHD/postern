@@ -83,7 +83,7 @@ func (p *Platform) registrationMode(ctx context.Context) string {
 var mailCapabilities = []string{
 	"search", "rules", "splits", "screener", "sendLater", "undoSend", "snooze", "followUp",
 	"templates", "imageProxy", "calendarInvites", "sendWithDraft", "mailboxSets", "ai", "viewMarkAllRead",
-	"searchTop", "searchServer", "savedSearches", "attachmentList", "listPower",
+	"searchTop", "searchServer", "savedSearches", "attachmentList", "listPower", "threadColor",
 	"sendAndArchive", "readReceipts", "templateAttachments", "nudges", "threadCleanup", "reactions",
 	// Provider extras (mail/grants.go, provcontacts.go, shared.go, cloudlinks.go).
 	"providerContacts", "sharedMailboxes", "aliasDiscovery", "cloudLinks",

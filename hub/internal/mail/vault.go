@@ -130,7 +130,7 @@ func (s *Service) vaultOAuth(r *http.Request, kind provider.Kind, refresh string
 	switch kind {
 	case provider.KindMicrosoft:
 		app := s.microsoftApp(ctx)
-		return &VaultOAuth{TokenURL: s.oauthEP.Microsoft(app.tenant).TokenURL, ClientID: app.clientID, RefreshToken: refresh,
+		return &VaultOAuth{TokenURL: s.oauthEP.Microsoft(app.tenant).TokenURL, ClientID: app.clientID, ClientSecret: app.secret, RefreshToken: refresh,
 			Scopes: append([]string(nil), microsoftScopes...), IMAPScopes: append([]string(nil), microsoftIMAPScopes...)}
 	default:
 		app := s.googleApp(ctx)

@@ -73,6 +73,9 @@ func hubEnv(cfg *Config, h *hubRow, secret, publicURL, listen, dataDir, keyFile 
 	}
 	if cfg.MicrosoftID != "" {
 		e["POSTERN_MICROSOFT_CLIENT_ID"] = cfg.MicrosoftID
+		if cfg.MicrosoftSecret != "" {
+			e["POSTERN_MICROSOFT_CLIENT_SECRET"] = cfg.MicrosoftSecret
+		}
 	}
 	if cfg.HubWebDir != "" {
 		e["POSTERN_WEB_DIR"] = cfg.HubWebDir

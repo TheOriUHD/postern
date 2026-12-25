@@ -289,7 +289,7 @@ func LegacyLocation(a mailapi.RuleActions) bool {
 // HasLegacyAction reports whether the legacy actions do anything.
 func HasLegacyAction(a mailapi.RuleActions) bool {
 	return a.Archive || a.MarkRead || a.Flag || a.Trash || a.Spam || len(a.AddTagIDs) > 0 || a.MoveToFolderID != "" ||
-		a.Category != "" || a.Notify != ""
+		a.Category != "" || a.Notify != "" || a.Color != nil
 }
 
 func validEmail(s string) bool {

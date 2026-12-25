@@ -74,6 +74,8 @@ func Doctor(w io.Writer) int {
 	}
 	if cfg.MicrosoftID == "" {
 		line("WARN", "POSTERN_MICROSOFT_CLIENT_ID is empty: Outlook accounts can't be added with Microsoft sign-in")
+	} else if cfg.MicrosoftSecret == "" {
+		line("WARN", "POSTERN_MICROSOFT_CLIENT_SECRET is empty: Microsoft rejects the sign-in (AADSTS70002) unless the redirect is registered under Mobile and desktop applications")
 	}
 	switch cfg.Provisioner {
 	case "local":

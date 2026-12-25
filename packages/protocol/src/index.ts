@@ -116,6 +116,7 @@ export type Capability =
   /** GET /threads takes sort, order, filter and unit (message lists); thread.flag takes color and
    *  dueAt; the commands view.empty and message.archive / moveToInbox / move / spam exist. */
   | "listPower"
+  | "threadColor"
   /** Search depth (batch 2H): `body:` and `has:pdf|document|spreadsheet|presentation|image`
    *  operators, attachment text in the index, GET /search/top (best matches first). */
   | "searchTop"
@@ -1164,6 +1165,8 @@ export interface ThreadSummary {
   sentAt?: ISODate;
   sentMessageId?: ID;
   sentSnippet?: string;
+  /** Row colour in the mail list, set by a rule or by hand ("threadColor"). Independent of the flag; same palette. */
+  color?: FlagColor;
   /** Flag colour (present while flagged, on servers with "listPower"). */
   flagColor?: FlagColor;
   /** Due date of the flag, if one was set. */
@@ -1635,6 +1638,8 @@ export type Command =
   | { id: string; type: "thread.markRead"; threadIds: ID[]; read: boolean }
   /** color / dueAt (capability "listPower"): set with flagged=true; absent = unchanged, dueAt null clears. */
   | { id: string; type: "thread.flag"; threadIds: ID[]; flagged: boolean; color?: FlagColor; dueAt?: ISODate | null }
+  /** Row colour in the mail list (capability "threadColor"); null takes it off. */
+  | { id: string; type: "thread.color"; threadIds: ID[]; color: FlagColor | null }
   | { id: string; type: "thread.archive"; threadIds: ID[] }
   | { id: string; type: "thread.moveToInbox"; threadIds: ID[] }
   | { id: string; type: "thread.trash"; threadIds: ID[] }
@@ -1949,6 +1954,7 @@ export interface RuleActions {
   moveToFolderId?: ID;
   category?: InboxCategory;
   notify?: "always" | "never"; // absent = default notification logic
+  color?: FlagColor; // tint the conversation in the mail list ("threadColor")
 }
 // MailManager rules (docs/dev/RULES-PLAN.md, docs/dev/rules/PHASE-A.md). A rule matches a message when
 // its `query` (if not empty) matches AND its `conditions` match (`match`: all | any; an empty list
@@ -2656,6 +2662,8 @@ export interface Mark {
   /** Flag colour chosen in Postern (providers without keywords keep it only here). */
   flagColor?: FlagColor;
   flagDueAt?: ISODate;
+  /** ThreadSummary.color. */
+  color?: FlagColor;
   /** Answer to the message's read-receipt request; syncs it across devices. */
   receiptState?: "sent" | "declined";
   /** The "no reply yet" suggestion for the conversation this message ends was dismissed. */
@@ -2673,6 +2681,7 @@ export interface MarkUpdate {
   snoozedUntil?: ISODate | null;
   followUpAt?: ISODate | null;
   flagColor?: FlagColor | null;
+  color?: FlagColor | null;
   flagDueAt?: ISODate | null;
   /** "" takes an answer back. The Hub sets it when a receipt request is answered. */
   receiptState?: "" | "sent" | "declined";

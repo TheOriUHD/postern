@@ -91,7 +91,7 @@ func (s *Service) googleApp(ctx context.Context) googleApp {
 	return g
 }
 
-type microsoftApp struct{ clientID, tenant, source string }
+type microsoftApp struct{ clientID, secret, tenant, source string }
 
 func (s *Service) microsoftApp(ctx context.Context) microsoftApp {
 	cfg := s.d.Config
@@ -100,7 +100,7 @@ func (s *Service) microsoftApp(ctx context.Context) microsoftApp {
 		if t == "" {
 			t = "common"
 		}
-		return microsoftApp{cfg.Microsoft.ClientID, t, "env"}
+		return microsoftApp{cfg.Microsoft.ClientID, cfg.Microsoft.ClientSecret, t, "env"}
 	}
 	id, err := s.d.Store.GetKV(ctx, "providers:microsoft_client_id")
 	if err != nil || id == "" {
@@ -110,7 +110,7 @@ func (s *Service) microsoftApp(ctx context.Context) microsoftApp {
 	if t == "" {
 		t = "common"
 	}
-	return microsoftApp{id, t, "admin"}
+	return microsoftApp{id, "", t, "admin"}
 }
 
 func (s *Service) microsoftConfigured(ctx context.Context) bool {
@@ -168,7 +168,7 @@ func (s *Service) microsoftConfig(ctx context.Context) (*oauth2.Config, error) {
 		return nil, httpx.E(http.StatusBadRequest, httpx.CodeNotConfigured,
 			"Microsoft sign-in isn't set up on this Hub. An administrator can add a Microsoft client ID in Settings → Providers.")
 	}
-	return &oauth2.Config{ClientID: m.clientID, Endpoint: s.oauthEP.Microsoft(m.tenant), Scopes: microsoftScopes}, nil
+	return &oauth2.Config{ClientID: m.clientID, ClientSecret: m.secret, Endpoint: s.oauthEP.Microsoft(m.tenant), Scopes: microsoftScopes}, nil
 }
 
 // ─── token persistence ───
@@ -241,7 +241,7 @@ func (s *Service) tokenSource(ctx context.Context, m *mailboxRow, tok *oauth2.To
 		userID, mailboxID := m.UserID, m.ID
 		mk := func(rt string, sc []string) oauth2.TokenSource {
 			return oauth2.ReuseTokenSource(nil, microsoft.IMAPTokenSource(microsoft.IMAPTokenConfig{
-				TokenURL: oc.Endpoint.TokenURL, ClientID: oc.ClientID, RefreshToken: rt,
+				TokenURL: oc.Endpoint.TokenURL, ClientID: oc.ClientID, ClientSecret: oc.ClientSecret, RefreshToken: rt,
 				HTTPClient: s.httpClient, Scopes: sc,
 			}))
 		}

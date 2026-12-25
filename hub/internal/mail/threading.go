@@ -365,7 +365,7 @@ func (s *Service) recomputeThreads(ctx context.Context, tx *store.Tx, userID str
 				message_count = ?, unread_count = ?, draft_count = ?, last_message_at = ?, sort_key = ?, mailbox_ids = ?,
 				folder_ids = ?, tag_ids = ?, flagged = ?, has_attachments = ?, in_inbox = ?, in_sent = ?, in_trash = ?,
 				in_spam = ?, in_archive = ?, in_all = ?, category = ?, is_vip = ?, screened = ?, pinned = ?, muted = ?,
-				notify_replies = ?, snoozed_until = ?, follow_up_at = ?, follow_up_set_at = ?, flag_color = ?, flag_due_at = ?, size = ?, sort_subject = ?,
+				notify_replies = ?, snoozed_until = ?, follow_up_at = ?, follow_up_set_at = ?, flag_color = ?, flag_due_at = ?, thread_color = ?, size = ?, sort_subject = ?,
 				sent_at = ?, sent_message_id = ?, sent_snippet = ?,
 				updated_at = ? WHERE id = ?`,
 				sum.Subject, sum.Snippet, jsonString(sum.Participants), jsonString(sum.LastFrom), sum.MessageCount,
@@ -373,7 +373,7 @@ func (s *Service) recomputeThreads(ctx context.Context, tx *store.Tx, userID str
 				jsonString(sum.FolderIDs), jsonString(sum.TagIDs), b2i(sum.Flagged), b2i(sum.HasAttachments),
 				b2i(sum.InInbox), b2i(agg.sent), b2i(agg.trash), b2i(agg.spam), b2i(agg.archive), b2i(agg.all),
 				sum.Category, b2i(sum.IsVIP), b2i(sum.Screened), b2i(sum.Pinned), b2i(sum.Muted), b2i(sum.NotifyReplies), nullStr(sum.SnoozedUntil),
-				nullStr(sum.FollowUpAt), nullStr(agg.followSetAt), nullInt(sum.FlagColor), nullStr(sum.FlagDueAt), sum.Size, subjectSortKey(sum.Subject),
+				nullStr(sum.FollowUpAt), nullStr(agg.followSetAt), nullInt(sum.FlagColor), nullStr(sum.FlagDueAt), nullInt(sum.Color), sum.Size, subjectSortKey(sum.Subject),
 				sum.SentAt, sum.SentMessageID, sum.SentSnippet, now, tid); err != nil {
 				return nil, err
 			}
@@ -397,7 +397,7 @@ func (s *Service) aggregate(st *threadRow, reps []*msgRow, contacts map[string]c
 	sum := st.ThreadSummary
 	var agg threadAgg
 	sum.Pinned, sum.Muted, sum.SnoozedUntil, sum.FollowUpAt = marks.pinned, marks.muted, marks.snoozed, marks.follow
-	sum.NotifyReplies = marks.notifyReplies
+	sum.NotifyReplies, sum.Color = marks.notifyReplies, marks.color
 	agg.followSetAt = marks.setAt
 	var mailboxes, folders, tags []string
 	sum.MessageCount, sum.UnreadCount, sum.DraftCount = 0, 0, 0

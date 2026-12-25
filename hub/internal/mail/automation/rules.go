@@ -240,6 +240,9 @@ func (s *Service) validateRule(ctx context.Context, userID string, r *mailapi.Ru
 	}
 	r.MailboxIDs = mbx
 	a := &r.Actions
+	if a.Color != nil && (*a.Color < 0 || *a.Color > 6) {
+		return httpx.BadRequest("Invalid color")
+	}
 	if !validCategories[a.Category] {
 		return httpx.BadRequest("Invalid category %q", a.Category)
 	}
@@ -510,7 +513,7 @@ func runsOnExistingMail(st mailapi.RuleStep) bool {
 // hasMailboxAction reports legacy actions that change the mailbox (all but
 // the inbox tab and the notification choice).
 func hasMailboxAction(a mailapi.RuleActions) bool {
-	return a.Archive || a.MarkRead || a.Flag || a.Trash || a.Spam || len(a.AddTagIDs) > 0 || a.MoveToFolderID != ""
+	return a.Archive || a.MarkRead || a.Flag || a.Trash || a.Spam || len(a.AddTagIDs) > 0 || a.MoveToFolderID != "" || a.Color != nil
 }
 
 // notRunOnExisting lists what of a rule doesn't run on existing mail.

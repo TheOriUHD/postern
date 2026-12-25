@@ -261,6 +261,8 @@ type ThreadSummary struct {
 	SentMessageID string `json:"sentMessageId,omitempty"`
 	SentSnippet   string `json:"sentSnippet,omitempty"`
 	// FlagColor 0–6 while flagged (capability "listPower"); FlagDueAt the flag's due date.
+	// Color (0–6) tints the conversation in the mail list (capability "threadColor").
+	Color     *int   `json:"color,omitempty"`
 	FlagColor *int   `json:"flagColor,omitempty"`
 	FlagDueAt string `json:"flagDueAt,omitempty"`
 	// Size is the bytes of all messages (of this message in message lists).
@@ -387,6 +389,7 @@ type RuleActions struct {
 	MoveToFolderID string   `json:"moveToFolderId,omitempty"`
 	Category       string   `json:"category,omitempty"`
 	Notify         string   `json:"notify,omitempty"` // always | never
+	Color          *int     `json:"color,omitempty"`  // 0–6: tint the conversation in the list
 }
 
 // Rule is protocol Rule. A rule matches a message when its Query (if not

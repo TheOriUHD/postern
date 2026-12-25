@@ -355,6 +355,15 @@ func (s *Service) planThreadActions(b *evalBatch, r *mailapi.Rule, anchor *maila
 			}
 		}
 	}
+	if a.Color != nil {
+		e := s.entry(b, r, anchor, rulematch.ActColor, "color", rulematch.SummarizeAction(rulematch.ActColor, a, ""))
+		if live {
+			c := mailapi.Command{ID: prefix + "color", Type: "thread.color", ThreadIDs: threads, Color: mailapi.OptInt{Set: true, V: a.Color}}
+			b.addCmd(c)
+			e.cmdIDs = []string{c.ID}
+			e.undo = colorUndo(tid)
+		}
+	}
 	if a.Category != "" {
 		s.entry(b, r, anchor, rulematch.ActCategory, "category", rulematch.SummarizeAction(rulematch.ActCategory, a, ""))
 	}

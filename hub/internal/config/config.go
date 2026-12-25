@@ -84,7 +84,9 @@ type Config struct {
 	}
 	Microsoft struct {
 		ClientID string // POSTERN_MICROSOFT_CLIENT_ID (can also be set in the admin UI)
-		Tenant   string // POSTERN_MICROSOFT_TENANT (default "common")
+		// POSTERN_MICROSOFT_CLIENT_SECRET: only for an app whose redirect URI is registered as "Web".
+		ClientSecret string
+		Tenant       string // POSTERN_MICROSOFT_TENANT (default "common")
 	}
 
 	Backup struct {
@@ -183,6 +185,7 @@ func Load(args []string) (*Config, []string, error) {
 	c.Google.ClientID = env("POSTERN_GOOGLE_CLIENT_ID", "")
 	c.Google.ClientSecret = env("POSTERN_GOOGLE_CLIENT_SECRET", "")
 	c.Microsoft.ClientID = env("POSTERN_MICROSOFT_CLIENT_ID", "")
+	c.Microsoft.ClientSecret = env("POSTERN_MICROSOFT_CLIENT_SECRET", "")
 	c.Microsoft.Tenant = env("POSTERN_MICROSOFT_TENANT", "common")
 	c.Backup.Dir = env("POSTERN_BACKUP_DIR", "")
 	c.RulesAllowLAN = envBool("POSTERN_RULES_ALLOW_LAN")
