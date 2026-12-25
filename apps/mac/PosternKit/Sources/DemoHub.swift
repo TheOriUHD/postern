@@ -46,6 +46,7 @@ public final class DemoHub: @unchecked Sendable {
         if var hub = boot["hub"] as? Object {
             var caps = hub["capabilities"] as? [String] ?? []
             if !caps.contains("listPower") { caps.append("listPower") }
+            if !caps.contains("threadColor") { caps.append("threadColor") }
             hub["capabilities"] = caps
             bootstrap["hub"] = hub
         }
@@ -346,7 +347,7 @@ public final class DemoHub: @unchecked Sendable {
             cursor += 1
             return (204, Data())
         default:
-            return fail(409, "demo", "This isn’t part of the demo. Connect your own Hub to use it.")
+            return fail(409, "demo", String(localized: "This isn’t part of the demo. Connect your own Hub to use it."))
         }
     }
 
@@ -647,6 +648,7 @@ public final class DemoHub: @unchecked Sendable {
                     for j in list.indices where !flagged || j == list.count - 1 { list[j]["flagged"] = flagged || list[j]["flagged"] as? Bool == true }
                     messages[id] = list
                 }
+            case "thread.color": t["color"] = command["color"] as? Int
             case "thread.notifyReplies": t["notifyReplies"] = command["notifyReplies"]
             case "thread.reportPhishing":
                 t["inInbox"] = false

@@ -50,6 +50,7 @@ struct ThreadActionsMenu: View {
             } else {
                 Button(flagged ? "Unstar" : "Star", systemImage: flagged ? "star.slash" : "star") { model.toggleFlag(ids) }
             }
+            if model.hasThreadColor { ColorMenu(model: model, ids: ids, threads: ts) }
             Divider()
             Button("Snooze…", systemImage: "clock") { model.picker = .snooze(ids) }
             if ts.contains(where: { $0.snoozedUntil != nil }) {
@@ -416,14 +417,45 @@ struct FlagMenu: View {
     }
 }
 
+/// Color ▸ the seven row colours and No Color (Hubs with "threadColor"; independent of the flag).
+struct ColorMenu: View {
+    let model: WindowModel
+    let ids: Set<ID>
+    let threads: [ThreadSummary]
+
+    var body: some View {
+        let colors = Set(threads.map(\.color))
+        let current: Int? = colors.count == 1 ? colors.first ?? nil : nil
+        Menu {
+            ForEach(0..<FlagColors.count, id: \.self) { c in
+                Button {
+                    model.color(ids, c)
+                } label: {
+                    Label {
+                        Text(FlagColors.name(c))
+                    } icon: {
+                        Image(nsImage: FlagSwatch.image(FlagColors.hex(c), selected: current == c, square: true))
+                    }
+                }
+            }
+            Divider()
+            Button("No Color", systemImage: "square.slash") { model.color(ids, nil) }
+                .disabled(threads.allSatisfy { $0.color == nil })
+        } label: {
+            Label("Color", systemImage: "paintpalette")
+        }
+    }
+}
+
 /// A coloured dot for menu items (menus show images, not SwiftUI shapes).
 enum FlagSwatch {
-    @MainActor static func image(_ hex: String, selected: Bool) -> NSImage {
+    @MainActor static func image(_ hex: String, selected: Bool, square: Bool = false) -> NSImage {
         let size = NSSize(width: 12, height: 12)
         let color = NSColor(Color(hex: hex) ?? .orange)
         let img = NSImage(size: size, flipped: false) { r in
             color.setFill()
-            NSBezierPath(ovalIn: r.insetBy(dx: 1, dy: 1)).fill()
+            let outer = r.insetBy(dx: 1, dy: 1)
+            (square ? NSBezierPath(roundedRect: outer, xRadius: 2.5, yRadius: 2.5) : NSBezierPath(ovalIn: outer)).fill()
             if selected {
                 NSColor.white.setFill()
                 NSBezierPath(ovalIn: r.insetBy(dx: 4, dy: 4)).fill()

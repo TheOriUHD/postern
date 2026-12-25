@@ -183,7 +183,7 @@ struct NotificationSettings: View {
                 store.noteDeviceSettings(try await store.api.updateSettings(.device("sound", .bool(on))).device)
                 NotificationSound.store(store.deviceSettings.sound)
             } catch {
-                model.report("That couldn’t be saved. Try again.")
+                model.report(String(localized: "That couldn’t be saved. Try again."))
             }
         }
     }

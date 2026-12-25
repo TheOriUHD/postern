@@ -333,8 +333,11 @@ public struct RuleActions: Codable, Sendable, Hashable {
     public var moveToFolderId: ID?
     public var category: InboxCategory?
     public var notify: String? // "always" | "never"
+    /// Row colour in the mail list, 0–6 ("threadColor").
+    public var color: Int?
 
-    public init(archive: Bool? = nil, markRead: Bool? = nil, flag: Bool? = nil, trash: Bool? = nil, spam: Bool? = nil, addTagIds: [ID]? = nil, moveToFolderId: ID? = nil, category: InboxCategory? = nil, notify: String? = nil) {
+    public init(archive: Bool? = nil, markRead: Bool? = nil, flag: Bool? = nil, trash: Bool? = nil, spam: Bool? = nil, addTagIds: [ID]? = nil, moveToFolderId: ID? = nil, category: InboxCategory? = nil, notify: String? = nil, color: Int? = nil) {
+        self.color = color
         self.archive = archive
         self.markRead = markRead
         self.flag = flag
@@ -346,7 +349,7 @@ public struct RuleActions: Codable, Sendable, Hashable {
         self.notify = notify
     }
 
-    enum CodingKeys: String, CodingKey { case archive, markRead, flag, trash, spam, addTagIds, moveToFolderId, category, notify }
+    enum CodingKeys: String, CodingKey { case archive, markRead, flag, trash, spam, addTagIds, moveToFolderId, category, notify, color }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -359,6 +362,7 @@ public struct RuleActions: Codable, Sendable, Hashable {
         moveToFolderId = try c.decodeIfPresent(String.self, forKey: .moveToFolderId).flatMap { $0.isEmpty ? nil : $0 }
         category = try c.decodeIfPresent(String.self, forKey: .category).flatMap(InboxCategory.init(rawValue:))
         notify = try c.decodeIfPresent(String.self, forKey: .notify)
+        color = try c.decodeIfPresent(Int.self, forKey: .color)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -372,6 +376,7 @@ public struct RuleActions: Codable, Sendable, Hashable {
         if let moveToFolderId { try c.encode(moveToFolderId, forKey: .moveToFolderId) }
         if let category { try c.encode(category.rawValue, forKey: .category) }
         if let notify { try c.encode(notify, forKey: .notify) }
+        if let color { try c.encode(color, forKey: .color) }
     }
 }
 

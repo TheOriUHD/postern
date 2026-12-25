@@ -26,7 +26,7 @@ struct SendEmailIntent: AppIntent {
     static let title: LocalizedStringResource = "Send Email"
     static let description = IntentDescription("Sends an email from Postern. You can still undo it for the time set in Postern.")
 
-    @Parameter(title: "To")
+    @Parameter(title: LocalizedStringResource("field.to", defaultValue: "To"))
     var to: [String]
 
     @Parameter(title: "Cc", default: [])

@@ -13,6 +13,8 @@ struct MailboxesView: View {
     @AppStorage(FolderPrefs.showHiddenKey) private var showHidden = false
     /// Folder notification switches changed here, until the Hub's copy says so too.
     @State private var notifyNow: [ID: Bool] = [:]
+    /// The mailbox whose warning is open.
+    @State private var trouble: ID?
 
     private var store: MailStore { model.store }
 
@@ -81,7 +83,14 @@ struct MailboxesView: View {
                                     .foregroundStyle(mailbox.status == .authError ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
                                     .lineLimit(1)
                             }
+                            if mailbox.hasTrouble {
+                                Spacer(minLength: 0)
+                                troubleButton(mailbox)
+                            }
                         }
+                    }
+                    .accessibilityActions {
+                        if mailbox.hasTrouble { Button("Shows what is wrong") { trouble = mailbox.id } }
                     }
                     .contextMenu { MailboxFolderMenu(model: model, mailbox: mailbox) }
                     .mailDrop(threads: wide ? { model.moveToInbox($0, of: mailbox) } : nil,
@@ -170,12 +179,32 @@ struct MailboxesView: View {
 
     private func subtitle(_ m: Mailbox) -> String {
         switch m.status {
-        case .authError: m.statusMessage ?? String(localized: "Sign in again")
-        case .degraded: m.statusMessage ?? String(localized: "Having trouble connecting")
+        case .authError, .degraded: m.troubleTitle
         case .backfilling: String(localized: "Downloading \(Int(m.backfillProgress * 100)) %")
         case .connecting: String(localized: "Connecting…")
         case .paused: String(localized: "Paused")
         default: m.sharedVia.map { parent in String(localized: "Shared · via \(store.mailbox(parent)?.email ?? parent)") } ?? m.providerLabel
+        }
+    }
+
+    /// The "!" of a mailbox in trouble: says why, and offers what helps.
+    private func troubleButton(_ m: Mailbox) -> some View {
+        Button {
+            trouble = m.id
+        } label: {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(m.status == .authError ? Color.red : Color.orange)
+                .font(.title3)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(Text("\(m.troubleTitle): \(m.title)"))
+        .accessibilityHint(Text("Shows what is wrong"))
+        .popover(isPresented: Binding(get: { trouble == m.id }, set: { if !$0 { trouble = nil } })) {
+            MailboxTroubleSheet(store: store, toasts: model.toasts, id: m.id)
+                .frame(idealWidth: 340, idealHeight: 340)
+                .presentationDetents([.medium, .large])
         }
     }
 

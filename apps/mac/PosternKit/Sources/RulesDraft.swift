@@ -11,12 +11,12 @@ import Foundation
 // MARK: - "Then" items
 
 public enum RuleThenType: String, CaseIterable, Sendable, Hashable {
-    case archive, move, copy, trash, spam, delete, capture, markRead, markUnread, flag, unflag, addTag, category, notify, notifyMessage, redirect, forward, reply, webhook
+    case archive, move, copy, trash, spam, delete, capture, markRead, markUnread, flag, unflag, color, addTag, category, notify, notifyMessage, redirect, forward, reply, webhook
 
     /// The older actions ("legacy"): stored in `actions`, not `steps`.
     public var isLegacy: Bool {
         switch self {
-        case .archive, .markRead, .flag, .trash, .spam, .addTag, .move, .category, .notify: true
+        case .archive, .markRead, .flag, .color, .trash, .spam, .addTag, .move, .category, .notify: true
         default: false
         }
     }
@@ -54,8 +54,9 @@ public enum RuleThenType: String, CaseIterable, Sendable, Hashable {
         case .markUnread: String(localized: "Mark as unread")
         case .flag: String(localized: "Star")
         case .unflag: String(localized: "Remove star")
+        case .color: String(localized: "rule.action.color", defaultValue: "Color")
         case .addTag: String(localized: "Tag")
-        case .category: "Inbox tab"
+        case .category: String(localized: "Inbox tab")
         case .notify: String(localized: "Notify me")
         case .notifyMessage: String(localized: "Send a notification")
         case .redirect: String(localized: "Redirect")
@@ -76,7 +77,8 @@ public enum RuleThenType: String, CaseIterable, Sendable, Hashable {
         case .webhook: String(localized: "Tell another service that mail arrived.")
         case .notifyMessage: String(localized: "A notification with your own text.")
         case .notify: String(localized: "Always or never notify for this mail.")
-        case .category: "Put it in an Inbox tab."
+        case .category: String(localized: "Put it in an Inbox tab.")
+        case .color: String(localized: "Tint its row in the mail list.")
         default: nil
         }
     }
@@ -84,7 +86,7 @@ public enum RuleThenType: String, CaseIterable, Sendable, Hashable {
     /// The "Add a step" menu, grouped as on the web.
     public static let menuGroups: [(label: String, types: [RuleThenType])] = [
         (String(localized: "Move or remove"), [.archive, .move, .copy, .spam, .delete, .capture]),
-        (String(localized: "Mark"), [.markRead, .markUnread, .flag, .unflag, .addTag, .category]),
+        (String(localized: "Mark"), [.markRead, .markUnread, .flag, .unflag, .color, .addTag, .category]),
         (String(localized: "Tell me or another service"), [.notify, .notifyMessage, .webhook]),
         (String(localized: "Send mail"), [.redirect, .forward, .reply]),
     ]
@@ -98,6 +100,7 @@ public enum RuleThen: Sendable, Hashable {
     case move(ID)
     case category(InboxCategory)
     case notify(String) // "always" | "never"
+    case color(Int) // FlagColors
     case step(RuleStep)
 
     public var type: RuleThenType {
@@ -111,6 +114,7 @@ public enum RuleThen: Sendable, Hashable {
         case .move: .move
         case .category: .category
         case .notify: .notify
+        case .color: .color
         case .step(let s):
             switch s {
             case .redirect: .redirect
@@ -140,6 +144,7 @@ public enum RuleThen: Sendable, Hashable {
         case .move: .move(folderId ?? "")
         case .category: .category(.notifications)
         case .notify: .notify("always")
+        case .color: .color(4)
         case .redirect: .step(.redirect(to: [""], subjectPrefix: RuleThenType.defaultRedirectPrefix))
         case .forward: .step(.forward(to: [""], comment: nil, asAttachment: nil, keepSentCopy: nil))
         case .reply: .step(.reply(text: "", keepSentCopy: nil))
@@ -268,6 +273,7 @@ public struct RuleDraft: Sendable, Hashable {
         for t in a.addTagIds ?? [] { items.append(.addTag(t)) }
         if let c = a.category { items.append(.category(c)) }
         if let n = a.notify { items.append(.notify(n)) }
+        if let c = a.color { items.append(.color(c)) }
         trigger = rule.trigger
         triggerKnown = true
         intervalMinutes = rule.intervalMinutes ?? 60
@@ -297,6 +303,7 @@ public struct RuleDraft: Sendable, Hashable {
             case .move(let f) where !f.isEmpty: a.moveToFolderId = f
             case .category(let c): a.category = c
             case .notify(let n): a.notify = n
+            case .color(let c): a.color = c
             default: break
             }
         }
@@ -454,7 +461,7 @@ public struct RuleDraft: Sendable, Hashable {
             else if text.count > 10_000 { out["\(p).text"] = String(localized: "Use at most 10,000 characters.") }
         case .step(.webhook(let url)):
             if (try? /^https?:\/\/\S+$/.ignoresCase().wholeMatch(in: url.trimmingCharacters(in: .whitespaces))) == nil {
-                out["\(p).url"] = "Enter a web address that starts with https://"
+                out["\(p).url"] = String(localized: "Enter a web address that starts with https://")
             }
         case .step(.copy(let folder)), .move(let folder):
             if folder.isEmpty { out["\(p).folderId"] = String(localized: "Pick a folder.") }
@@ -616,9 +623,79 @@ public enum RuleWords {
     public static func notRunName(_ name: String) -> String {
         switch name {
         case "delete.permanent": String(localized: "Delete for good")
-        case "category": "Inbox tab"
+        case "category": String(localized: "Inbox tab")
         case "notify": String(localized: "Notify me")
         default: RuleThenType(rawValue: name)?.label ?? name
+        }
+    }
+
+    /// What a rule did, in the app's language. The Hub writes these in plain English; anything
+    /// not recognised (or already translated) is shown as it came.
+    public static func activitySummary(_ summary: String, tagName: (ID) -> String? = { _ in nil }) -> String {
+        func after(_ prefix: String) -> String? { summary.hasPrefix(prefix) ? String(summary.dropFirst(prefix.count)) : nil }
+        switch summary {
+        case "Archive": return RuleThenType.archive.label
+        case "Mark as read": return RuleThenType.markRead.label
+        case "Mark as unread": return RuleThenType.markUnread.label
+        case "Flag": return RuleThenType.flag.label
+        case "Clear flag": return RuleThenType.unflag.label
+        case "Move to Trash": return RuleThenType.trash.label
+        case "Move to Spam": return RuleThenType.spam.label
+        case "Move to folder": return RuleThenType.move.label
+        case "Copy to folder": return RuleThenType.copy.label
+        case "Delete permanently": return String(localized: "Delete for good")
+        case "Don't notify": return String(localized: "Don't notify")
+        case "Always notify": return String(localized: "Always notify")
+        case "Send automatic reply": return RuleThenType.reply.label
+        case "Send notification": return RuleThenType.notifyMessage.label
+        case "Capture (keep on the Hub)": return String(localized: "Capture (keep on the Hub)")
+        default: break
+        }
+        if let name = after("Color "), let c = ["red", "orange", "yellow", "green", "blue", "purple", "gray"].firstIndex(of: name) {
+            return String(localized: "Color: \(FlagColors.name(c))")
+        }
+        if let id = after("Add tag ") { return String(localized: "Tag: \(tagName(id) ?? id)") }
+        if let c = after("Set category ") { return String(localized: "Inbox tab: \(categoryName(c))") }
+        if let rest = after("Redirect to ") {
+            if rest.hasSuffix(" from the original sender") {
+                return String(localized: "Redirect to \(String(rest.dropLast(25))) from the original sender")
+            }
+            return String(localized: "Redirect to \(rest)")
+        }
+        if let to = after("Forward as attachment to ") { return String(localized: "Forward as attachment to \(to)") }
+        if let to = after("Forward to ") { return String(localized: "Forward to \(to)") }
+        if let host = after("Call webhook ") { return String(localized: "Call web address \(host)") }
+        return summary
+    }
+
+    /// The reason next to an activity entry, in the app's language where it is one of the Hub's usual ones.
+    public static func activityDetail(_ detail: String) -> String {
+        func after(_ prefix: String) -> String? { detail.hasPrefix(prefix) ? String(detail.dropFirst(prefix.count)) : nil }
+        switch detail {
+        case "Already in Trash": return String(localized: "Already in Trash")
+        case "Another rule already set the color": return String(localized: "Another rule already set the color")
+        case "Applies only when mail arrives": return String(localized: "Applies only when mail arrives")
+        default: break
+        }
+        if after("Queued (") != nil { return String(localized: "Queued") }
+        if let rest = after("Already replied to "), rest.hasSuffix(" in the last 24 hours") {
+            return String(localized: "Already replied to \(String(rest.dropLast(21))) in the last 24 hours")
+        }
+        if let error = after("Could not queue the reply: ") { return String(localized: "Couldn't queue the reply: \(error)") }
+        if let error = after("Could not queue the action: ") { return String(localized: "Couldn't queue the action: \(error)") }
+        if let error = after("The message body could not be loaded: ") { return String(localized: "The message text couldn't be loaded: \(error)") }
+        if let rest = after("Loop guard: "), let to = rest.components(separatedBy: " is an address of the mailbox").first, to != rest {
+            return String(localized: "Stopped to avoid a loop: \(to) belongs to the mailbox this message is in")
+        }
+        return detail
+    }
+
+    private static func categoryName(_ raw: String) -> String {
+        switch raw {
+        case "people": String(localized: "People")
+        case "notifications": String(localized: "Notifications")
+        case "newsletters": String(localized: "Newsletters")
+        default: raw
         }
     }
 
@@ -633,7 +710,7 @@ public enum RuleWords {
     public static func part(_ p: RuleAddressPart) -> String {
         switch p {
         case .from: String(localized: "From")
-        case .to: "To"
+        case .to: String(localized: "field.to", defaultValue: "To")
         case .cc: "Cc"
         case .replyTo: String(localized: "Reply-To")
         case .anyRecipient: String(localized: "To or Cc")
@@ -642,9 +719,9 @@ public enum RuleWords {
 
     public static func op(_ o: RuleAddressOp) -> String {
         switch o {
-        case .contains: "contains"
+        case .contains: String(localized: "rule.op.contains", defaultValue: "contains")
         case .notContains: String(localized: "doesn't contain")
-        case .equals: "is"
+        case .equals: String(localized: "rule.op.is", defaultValue: "is")
         case .domain: String(localized: "is at domain")
         case .regex: String(localized: "matches pattern")
         }
@@ -660,9 +737,9 @@ public enum RuleWords {
 
     public static func op(_ o: RuleTextOp) -> String {
         switch o {
-        case .contains: "contains"
+        case .contains: String(localized: "rule.op.contains", defaultValue: "contains")
         case .notContains: String(localized: "doesn't contain")
-        case .equals: "is"
+        case .equals: String(localized: "rule.op.is", defaultValue: "is")
         case .startsWith: String(localized: "starts with")
         case .endsWith: String(localized: "ends with")
         case .regex: String(localized: "matches pattern")
@@ -673,8 +750,8 @@ public enum RuleWords {
         switch o {
         case .exists: String(localized: "is present")
         case .notExists: String(localized: "is missing")
-        case .contains: "contains"
-        case .equals: "is"
+        case .contains: String(localized: "rule.op.contains", defaultValue: "contains")
+        case .equals: String(localized: "rule.op.is", defaultValue: "is")
         case .regex: String(localized: "matches pattern")
         }
     }

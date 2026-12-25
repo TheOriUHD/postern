@@ -25,8 +25,8 @@ public enum KeychainError: Error, LocalizedError, Sendable {
     public var errorDescription: String? {
         switch self {
         case .status(let s):
-            let text = SecCopyErrorMessageString(s, nil) as String? ?? "error \(s)"
-            return "Keychain: \(text)"
+            let text = SecCopyErrorMessageString(s, nil) as String? ?? String(localized: "error \(s)")
+            return String(localized: "Keychain: \(text)")
         }
     }
 }

@@ -94,7 +94,7 @@ struct RuleEditorView: View {
             }
         }
         .frame(minWidth: 880, minHeight: 620)
-        .navigationTitle(rule.map { "Rule: \($0.name)" } ?? "New Rule")
+        .navigationTitle(rule.map { String(localized: "Rule: \($0.name)") } ?? String(localized: "New Rule"))
         .toolbar {
             if rule != nil {
                 ToolbarItem(placement: .principal) {
@@ -301,7 +301,7 @@ struct RuleEditorView: View {
     private var addStepMenu: some View {
         Menu {
             ForEach(Array(RuleThenType.menuGroups.enumerated()), id: \.offset) { _, g in
-                let types = g.types.filter { d.cannotAdd($0) != .already }
+                let types = g.types.filter { d.cannotAdd($0) != .already && ($0 != .color || session.store?.has("threadColor") == true) }
                 if !types.isEmpty {
                     Section(g.label) {
                         ForEach(types, id: \.self) { ty in
@@ -578,6 +578,35 @@ struct SettingsTimeField: View {
     }
 }
 
+/// The seven row colours to pick from.
+private struct RuleColorSwatches: View {
+    let selected: Int
+    let pick: (Int) -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(0..<FlagColors.count, id: \.self) { c in
+                Button { pick(c) } label: {
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(Color(hex: FlagColors.hex(c)) ?? .gray)
+                        .frame(width: 18, height: 18)
+                        .overlay {
+                            if c == selected {
+                                Image(systemName: "checkmark").font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(c == 2 ? Color.black : Color.white)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(Text(FlagColors.name(c)))
+                .accessibilityLabel(Text(FlagColors.name(c)))
+                .accessibilityAddTraits(c == selected ? .isSelected : [])
+            }
+        }
+    }
+}
+
 private struct RuleStepRow: View {
     var item: RuleKeyed<RuleThen>
     var index: Int
@@ -625,7 +654,7 @@ private struct RuleStepRow: View {
 
     private var hasControls: Bool {
         switch item.value {
-        case .move, .addTag, .category, .notify, .step(.copy), .step(.redirect), .step(.forward), .step(.webhook), .step(.notifyMessage), .step(.delete), .step(.reply): true
+        case .move, .addTag, .category, .notify, .color, .step(.copy), .step(.redirect), .step(.forward), .step(.webhook), .step(.notifyMessage), .step(.delete), .step(.reply): true
         default: false
         }
     }
@@ -665,6 +694,9 @@ private struct RuleStepRow: View {
                 Text("Newsletters").tag(InboxCategory.newsletters)
             }
             .labelsHidden().fixedSize()
+        case .color(let c):
+            RuleColorSwatches(selected: c) { onChange(.color($0)) }
+            Text(FlagColors.name(c)).foregroundStyle(.secondary)
         case .notify(let n):
             Picker("Notify me", selection: Binding(get: { n }, set: { onChange(.notify($0)) })) {
                 Text("Always").tag("always")
@@ -764,6 +796,7 @@ private struct SettingsAddressList: View {
 
 /// Tries the rule on recent mail as it's edited (debounced), nothing is changed.
 private struct RuleTestPanel: View {
+    @Environment(AppSession.self) private var session
     var draft: RuleDraft
     var onFieldErrors: (RuleDraft.FieldErrors) -> Void
     @Environment(SettingsStore.self) private var store
@@ -823,7 +856,8 @@ private struct RuleTestPanel: View {
                     Text(m.subject.isEmpty ? String(localized: "(no subject)") : m.subject).font(.callout).lineLimit(1)
                     if m.matched {
                         ForEach(Array(m.actions.enumerated()), id: \.offset) { _, a in
-                            Text("→ \(a.summary)" + (a.outcome == "skipped" ? " · \(a.detail ?? "skipped")" : ""))
+                            Text(verbatim: "→ " + RuleWords.activitySummary(a.summary) { id in session.store?.tag(id)?.name }
+                                 + (a.outcome == "skipped" ? " · " + (a.detail.map(RuleWords.activityDetail) ?? String(localized: "skipped")) : ""))
                                 .font(.caption)
                                 .foregroundStyle(a.outcome == "skipped" ? .secondary : Color.brand)
                         }

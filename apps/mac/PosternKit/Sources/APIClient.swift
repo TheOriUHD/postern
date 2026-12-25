@@ -12,11 +12,25 @@ public enum APIError: Error, LocalizedError, Sendable, Equatable {
 
     public var errorDescription: String? {
         switch self {
-        case .server(_, _, let message): message
+        case let .server(status, code, message): Self.words(status: status, code: code, message: message)
         case .transport(let m): m
         case .decoding(let m): String(localized: "Unexpected answer: \(m)")
         case .gateway: String(localized: "An access gateway in front of the Hub turned this request away.")
         }
+    }
+
+    /// The server's own sentence (it writes in the user's language) when it is one; a plain
+    /// sentence of ours in place of a status code, a protocol error or nothing.
+    private static func words(status: Int, code: String, message: String) -> String {
+        if let m = SettingsErrorText.plain(message) { return m }
+        switch code {
+        case "unauthorized": return String(localized: "You've been signed out. Sign in again to continue.")
+        case "rate_limited": return String(localized: "Too many tries. Wait a minute, then try again.")
+        case "too_large": return String(localized: "That's too large to send. Try something smaller.")
+        default: break
+        }
+        if status == 429 { return String(localized: "Too many tries. Wait a minute, then try again.") }
+        return String(localized: "Something went wrong. Try again.")
     }
 
     public var status: Int? {

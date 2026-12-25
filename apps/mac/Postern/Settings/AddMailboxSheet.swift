@@ -40,25 +40,51 @@ struct AddMailboxSheet: View {
     @State private var sessionUrl = ""
     @State private var deviceStatus: String?
 
+    /// The height of the step's content; the sheet grows with it up to `maxContentHeight`.
+    @State private var contentHeight: CGFloat = 0
+
+    /// Taller content (server settings open, a long explanation) scrolls above the buttons.
+    private var maxContentHeight: CGFloat {
+        max(300, min(520, (NSScreen.main?.visibleFrame.height ?? 800) - 240))
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack {
+            HStack(alignment: .firstTextBaseline) {
                 if canGoBack {
                     Button { back() } label: { Label("Back", systemImage: "chevron.left") }.buttonStyle(.borderless)
                 }
-                Text(title).font(.title3.weight(.semibold))
+                Text(title).font(.title3.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
             }
-            if let p = problem {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(p.title).font(.headline)
-                    Text(p.body).fixedSize(horizontal: false, vertical: true)
+            // The buttons stay in their own area below; only what is above them scrolls.
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        if let p = problem {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(p.title).font(.headline)
+                                Text(p.body).textSelection(.enabled)
+                            }
+                            .font(.callout)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(10)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                        }
+                        content
+                    }
+                    // Room for focus rings, which the scroll view would otherwise clip.
+                    .padding(4)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { contentHeight = $0 }
+                    .id("top")
                 }
-                .font(.callout)
-                .padding(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.red.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(height: min(contentHeight, maxContentHeight))
+                .padding(-4)
+                .onChange(of: problem?.body) { if problem != nil { proxy.scrollTo("top", anchor: .top) } }
             }
-            content
+            if contentHeight > maxContentHeight { Divider() }
+            footer
         }
         .padding(22)
         .frame(width: 520)
@@ -70,6 +96,81 @@ struct AddMailboxSheet: View {
             }
         }
         .task(id: stepKey) { await watch() }
+    }
+
+    // MARK: Buttons
+
+    @ViewBuilder private var footer: some View {
+        HStack(spacing: 8) {
+            switch step {
+            case .email:
+                Spacer()
+                cancelButton
+                if let p = provider {
+                    Button {
+                        Task { await discover(prefer: p.prefer) }
+                    } label: {
+                        HStack(spacing: 6) {
+                            if busy { ProgressView().controlSize(.small) }
+                            Text(p == .google ? "Sign in with Google" : p == .microsoft ? "Sign in with Microsoft" : "Continue")
+                        }
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(busy || email.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            case .method, .device:
+                Spacer()
+                cancelButton
+            case .browser(let d, _):
+                Button("Open the Sign-in Page Again") { Task { await choose(d, .oauth) } }.disabled(busy)
+                Spacer()
+                cancelButton
+            case .password(let d):
+                Spacer()
+                cancelButton
+                Button {
+                    Task { await submitPassword(d) }
+                } label: {
+                    HStack(spacing: 6) {
+                        if busy { ProgressView().controlSize(.small) }
+                        Text(busy ? "Checking the connection…" : "Connect")
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(busy || password.isEmpty || !imap.isComplete || !smtp.isComplete)
+            case .token(let d):
+                Spacer()
+                cancelButton
+                Button {
+                    Task { await submitToken(d) }
+                } label: {
+                    HStack(spacing: 6) {
+                        if busy { ProgressView().controlSize(.small) }
+                        Text("Connect")
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(busy || token.isEmpty || sessionUrl.isEmpty)
+            case .done:
+                if reconnectId == nil {
+                    Button("Add Another") { startOver() }
+                }
+                Spacer()
+                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+            }
+        }
+    }
+
+    private var cancelButton: some View {
+        Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+    }
+
+    /// A field under its label: long labels (German) wrap instead of being cut off.
+    private func field(_ label: Text, @ViewBuilder _ content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            label.fixedSize(horizontal: false, vertical: true)
+            content().textFieldStyle(.roundedBorder).labelsHidden()
+        }
     }
 
     private var stepKey: String {
@@ -138,6 +239,7 @@ struct AddMailboxSheet: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(p.name).font(.headline)
                                 Text(p.examples).font(.caption).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer()
                         }
@@ -149,29 +251,14 @@ struct AddMailboxSheet: View {
                     .buttonStyle(.plain)
                 }
             }
-            HStack { Spacer(); Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction) }
         }
     }
 
     private func emailStep(_ p: AccountsProviderPick) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        field(Text(p.field)) {
             TextField(p.field, text: $email, prompt: Text(p.placeholder))
                 .textContentType(.emailAddress)
                 .onSubmit { Task { await discover(prefer: p.prefer) } }
-            HStack {
-                Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button {
-                    Task { await discover(prefer: p.prefer) }
-                } label: {
-                    HStack(spacing: 6) {
-                        if busy { ProgressView().controlSize(.small) }
-                        Text(p == .google ? "Sign in with Google" : p == .microsoft ? "Sign in with Microsoft" : "Continue")
-                    }
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(busy || email.trimmingCharacters(in: .whitespaces).isEmpty)
-            }
         }
     }
 
@@ -182,7 +269,7 @@ struct AddMailboxSheet: View {
                 Button { Task { await choose(d, m) } } label: {
                     HStack {
                         Image(systemName: m == .password || m == .token ? "key.fill" : "person.badge.shield.checkmark.fill").frame(width: 24)
-                        Text(d.label(for: m))
+                        Text(d.label(for: m)).fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         if i == 0 { SettingsChip(text: String(localized: "Recommended"), tint: .brand) }
                         Image(systemName: "chevron.right").foregroundStyle(.tertiary)
@@ -194,69 +281,50 @@ struct AddMailboxSheet: View {
                 .buttonStyle(.plain)
                 .disabled(busy)
             }
-            HStack { Spacer(); Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction) }
         }
     }
 
     private func passwordStep(_ d: AccountsDiscoverResult) -> some View {
-        Form {
+        VStack(alignment: .leading, spacing: 12) {
             if let h = d.help {
-                Section {
-                    Text(h).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    if let s = d.appPasswordUrl, let url = URL(string: s) {
-                        Button { NSWorkspace.shared.open(url) } label: { Label("Create an App Password", systemImage: "arrow.up.forward.app") }
-                    }
-                    if d.providerLabel == "iCloud", let guide = URL(string: "https://docs.posternmail.app/providers/icloud/") {
-                        Link("Step-by-step guide", destination: guide)
-                    }
+                Text(h).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if let s = d.appPasswordUrl, let url = URL(string: s) {
+                    Button { NSWorkspace.shared.open(url) } label: { Label("Create an App Password", systemImage: "arrow.up.forward.app") }
+                }
+                if d.providerLabel == "iCloud", let guide = URL(string: "https://docs.posternmail.app/providers/icloud/") {
+                    Link("Step-by-step guide", destination: guide)
                 }
             }
-            Section {
+            field(d.appPasswordUrl != nil ? Text("App password") : Text("Password")) {
                 SecureField(d.appPasswordUrl != nil ? "App password" : "Password", text: $password)
+            }
+            field(Text("Your name on outgoing mail")) {
                 TextField("Your name on outgoing mail", text: $displayName, prompt: Text("Optional"))
             }
-            Section(isExpanded: $advanced) {
-                TextField("Username", text: $username)
-                serverFields(String(localized: "Incoming (IMAP)"), $imap)
-                serverFields(String(localized: "Outgoing (SMTP)"), $smtp)
-            } header: {
-                Text("Server settings")
-            }
-        }
-        .formStyle(.grouped)
-        .scrollDisabled(true)
-        .frame(height: advanced ? 400 : 220)
-        .safeAreaInset(edge: .bottom) {
-            HStack {
-                Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button {
-                    Task { await submitPassword(d) }
-                } label: {
-                    HStack(spacing: 6) {
-                        if busy { ProgressView().controlSize(.small) }
-                        Text(busy ? "Checking the connection…" : "Connect")
-                    }
+            DisclosureGroup(isExpanded: $advanced) {
+                VStack(alignment: .leading, spacing: 10) {
+                    field(Text("Username")) { TextField("Username", text: $username) }
+                    serverFields(Text("Incoming (IMAP)"), $imap)
+                    serverFields(Text("Outgoing (SMTP)"), $smtp)
                 }
-                .keyboardShortcut(.defaultAction)
-                .disabled(busy || password.isEmpty || !imap.isComplete || !smtp.isComplete)
+                .padding(.top, 8)
+            } label: {
+                Text("Server settings").onTapGesture { advanced.toggle() }
             }
-            .padding(.top, 8)
         }
     }
 
-    private func serverFields(_ label: String, _ v: Binding<AccountsServerConfig>) -> some View {
-        LabeledContent(label) {
+    private func serverFields(_ label: Text, _ v: Binding<AccountsServerConfig>) -> some View {
+        field(label) {
             HStack(spacing: 6) {
-                TextField("Host", text: v.host, prompt: Text("imap.example.com")).labelsHidden()
-                TextField("Port", value: v.port, format: .number.grouping(.never)).labelsHidden().frame(width: 60)
+                TextField("Host", text: v.host, prompt: Text("imap.example.com"))
+                TextField("Port", value: v.port, format: .number.grouping(.never)).frame(width: 60)
                 Picker("Security", selection: v.security) {
                     Text("SSL/TLS").tag(AccountsServerConfig.Security.tls)
                     Text("STARTTLS").tag(AccountsServerConfig.Security.starttls)
                     Text("None").tag(AccountsServerConfig.Security.none)
                 }
-                .labelsHidden()
-                .frame(width: 100)
+                .fixedSize()
             }
         }
     }
@@ -267,24 +335,15 @@ struct AddMailboxSheet: View {
             if let s = d.appPasswordUrl, let url = URL(string: s) {
                 Button { NSWorkspace.shared.open(url) } label: { Label("Create a Token", systemImage: "arrow.up.forward.app") }
             }
-            SecureField("API token", text: $token)
-            TextField("Your name on outgoing mail", text: $displayName, prompt: Text("Optional"))
-            DisclosureGroup("Server address", isExpanded: $advanced) {
-                TextField("Server address (JMAP session URL)", text: $sessionUrl, prompt: Text("https://api.fastmail.com/jmap/session"))
+            field(Text("API token")) { SecureField("API token", text: $token) }
+            field(Text("Your name on outgoing mail")) {
+                TextField("Your name on outgoing mail", text: $displayName, prompt: Text("Optional"))
             }
-            HStack {
-                Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button {
-                    Task { await submitToken(d) }
-                } label: {
-                    HStack(spacing: 6) {
-                        if busy { ProgressView().controlSize(.small) }
-                        Text("Connect")
-                    }
+            DisclosureGroup("Server address", isExpanded: $advanced) {
+                field(Text("Server address (JMAP session URL)")) {
+                    TextField("Server address (JMAP session URL)", text: $sessionUrl, prompt: Text("https://api.fastmail.com/jmap/session"))
                 }
-                .keyboardShortcut(.defaultAction)
-                .disabled(busy || token.isEmpty || sessionUrl.isEmpty)
+                .padding(.top, 8)
             }
         }
     }
@@ -297,11 +356,6 @@ struct AddMailboxSheet: View {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
                 Text("Waiting for your browser…").foregroundStyle(.secondary)
-            }
-            HStack {
-                Button("Open the Sign-in Page Again") { Task { await choose(d, .oauth) } }.disabled(busy)
-                Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
             }
         }
     }
@@ -330,7 +384,6 @@ struct AddMailboxSheet: View {
                     Text("Waiting for you to finish on Microsoft's site…").foregroundStyle(.secondary)
                 }
             }
-            HStack { Spacer(); Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction) }
         }
     }
 
@@ -340,18 +393,13 @@ struct AddMailboxSheet: View {
         return VStack(alignment: .leading, spacing: 12) {
             Label("\(mb?.email ?? String(localized: "Your mailbox")) is connected", systemImage: "checkmark.circle.fill")
                 .font(.headline).foregroundStyle(.green)
+                .fixedSize(horizontal: false, vertical: true)
             Text(done ? "All caught up. New mail arrives here and on your other devices." : "Your mail is downloading. You can start now; older messages keep arriving.")
                 .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             ProgressView(value: done ? 1 : min(max(mb?.backfillProgress ?? 0, 0), 1))
             Text(done ? "Up to date" : "\(Int(((mb?.backfillProgress ?? 0) * 100).rounded()))% downloaded")
                 .font(.caption).foregroundStyle(.secondary).monospacedDigit()
-            HStack {
-                if reconnectId == nil {
-                    Button("Add Another") { startOver() }
-                }
-                Spacer()
-                Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
-            }
         }
     }
 

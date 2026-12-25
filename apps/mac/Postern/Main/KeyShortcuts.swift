@@ -209,7 +209,7 @@ struct CommandPalette: View {
         for d in SettingsShortcuts.defs(in: set) where !skip.contains(d.id) {
             if d.id.hasPrefix("thread."), !hasThread, !["thread.reply", "thread.replyAll", "thread.forward"].contains(d.id) { continue }
             if ["thread.reply", "thread.replyAll", "thread.forward"].contains(d.id), model.detail == nil { continue }
-            out.append(Item(id: d.id, title: d.label, group: d.group, symbol: symbol(d.id), keys: keys[d.id] ?? "") {
+            out.append(Item(id: d.id, title: d.label, group: SettingsShortcuts.groupTitle(d.group), symbol: symbol(d.id), keys: keys[d.id] ?? "") {
                 ShortcutAction.perform(d.id, model: model)
             })
         }
@@ -249,7 +249,7 @@ struct CommandPalette: View {
             out.append(Item(id: "s:\(s.id)", title: String(localized: "Go to Space \(s.name)"), group: String(localized: "Spaces"), symbol: "circle.grid.2x2") { model.go(to: .space(s.id)) })
         }
         out += moreItems(hasThread: hasThread)
-        out.append(Item(id: "check", title: String(localized: "Check for New Mail"), group: "App", symbol: "arrow.clockwise") { Task { await model.refresh() } })
+        out.append(Item(id: "check", title: String(localized: "Check for New Mail"), group: String(localized: "App"), symbol: "arrow.clockwise") { Task { await model.refresh() } })
         return out
     }
 
@@ -258,7 +258,7 @@ struct CommandPalette: View {
     private func moreItems(hasThread: Bool) -> [Item] {
         let store = model.store
         let go = String(localized: "Go to")
-        let app = "App"
+        let app = String(localized: "App")
         var out: [Item] = []
         if hasThread {
             out.append(Item(id: "select.none", title: String(localized: "Clear Selection"), group: String(localized: "Navigation"), symbol: "circle.slash") { model.selection = [] })

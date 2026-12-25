@@ -153,8 +153,8 @@ A conversation row shows the sender (and how many messages it holds), the subjec
 words, up to two tags and small icons: crown for a VIP sender, pin, muted, follow-up set,
 attachment, star. Snoozed conversations show the time they come back instead of the date.
 
-You can color a conversation's whole row: open its context menu (right-click, or press and hold),
-choose **Color** and pick one of seven colors. **No color** takes it off again. A
+You can color a conversation's whole row: open its context menu (right-click, or press and hold;
+in the web app the **More** menu), choose **Color** and pick one of seven colors. **No color** takes it off again. A
 [rule](../rules/steps.md#color) can do it for you, for example red for one customer and green for
 invoices. The color syncs to all your apps.
 

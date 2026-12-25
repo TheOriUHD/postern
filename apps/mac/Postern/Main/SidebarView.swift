@@ -177,13 +177,13 @@ struct SidebarView: View {
     @ViewBuilder
     private func mailboxRow(_ mb: Mailbox) -> some View {
         let tree = folderNodes(mb.id)
-        let label = MailboxLabel(mailbox: mb)
+        let label = MailboxLabel(mailbox: mb, store: store)
             .badge(store.counts.mailboxes[mb.id] ?? 0)
             .tag(SidebarItem.mailbox(mb.id))
             .modifier(ThreadDropTarget(model: model, action: { ids in model.moveToInbox(ids, of: mb) },
                                        folderAction: { id in model.nest(folder: id, into: nil) }))
             .contextMenu { MailboxFolderMenu(model: model, mailbox: mb) }
-            .help(mb.status == .authError ? (mb.statusMessage ?? String(localized: "This mailbox needs you to sign in again on your Hub.")) : sharedHelp(mb))
+            .help(mb.hasTrouble ? mb.troubleReason : sharedHelp(mb))
         if tree.isEmpty {
             label
         } else {
@@ -285,25 +285,95 @@ struct FolderNode: Identifiable, Hashable {
 
 struct MailboxLabel: View {
     let mailbox: Mailbox
+    let store: MailStore
+    @State private var explaining = false
 
     var body: some View {
         Label {
-            Text(mailbox.title)
-                .lineLimit(1)
-                .truncationMode(.middle)
-        } icon: {
-            ZStack(alignment: .bottomTrailing) {
-                Image(systemName: "tray.fill")
-                    .foregroundStyle(mailbox.swiftColor)
-                if mailbox.status == .authError || mailbox.status == .degraded {
-                    Image(systemName: "exclamationmark.circle.fill")
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(.white, mailbox.status == .authError ? .red : .orange)
-                        .font(.system(size: 8, weight: .bold))
-                        .offset(x: 3, y: 3)
+            HStack(spacing: 4) {
+                Text(mailbox.title)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                if mailbox.hasTrouble {
+                    Spacer(minLength: 0)
+                    mark
                 }
             }
+        } icon: {
+            Image(systemName: "tray.fill")
+                .foregroundStyle(mailbox.swiftColor)
         }
+    }
+
+    /// Something is wrong with this mailbox; a click says what, and what to do.
+    private var mark: some View {
+        Button {
+            explaining = true
+        } label: {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(mailbox.status == .authError ? Color.red : Color.orange)
+                .imageScale(.medium)
+                .frame(width: 20, height: 18)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(mailbox.troubleReason)
+        .accessibilityLabel(Text("\(mailbox.troubleTitle): \(mailbox.title)"))
+        .accessibilityHint(Text("Shows what is wrong"))
+        .popover(isPresented: $explaining, arrowEdge: .trailing) {
+            MailboxTroubleView(mailboxes: [mailbox], store: store) { explaining = false }
+        }
+    }
+}
+
+/// What is wrong with one or several mailboxes, and the button that helps.
+struct MailboxTroubleView: View {
+    let mailboxes: [Mailbox]
+    let store: MailStore
+    let done: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ForEach(mailboxes) { mb in
+                VStack(alignment: .leading, spacing: 6) {
+                    Label(mb.troubleTitle, systemImage: "exclamationmark.triangle.fill")
+                        .font(.headline)
+                        .symbolRenderingMode(.multicolor)
+                    Text(mb.email).font(.callout).foregroundStyle(.secondary)
+                    Text(mb.troubleReason)
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                    if let via = mb.sharedVia {
+                        Text("Shared · via \(store.mailbox(via)?.email ?? via)").font(.callout).foregroundStyle(.secondary)
+                    }
+                    // Side by side if the words are short enough, else one below the other.
+                    ViewThatFits(in: .horizontal) {
+                        HStack { actions(mb) }
+                        VStack(alignment: .leading) { actions(mb) }
+                    }
+                    .padding(.top, 2)
+                }
+                if mb.id != mailboxes.last?.id { Divider() }
+            }
+        }
+        .padding(16)
+        // Opened from a sidebar row, which would cut every line to one.
+        .lineLimit(nil)
+        .frame(width: 320, alignment: .leading)
+    }
+
+    @ViewBuilder private func actions(_ mb: Mailbox) -> some View {
+        if mb.status == .authError && mb.sharedVia == nil {
+            Button("Sign In Again…") { open(mb, reconnect: true) }.buttonStyle(.borderedProminent).fixedSize()
+        }
+        Button("Mailbox Settings…") { open(mb, reconnect: false) }.fixedSize()
+    }
+
+    private func open(_ mb: Mailbox, reconnect: Bool) {
+        done()
+        SettingsPane.reconnectRequested = reconnect ? mb.id : nil
+        SettingsPane.open(.mailboxes)
     }
 }
 
@@ -363,23 +433,44 @@ struct SpaceIcon: View {
 /// One quiet line at the foot of the sidebar: what the mail is doing, if anything worth saying.
 struct SyncStatusFooter: View {
     let store: MailStore
+    @State private var explaining = false
 
     var body: some View {
         if let (text, symbol, tint) = status {
             HStack(spacing: 6) {
                 Image(systemName: symbol).foregroundStyle(tint)
-                Text(text).lineLimit(1)
+                Text(text).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
             .font(.callout)
             .foregroundStyle(.secondary)
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
+            // The list scrolls underneath.
+            .background(.bar)
             .contentShape(Rectangle())
-            // Locked: the line brings the unlock prompt back.
-            .onTapGesture { if store.locked { store.unlockPromptHidden = false } }
-            .accessibilityAddTraits(store.locked ? .isButton : [])
+            // Locked: the line brings the unlock prompt back. A mailbox in trouble: it says why.
+            .onTapGesture { tapped() }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(store.locked || showsTrouble ? .isButton : [])
+            .accessibilityAction { tapped() }
+            .help(showsTrouble ? String(localized: "Shows what is wrong") : "")
+            .popover(isPresented: $explaining, arrowEdge: .trailing) {
+                MailboxTroubleView(mailboxes: troubled, store: store) { explaining = false }
+            }
         }
+    }
+
+    private func tapped() {
+        if store.locked { store.unlockPromptHidden = false } else if showsTrouble { explaining = true }
+    }
+
+    private var showsTrouble: Bool { !store.locked && store.connection != .offline && !troubled.isEmpty }
+
+    /// The mailboxes to sign in again, else those that can't get mail right now.
+    private var troubled: [Mailbox] {
+        let auth = store.mailboxes.filter { $0.status == .authError }
+        return auth.isEmpty ? store.mailboxes.filter { $0.status == .degraded } : auth
     }
 
     private var status: (String, String, Color)? {
@@ -389,9 +480,11 @@ struct SyncStatusFooter: View {
         if store.connection == .offline {
             return (String(localized: "Mail engine not connected"), "bolt.horizontal.circle", .orange)
         }
-        let reconnect = store.mailboxes.filter { $0.status == .authError }.count
-        if reconnect > 0 {
-            return (String(localized: "\(reconnect) mailbox needs signing in"), "exclamationmark.triangle.fill", .red)
+        if let first = troubled.first {
+            if first.status == .authError {
+                return (String(localized: "\(troubled.count) mailbox needs signing in"), "exclamationmark.triangle.fill", .red)
+            }
+            return (String(localized: "\(troubled.count) mailbox has trouble getting mail"), "exclamationmark.triangle.fill", .orange)
         }
         let loading = store.mailboxes.filter { $0.status == .backfilling || $0.status == .connecting }
         if !loading.isEmpty {

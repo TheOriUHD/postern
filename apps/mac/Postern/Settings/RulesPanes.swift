@@ -317,6 +317,7 @@ struct SettingsMessage: LocalizedError {
 /// Activity tab of a rule's window (`ruleId` set).
 struct RuleActivityPane: View {
     var ruleId: ID?
+    @Environment(AppSession.self) private var session
     @Environment(SettingsStore.self) private var store
     @State private var items: SettingsLoad<[RuleActivity]> = .loading
     @State private var next: String?
@@ -389,13 +390,13 @@ struct RuleActivityPane: View {
             Image(systemName: icon(a.outcome)).foregroundStyle(tone(a.outcome)).frame(width: 18)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(a.summary).fontWeight(.medium).strikethrough(a.undoneAt != nil)
+                    Text(RuleWords.activitySummary(a.summary) { id in session.store?.tag(id)?.name }).fontWeight(.medium).strikethrough(a.undoneAt != nil)
                     SettingsChip(text: a.outcome.label, tint: tone(a.outcome))
                     if a.mode == .test && a.outcome != .simulated { SettingsChip(text: String(localized: "Test")) }
                 }
                 Text("\(a.subject.isEmpty ? String(localized: "(no subject)") : a.subject) · from \(a.from) · \(a.ruleName)")
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                if let d = a.detail, !d.isEmpty { Text(d).font(.caption).foregroundStyle(a.outcome == .failed ? .red : .secondary) }
+                if let d = a.detail, !d.isEmpty { Text(RuleWords.activityDetail(d)).font(.caption).foregroundStyle(a.outcome == .failed ? .red : .secondary) }
                 if let u = a.undoneAt { Text("Undone \(SettingsDate.relative(u))").font(.caption).foregroundStyle(.secondary) }
             }
             Spacer()
@@ -461,7 +462,7 @@ struct RuleActivityPane: View {
             do {
                 let n = try await store.api.undoRuleActivity(a.id)
                 replace(n)
-                note = String(localized: "Undone: \(a.summary)")
+                note = String(localized: "Undone: \(RuleWords.activitySummary(a.summary))")
             } catch {
                 let f = RuleWords.undoFailure(error)
                 if f.final { var x = a; x.undoable = false; replace(x) }
@@ -550,7 +551,7 @@ struct CapturedMailPane: View {
                 }
                 Text("\(c.from.name?.isEmpty == false ? c.from.name! : c.from.email) · \(mailboxEmail(store, c.mailboxId))\(c.ruleName.map { " · \($0)" } ?? "")")
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                Text(c.expiresAt.map { "Kept until \(SettingsDate.short($0))" } ?? "Kept until you delete it").font(.caption).foregroundStyle(.tertiary)
+                Text(c.expiresAt.map { String(localized: "Kept until \(SettingsDate.short($0))") } ?? String(localized: "Kept until you delete it")).font(.caption).foregroundStyle(.tertiary)
             }
             Spacer()
             Text(c.createdAt.map { MailDate.short($0) } ?? "").font(.caption).foregroundStyle(.secondary)
@@ -607,7 +608,7 @@ private struct CapturedReader: View {
             case .loaded(let d):
                 Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 4) {
                     GridRow { Text("From").foregroundStyle(.secondary); Text(addr(d.item.from)) }
-                    if !d.to.isEmpty { GridRow { Text("To").foregroundStyle(.secondary); Text(d.to.map(addr).joined(separator: ", ")) } }
+                    if !d.to.isEmpty { GridRow { Text(String(localized: "field.to", defaultValue: "To")).foregroundStyle(.secondary); Text(d.to.map(addr).joined(separator: ", ")) } }
                     if !d.cc.isEmpty { GridRow { Text("Cc").foregroundStyle(.secondary); Text(d.cc.map(addr).joined(separator: ", ")) } }
                     if let r = d.item.receivedAt { GridRow { Text("Received").foregroundStyle(.secondary); Text(SettingsDate.short(r)) } }
                     GridRow { Text("Mailbox").foregroundStyle(.secondary); Text(mailboxEmail(store, d.item.mailboxId)) }

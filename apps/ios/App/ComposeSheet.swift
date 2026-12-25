@@ -41,6 +41,10 @@ struct ComposeSheet: View {
     /// "Schedule Send" was tapped in the sheet.
     @State private var scheduleNow = false
 
+    /// One line of the header rows: label, chips, address and pill share it.
+    @ScaledMetric(relativeTo: .body) private var lineHeight: CGFloat = 32
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     enum Field: Hashable { case to, cc, bcc, subject, body }
     enum Scheduling: String, Identifiable { case sendLater, followUp; var id: String { rawValue } }
 
@@ -53,7 +57,7 @@ struct ComposeSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    RecipientField(label: "To", store: mail.store, addresses: $model.to, text: $model.typedTo, commit: { model.commit(\.typedTo, into: \.to) }, focus: $addressFocus, field: .to, external: external) {
+                    RecipientField(label: String(localized: "field.to", defaultValue: "To"), store: mail.store, addresses: $model.to, text: $model.typedTo, commit: { model.commit(\.typedTo, into: \.to) }, focus: $addressFocus, field: .to, external: external) {
                         if !showCc && model.cc.isEmpty && model.bcc.isEmpty {
                             Button("Cc/Bcc") { showCc = true }.font(.subheadline)
                         }
@@ -66,7 +70,8 @@ struct ComposeSheet: View {
                     from
                     TextField("Subject", text: $model.subject)
                         .focused($focus, equals: .subject)
-                        .padding(.vertical, 12)
+                        .frame(minHeight: lineHeight)
+                        .padding(.vertical, 10)
                     Divider()
                     notices
                     BodyInput(editor: editor, wantsFocus: addressFocus == .body)
@@ -346,43 +351,52 @@ struct ComposeSheet: View {
 
     private var from: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("From").foregroundStyle(.secondary)
-                Menu {
-                    ForEach(Array(model.identitiesByMailbox.enumerated()), id: \.offset) { _, group in
-                        ForEach(group.identities) { i in
-                            Button {
-                                model.chooseIdentity(i.id)
-                            } label: {
-                                if i.id == model.identityId {
-                                    Label(i.name.isEmpty ? i.email : i.name, systemImage: "checkmark")
-                                } else if i.id == model.smartFromHint?.id {
-                                    Label(i.name.isEmpty ? i.email : i.name, systemImage: "lightbulb")
-                                } else {
-                                    Text(i.name.isEmpty ? i.email : i.name)
+            // Side by side, or the pill below when the text is very large.
+            let row = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+            row {
+                HStack(spacing: 8) {
+                    Text("From").foregroundStyle(.secondary)
+                    Menu {
+                        ForEach(Array(model.identitiesByMailbox.enumerated()), id: \.offset) { _, group in
+                            ForEach(group.identities) { i in
+                                Button {
+                                    model.chooseIdentity(i.id)
+                                } label: {
+                                    if i.id == model.identityId {
+                                        Label(i.name.isEmpty ? i.email : i.name, systemImage: "checkmark")
+                                    } else if i.id == model.smartFromHint?.id {
+                                        Label(i.name.isEmpty ? i.email : i.name, systemImage: "lightbulb")
+                                    } else {
+                                        Text(i.name.isEmpty ? i.email : i.name)
+                                    }
+                                    // The menu's second line.
+                                    Text(i.id == model.smartFromHint?.id ? String(localized: "\(i.email) · Suggested") : i.isOnBehalf ? String(localized: "\(i.email) (on behalf)") : i.email)
                                 }
-                                // The menu's second line.
-                                Text(i.id == model.smartFromHint?.id ? String(localized: "\(i.email) · Suggested") : i.isOnBehalf ? String(localized: "\(i.email) (on behalf)") : i.email)
                             }
                         }
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        if let mb = model.identity.flatMap({ mail.store.mailbox($0.mailboxId) }), mail.store.mailboxes.count > 1 {
-                            Circle().fill(Color(hex: mb.color)).frame(width: 8, height: 8)
+                    } label: {
+                        HStack(spacing: 6) {
+                            if let mb = model.identity.flatMap({ mail.store.mailbox($0.mailboxId) }), mail.store.mailboxes.count > 1 {
+                                Circle().fill(Color(hex: mb.color)).frame(width: 8, height: 8)
+                            }
+                            if let i = model.identity {
+                                // The very large text sizes need a line for each.
+                                let text = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout(spacing: 6))
+                                text {
+                                    Text(i.name.isEmpty ? i.email : i.name).foregroundStyle(.primary).lineLimit(1)
+                                    if !i.name.isEmpty { Text(i.email).foregroundStyle(.secondary).lineLimit(1) }
+                                }
+                            } else {
+                                Text("Choose")
+                            }
+                            Image(systemName: "chevron.up.chevron.down").font(.caption2)
                         }
-                        if let i = model.identity {
-                            Text(i.name.isEmpty ? i.email : i.name).foregroundStyle(.primary).lineLimit(1)
-                            if !i.name.isEmpty { Text(i.email).foregroundStyle(.secondary).lineLimit(1) }
-                        } else {
-                            Text("Choose")
-                        }
-                        Image(systemName: "chevron.up.chevron.down").font(.caption2)
                     }
+                    .accessibilityLabel("From")
+                    .accessibilityValue(model.identity?.label ?? "")
                 }
-                .accessibilityLabel("From")
-                .accessibilityValue(model.identity?.label ?? "")
-                Spacer(minLength: 0)
+                .frame(minHeight: lineHeight)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 if model.offersSigning {
                     Toggle("Signed", systemImage: model.isSigned ? "checkmark.seal.fill" : "seal", isOn: $model.isSigned)
                         .toggleStyle(.button)
@@ -394,7 +408,8 @@ struct ComposeSheet: View {
                         .accessibilityIdentifier("compose.signed")
                 }
             }
-            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 10)
             if let hint = model.smartFromHint {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: "lightbulb")
@@ -709,11 +724,13 @@ private struct RecipientField<Accessory: View>: View {
     @ViewBuilder let accessory: () -> Accessory
 
     @State private var suggestions: [Address] = []
+    @ScaledMetric(relativeTo: .body) private var lineHeight: CGFloat = 32
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(label).foregroundStyle(.secondary)
+            // Every part is one line high, so the label lines up with the first chip.
+            HStack(alignment: .top, spacing: 8) {
+                Text(label).foregroundStyle(.secondary).frame(minHeight: lineHeight)
                 Flow(spacing: 6) {
                     ForEach(addresses, id: \.email) { a in
                         // Tap to edit; hold for the rest.
@@ -723,6 +740,7 @@ private struct RecipientField<Accessory: View>: View {
                                  symbol: outside ? "building.2" : nil)
                         }
                         .buttonStyle(.plain)
+                        .frame(height: lineHeight)
                         .contextMenu {
                             Text(a.email)
                             Button("Edit", systemImage: "pencil") { edit(a) }
@@ -746,12 +764,12 @@ private struct RecipientField<Accessory: View>: View {
                                      }
                                  })
                         // Folds away once there are addresses and you've moved on.
-                        .frame(width: typing ? 160 : 1)
+                        .frame(width: typing ? 160 : 1, height: lineHeight)
                 }
                 Spacer(minLength: 0)
-                accessory()
+                accessory().frame(minHeight: lineHeight)
             }
-            .padding(.vertical, 12)
+            .padding(.vertical, 10)
             .contentShape(.rect)
             .onTapGesture { focus = field }
             if focus == field {

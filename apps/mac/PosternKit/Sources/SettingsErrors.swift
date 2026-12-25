@@ -40,6 +40,12 @@ public enum SettingsErrorText {
 
     nonisolated(unsafe) private static let technical = /failed to fetch|load failed|networkerror|request failed|^http \d|^\w*error\b|^typeerror|unexpected token|is not a function|undefined|null\b|[{}<>]|\b[45]\d\d\b|^\w+_\w+$|i\/o timeout|econn|dial tcp|^imap:|^smtp:/.ignoresCase()
 
+    /// The message itself unless it is empty or plainly technical (of any length).
+    static func plain(_ message: String) -> String? {
+        let m = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        return m.isEmpty || m.contains(technical) ? nil : m
+    }
+
     /// A message fit to show as is: a sentence, not a stack trace or status code. Otherwise nil.
     public static func readable(_ message: String?) -> String? {
         let m = (message ?? "").trimmingCharacters(in: .whitespacesAndNewlines)

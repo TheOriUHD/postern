@@ -62,7 +62,7 @@ public enum SettingsShortcuts {
         Def(id: "select.all", label: String(localized: "Select all"), group: "Navigation", keys: "mod+a", outlook: ["mod+a"]),
         // A Mac's ⌫ deletes in Outlook for Mac; only E archives there.
         Def(id: "thread.archive", label: String(localized: "Archive"), group: "Conversation", keys: "e", outlook: ["e"]),
-        Def(id: "thread.trash", label: "Move to Trash", group: "Conversation", keys: "#", outlook: ["backspace", "delete"]),
+        Def(id: "thread.trash", label: String(localized: "Move to Trash"), group: "Conversation", keys: "#", outlook: ["backspace", "delete"]),
         Def(id: "thread.deleteForever", label: String(localized: "Delete forever (Trash and Spam)"), group: "Conversation", keys: "",
             outlook: ["shift+backspace", "shift+delete"], outlookOnly: true),
         Def(id: "thread.spam", label: String(localized: "Report spam"), group: "Conversation", keys: "!"),

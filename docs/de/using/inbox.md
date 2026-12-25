@@ -168,7 +168,7 @@ stummgeschaltet, Nachfassen gesetzt, Anhang, Stern. Zurückgestellte Unterhaltun
 des Datums die Zeit, zu der sie zurückkommen.
 
 Du kannst die ganze Zeile einer Unterhaltung einfärben: Öffne ihr Kontextmenü (Rechtsklick oder
-gedrückt halten), wähle **Farbe** und eine der sieben Farben. **Keine Farbe** entfernt sie wieder.
+gedrückt halten), wähle **Farbe** (in der Web-App im Menü **Mehr** unter **Einfärben**) und eine der sieben Farben. **Keine Farbe** entfernt sie wieder.
 Eine [Regel](../rules/steps.md#einfärben) kann das für dich übernehmen, zum Beispiel Rot für einen
 bestimmten Kunden und Grün für Rechnungen. Die Farbe erscheint in allen deinen Apps.
 

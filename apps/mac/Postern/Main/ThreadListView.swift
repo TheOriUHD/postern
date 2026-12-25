@@ -212,9 +212,12 @@ struct ThreadListView: View {
             HoverRow(model: model, thread: t) {
                 ThreadRow(thread: t, store: model.store, density: density, avatars: settings.showAvatars, showMailbox: multipleMailboxes,
                           highlight: model.activeSearch, previewLines: settings.previewLines, listPower: model.hasListPower,
-                          showsSize: model.list.query.effectiveSort == .size)
+                          showsSize: model.list.query.effectiveSort == .size,
+                          selected: model.selection.contains(key))
             }
             .tag(key)
+            // A selected row keeps the system's highlight; its colour shows as a swatch.
+            .listRowBackground(t.color.flatMap { model.selection.contains(key) ? nil : RowTint(color: $0) })
             .overlay {
                 if model.markingCursor == key {
                     RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accentColor, lineWidth: 2)
@@ -560,6 +563,8 @@ struct ThreadRow: View {
     var listPower = false
     /// Sorted by size: the size takes the date's place.
     var showsSize = false
+    /// Part of the selection: the row's colour moves from the background into a swatch.
+    var selected = false
 
     static func minHeight(_ d: ListDensity) -> CGFloat {
         switch d {
@@ -688,6 +693,7 @@ struct ThreadRow: View {
 
     private var icons: some View {
         HStack(spacing: 3) {
+            if selected, let color = thread.color { swatch(color) }
             if thread.pinned { Image(systemName: "pin.fill").foregroundStyle(.orange) }
             if thread.muted { Image(systemName: "bell.slash.fill").foregroundStyle(.secondary) }
             if thread.notifyReplies && !thread.muted {
@@ -708,6 +714,15 @@ struct ThreadRow: View {
         }
         .font(.system(size: 10))
         .imageScale(.small)
+    }
+
+    /// The row's colour on a selected row, ringed in white so blue on the blue highlight reads.
+    private func swatch(_ color: Int) -> some View {
+        RoundedRectangle(cornerRadius: 3)
+            .fill(Color(hex: FlagColors.hex(color)) ?? .gray)
+            .frame(width: 10, height: 10)
+            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(.white, lineWidth: 1.5))
+            .shadow(color: .black.opacity(0.25), radius: 0.5)
     }
 
     /// "Due Tue", red once overdue.
@@ -775,8 +790,22 @@ struct ThreadRow: View {
         if unread { parts.insert(String(localized: "Unread"), at: 0) }
         if thread.flagged { parts.append(listPower ? String(localized: "Flagged \(FlagColors.name(thread.flagColor))") : String(localized: "Starred")) }
         if listPower, thread.flagged, let due = thread.flagDueAt { parts.append(FlagDue.label(due)) }
+        if let color = thread.color { parts.append(String(localized: "Color: \(FlagColors.name(color))")) }
         if thread.hasAttachments { parts.append(String(localized: "Has attachments")) }
         return parts.joined(separator: ", ")
+    }
+}
+
+/// A coloured conversation's row: the whole row tinted, inset like the selection highlight.
+struct RowTint: View {
+    let color: Int
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 6)
+            .fill((Color(hex: FlagColors.hex(color)) ?? .gray).opacity(FlagColors.rowTintOpacity(color, dark: colorScheme == .dark)))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 0.5)
     }
 }
 
@@ -844,6 +873,7 @@ private struct EmptyListView: View {
                         ServerSearchSection(model: model, extras: extras) { threads in
                             ForEach(threads) { t in
                                 ThreadRow(thread: t, store: model.store, showMailbox: model.store.mailboxes.count > 1, highlight: s).tag(t.id)
+                                    .listRowBackground(t.color.map { RowTint(color: $0) })
                             }
                         }
                     }
@@ -899,7 +929,7 @@ private struct SplitPicker: View {
         Picker("Section", selection: $model.split) {
             Text("Everything").tag(String?.none)
             ForEach(ids, id: \.self) { id in
-                let name = splits.first { $0.id == id }?.name ?? id.capitalized
+                let name = splits.first { $0.id == id }?.displayName ?? Split.builtinName(id) ?? id.capitalized
                 let n = counts?.splits[id]?.unread ?? 0
                 Text(n > 0 ? "\(name) \(n)" : name).tag(String?.some(id))
             }

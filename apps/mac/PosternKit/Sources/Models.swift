@@ -452,6 +452,8 @@ public struct ThreadSummary: Decodable, Sendable, Hashable, Identifiable {
     public var sortKey: Date
     /// Flag colour 0–6 (FlagColors) while flagged, from Hubs with "listPower"; nil = red.
     public var flagColor: Int?
+    /// Row colour in the mail list, 0–6 (FlagColors), from Hubs with "threadColor". nil = none.
+    public var color: Int?
     /// Due date of the flag, if one was set.
     public var flagDueAt: Date?
     /// Bytes of all messages (of this message in message lists); nil from older Hubs.
@@ -490,7 +492,7 @@ public struct ThreadSummary: Decodable, Sendable, Hashable, Identifiable {
     enum CodingKeys: String, CodingKey {
         case id, subject, snippet, participants, lastFrom, messageCount, unreadCount, lastMessageAt, mailboxIds, folderIds, tagIds
         case flagged, hasAttachments, draftCount, inInbox, pinned, muted, notifyReplies, snoozedUntil, followUpAt, category, isVip, screened, sortKey
-        case flagColor, flagDueAt, size, messageId, sentAt, sentMessageId, sentSnippet
+        case color, flagColor, flagDueAt, size, messageId, sentAt, sentMessageId, sentSnippet
     }
 
     public init(from decoder: Decoder) throws {
@@ -520,6 +522,7 @@ public struct ThreadSummary: Decodable, Sendable, Hashable, Identifiable {
         screened = try c.bool(.screened)
         sortKey = try c.date(.sortKey) ?? lastMessageAt
         flagColor = (try? c.decodeIfPresent(Int.self, forKey: .flagColor)) ?? nil
+        color = ((try? c.decodeIfPresent(Int.self, forKey: .color)) ?? nil).flatMap { (0..<FlagColors.count).contains($0) ? $0 : nil }
         flagDueAt = (try? c.date(.flagDueAt)) ?? nil
         size = (try? c.decodeIfPresent(Int64.self, forKey: .size)) ?? nil
         let mid = try c.decodeIfPresent(String.self, forKey: .messageId)
@@ -1046,4 +1049,21 @@ public extension Message {
     /// hint (web shows it nowhere as a danger), so real warnings keep their weight. Every app
     /// uses this.
     var dangerWarnings: [SecurityWarning] { warnings.filter { $0.kind != SecurityWarning.firstTimeSender } }
+}
+
+// A mailbox that needs attention (the "!" in the mailbox lists, and what it says).
+public extension Mailbox {
+    var hasTrouble: Bool { status == .authError || status == .degraded }
+
+    var troubleTitle: String {
+        status == .authError ? String(localized: "Sign-in needed") : String(localized: "Trouble getting mail")
+    }
+
+    /// The Hub's sentence in the user's language, or our own.
+    var troubleReason: String {
+        if let m = statusMessage, !m.isEmpty { return m }
+        return status == .authError
+            ? String(localized: "The sign-in for this mailbox no longer works, so no new mail arrives. Sign in again to fix it.")
+            : String(localized: "Your Hub can't get new mail from this mailbox right now. It keeps trying on its own.")
+    }
 }

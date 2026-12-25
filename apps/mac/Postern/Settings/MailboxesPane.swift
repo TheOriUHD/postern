@@ -13,6 +13,12 @@ struct MailboxesPane: View {
     @State private var action = SettingsAction()
     @State private var notice: String?
 
+    private func takeReconnectRequest() {
+        guard let id = SettingsPane.reconnectRequested, let mb = store.mailboxes.first(where: { $0.id == id }) else { return }
+        SettingsPane.reconnectRequested = nil
+        reconnecting = mb
+    }
+
     var body: some View {
         Form {
             Section {
@@ -34,6 +40,10 @@ struct MailboxesPane: View {
             Button { adding = true } label: { Label("Add Mailbox…", systemImage: "plus") }
                 .help("Add a mailbox")
         }
+        // "Sign In Again" in the sidebar's warning lands here.
+        .onAppear { takeReconnectRequest() }
+        .onChange(of: store.mailboxes.map(\.id)) { takeReconnectRequest() }
+        .onReceive(NotificationCenter.default.publisher(for: SettingsPane.openRequest)) { _ in takeReconnectRequest() }
         .task {
             // Status and download progress change while the pane is open.
             while !Task.isCancelled {

@@ -75,7 +75,7 @@ struct RecipientField: View {
         switch identifier {
         case "compose.cc": String(localized: "Cc")
         case "compose.bcc": String(localized: "Bcc")
-        default: String(localized: "To")
+        default: String(localized: "field.to", defaultValue: "To")
         }
     }
 

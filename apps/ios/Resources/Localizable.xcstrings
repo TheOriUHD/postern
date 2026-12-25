@@ -1,12 +1,456 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Already in Trash" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schon im Papierkorb"
+          }
+        }
+      }
+    },
+    "Already replied to %@ in the last 24 hours" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In den letzten 24 Stunden schon an %@ geantwortet"
+          }
+        }
+      }
+    },
+    "Always notify" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immer benachrichtigen"
+          }
+        }
+      }
+    },
+    "Another rule already set the color" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine andere Regel hat schon eine Farbe gesetzt"
+          }
+        }
+      }
+    },
+    "Applies only when mail arrives" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gilt nur für neu eintreffende Mail"
+          }
+        }
+      }
+    },
+    "Call web address %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webadresse aufrufen: %@"
+          }
+        }
+      }
+    },
+    "Capture (keep on the Hub)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abfangen (auf dem Hub behalten)"
+          }
+        }
+      }
+    },
+    "Color removed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Farbe entfernt"
+          }
+        }
+      }
+    },
+    "Color: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Farbe: %@"
+          }
+        }
+      }
+    },
+    "Colored %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingefärbt: %@"
+          }
+        }
+      }
+    },
+    "Couldn't queue the action: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Aktion konnte nicht eingeplant werden: %@"
+          }
+        }
+      }
+    },
+    "Couldn't queue the reply: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Antwort konnte nicht eingeplant werden: %@"
+          }
+        }
+      }
+    },
+    "Couldn’t check for mail. Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach neuer Mail konnte nicht gesucht werden. Versuch es noch einmal."
+          }
+        }
+      }
+    },
+    "Don't notify" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht benachrichtigen"
+          }
+        }
+      }
+    },
+    "Enter a web address that starts with https://" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib eine Webadresse ein, die mit https:// beginnt"
+          }
+        }
+      }
+    },
+    "error %d" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fehler %d"
+          }
+        }
+      }
+    },
+    "field.to" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To"
+          }
+        }
+      }
+    },
+    "Forward as attachment to %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als Anhang an %@ weiterleiten"
+          }
+        }
+      }
+    },
+    "Forward to %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An %@ weiterleiten"
+          }
+        }
+      }
+    },
+    "Inbox tab" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab im Posteingang"
+          }
+        }
+      }
+    },
+    "Inbox tab: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tab im Posteingang: %@"
+          }
+        }
+      }
+    },
+    "Keychain: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüsselbund: %@"
+          }
+        }
+      }
+    },
+    "Mailbox Settings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Postfacheinstellungen"
+          }
+        }
+      }
+    },
+    "me" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ich"
+          }
+        }
+      }
+    },
+    "Newsletters" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Newsletter"
+          }
+        }
+      }
+    },
+    "Put it in an Inbox tab." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legt sie in einen Tab des Posteingangs."
+          }
+        }
+      }
+    },
+    "Queued" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In der Warteschlange"
+          }
+        }
+      }
+    },
+    "Redirect to %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An %@ umleiten"
+          }
+        }
+      }
+    },
+    "Redirect to %@ from the original sender" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Namen des ursprünglichen Absenders an %@ umleiten"
+          }
+        }
+      }
+    },
+    "rule.action.color" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einfärben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color"
+          }
+        }
+      }
+    },
+    "rule.op.contains" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "enthält"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "contains"
+          }
+        }
+      }
+    },
+    "rule.op.is" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ist"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "is"
+          }
+        }
+      }
+    },
     "Schedule Send" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Senden planen"
+          }
+        }
+      }
+    },
+    "Shows what is wrong" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt, was nicht stimmt"
+          }
+        }
+      }
+    },
+    "Sign-in needed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anmeldung nötig"
+          }
+        }
+      }
+    },
+    "Stopped to avoid a loop: %@ belongs to the mailbox this message is in" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Angehalten, um eine Schleife zu vermeiden: %@ gehört zu dem Postfach, in dem diese Nachricht liegt"
+          }
+        }
+      }
+    },
+    "Tag: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tag: %@"
+          }
+        }
+      }
+    },
+    "The message text couldn't be loaded: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Text der Nachricht konnte nicht geladen werden: %@"
+          }
+        }
+      }
+    },
+    "The sign-in for this mailbox no longer works, so no new mail arrives. Sign in again to fix it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anmeldung für dieses Postfach funktioniert nicht mehr, deshalb kommt keine neue Mail an. Melde dich erneut an, um das zu beheben."
+          }
+        }
+      }
+    },
+    "This isn’t part of the demo. Connect your own Hub to use it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das gehört nicht zur Demo. Verbinde deinen eigenen Hub, um es zu nutzen."
+          }
+        }
+      }
+    },
+    "This mailbox works again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Postfach funktioniert wieder."
+          }
+        }
+      }
+    },
+    "Tint its row in the mail list." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Färbt die Zeile in der Mail-Liste ein."
+          }
+        }
+      }
+    },
+    "Trouble getting mail" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probleme beim Abrufen"
           }
         }
       }
@@ -16637,6 +17081,38 @@
         }
       }
     },
+    "view.archive" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archiv"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archive"
+          }
+        }
+      }
+    },
+    "view.trash" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Papierkorb"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trash"
+          }
+        }
+      }
+    },
     "VIP" : {
       "localizations" : {
         "de" : {
@@ -16882,7 +17358,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn"
+            "value" : "Auslöser"
           }
         }
       }
@@ -17123,6 +17599,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Diesen Personen schreibst du meist von %@."
+          }
+        }
+      }
+    },
+    "Your Hub can't get new mail from this mailbox right now. It keeps trying on its own." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Hub kann gerade keine neue Mail aus diesem Postfach abrufen. Er versucht es von selbst weiter."
           }
         }
       }
@@ -17482,7 +17968,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dein Name in gesendeten E-Mails (optional)"
+            "value" : "Dein Name (optional)"
           }
         }
       }

@@ -169,6 +169,8 @@ struct SettingsIconTile: View {
 
 extension SettingsPane {
     static let openRequest = Notification.Name("app.postern.settings.open")
+    /// A mailbox to sign in again, asked for from the sidebar; the Mailboxes screen takes it.
+    @MainActor static var reconnectRequested: ID?
     /// A screen asked for before the Settings window was open.
     @MainActor static var requested: SettingsPane?
 

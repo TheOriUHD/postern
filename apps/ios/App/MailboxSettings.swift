@@ -17,7 +17,7 @@ struct MailboxSettingsList: View {
                         Circle().fill(Color(hex: m.color)).frame(width: 10, height: 10)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(m.email).lineLimit(1)
-                            Text(m.status == .authError ? m.statusMessage ?? String(localized: "Sign in again") : model.sharedSubtitle(m) ?? m.providerLabel)
+                            Text(m.status == .authError ? m.statusMessage ?? String(localized: "Sign in again") : m.status == .degraded ? m.statusText.text : model.sharedSubtitle(m) ?? m.providerLabel)
                                 .font(.footnote)
                                 .foregroundStyle(m.status == .authError ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
                         }
@@ -33,7 +33,7 @@ struct MailboxSettingsList: View {
     }
 }
 
-private struct MailboxDetail: View {
+struct MailboxDetail: View {
     let model: SettingsModel
     let id: ID
     @State private var name = ""
@@ -108,6 +108,65 @@ private struct MailboxDetail: View {
             AddMailboxView(store: model.store, again: mailbox)
         }
     }
+}
+
+/// What is wrong with a mailbox, in plain words, and the button that helps (the "!" in Mailboxes).
+struct MailboxTroubleSheet: View {
+    let store: MailStore
+    let toasts: Toasts
+    let id: ID
+    @State private var settings: SettingsModel?
+    @State private var signingIn = false
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let m = store.mailbox(id), m.hasTrouble {
+                    Section {
+                        Label(m.troubleTitle, systemImage: "exclamationmark.triangle.fill")
+                            .font(.headline)
+                            .symbolRenderingMode(.multicolor)
+                        Text(m.troubleReason)
+                        LabeledContent("Address", value: m.email)
+                        if let via = m.sharedVia {
+                            Text("Shared · via \(store.mailbox(via)?.email ?? via)").foregroundStyle(.secondary)
+                        }
+                    }
+                    Section {
+                        if m.status == .authError && m.sharedVia == nil {
+                            Button("Sign In Again", systemImage: "key") { signingIn = true }
+                                .disabled(full == nil)
+                        }
+                        if let settings {
+                            NavigationLink {
+                                MailboxDetail(model: settings, id: id)
+                            } label: {
+                                Label("Mailbox Settings", systemImage: "gearshape")
+                            }
+                        }
+                    }
+                } else {
+                    Label("This mailbox works again.", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                }
+            }
+            .navigationTitle(store.mailbox(id)?.title ?? String(localized: "Mailbox"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done", systemImage: "checkmark") { dismiss() } }
+            }
+        }
+        .task {
+            let model = SettingsModel(store: store, toasts: toasts)
+            await model.load()
+            settings = model
+        }
+        .sheet(isPresented: $signingIn, onDismiss: { Task { await store.pull(); await settings?.load() } }) {
+            AddMailboxView(store: store, again: full)
+        }
+    }
+
+    private var full: AccountsMailbox? { settings?.mailboxes.first { $0.id == id } }
 }
 
 private extension AccountsMailbox {
@@ -347,7 +406,7 @@ struct AddMailboxView: View {
                 step = .method(d)
             }
         } catch {
-            problem = error.localizedDescription
+            problem = SettingsErrorText.describe(error)
         }
     }
 
@@ -375,7 +434,7 @@ struct AddMailboxView: View {
                 problem = String(localized: "Update Postern to use this way of signing in.")
             }
         } catch {
-            problem = error.localizedDescription
+            problem = SettingsErrorText.describe(error)
         }
     }
 
@@ -390,7 +449,7 @@ struct AddMailboxView: View {
                 token = ""
                 step = .done
             } catch {
-                problem = error.localizedDescription
+                problem = SettingsErrorText.describe(error)
             }
         }
     }
@@ -406,7 +465,7 @@ struct AddMailboxView: View {
                 token = ""
                 step = .done
             } catch {
-                problem = error.localizedDescription
+                problem = SettingsErrorText.describe(error)
             }
         }
     }

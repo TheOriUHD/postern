@@ -36,9 +36,9 @@ struct SmartView: Identifiable {
         .init(id: "screener", title: String(localized: "Screener"), symbol: "person.crop.circle.badge.questionmark"),
         .init(id: "sent", title: String(localized: "Sent"), symbol: "paperplane"),
         .init(id: "all", title: String(localized: "All mail"), symbol: "tray.full"),
-        .init(id: "archive", title: String(localized: "Archive"), symbol: "archivebox"),
+        .init(id: "archive", title: String(localized: "view.archive", defaultValue: "Archive"), symbol: "archivebox"),
         .init(id: "spam", title: String(localized: "Spam"), symbol: "xmark.bin"),
-        .init(id: "trash", title: String(localized: "Trash"), symbol: "trash"),
+        .init(id: "trash", title: String(localized: "view.trash", defaultValue: "Trash"), symbol: "trash"),
     ]
 
     static func named(_ id: String) -> SmartView? { all.first { $0.id == id } }
@@ -205,6 +205,8 @@ final class MailModel {
 
     /// The Hub sorts, filters and lists single messages (protocol capability "listPower").
     var listPower: Bool { store.has("listPower") }
+    /// Conversations can have a row colour ("threadColor").
+    var hasThreadColor: Bool { store.has("threadColor") }
 
     /// Rows are messages, not conversations (conversations off).
     var messageRows: Bool { list.isMessageList }
@@ -314,7 +316,7 @@ final class MailModel {
         } catch is CancellationError {
         } catch {
             guard list === current else { return }
-            toasts.show("Couldn’t check for mail. Try again.")
+            toasts.show(String(localized: "Couldn’t check for mail. Try again."))
             await store.pull()
             await current.refresh()
         }
@@ -689,6 +691,8 @@ final class MailModel {
                 if !keeps { list.remove(Set(m)) }
             case .messageMoveToInbox(let m), .messageSpam(let m, false):
                 if v != "inbox" && !keeps { list.remove(Set(m)) }
+            case .color(let t, let color):
+                list.update(Set(t)) { $0.color = color }
             case .flagWith(let t, let color, let due):
                 list.update(Set(t)) {
                     $0.flagged = true
@@ -815,6 +819,12 @@ final class MailModel {
     /// A coloured flag on the conversations (their colour changes, the due date stays).
     func flag(_ ids: Set<ID>, color: Int) {
         act([.flagWith(threadIds: conversations(ids), color: color, due: .keep)], note: String(localized: "Flagged \(FlagColors.name(color))"))
+    }
+
+    /// The row colour in the mail list; nil takes it off.
+    func color(_ ids: Set<ID>, _ color: Int?) {
+        act([.color(threadIds: conversations(ids), color: color)],
+            note: color.map { String(localized: "Colored \(FlagColors.name($0))") } ?? String(localized: "Color removed"))
     }
 
     /// Flags the conversations with a due date, or takes the due date away (the flag stays).

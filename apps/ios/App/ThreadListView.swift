@@ -165,6 +165,7 @@ struct ThreadListView: View {
         return ThreadRow(thread: thread, store: store, view: model.view, sort: list.query.effectiveSort, highlight: highlightTerms)
             .tag(thread.rowKey)
             .listRowInsets(EdgeInsets(top: 10, leading: 6, bottom: 10, trailing: 16))
+            .listRowBackground(thread.color.map { RowTint(color: $0, selected: selection.wrappedValue.contains(thread.rowKey)) })
             // A full swipe does the long action; a shorter one shows both buttons when they differ.
             .swipeActions(edge: .trailing, allowsFullSwipe: left.long != "none") { swipeButtons(left, thread) }
             .swipeActions(edge: .leading, allowsFullSwipe: right.long != "none") { swipeButtons(right, thread) }
@@ -235,7 +236,7 @@ struct ThreadListView: View {
                     FilterChip(title: String(localized: "All"), selected: model.split == nil) { model.split = nil }
                     ForEach(store.inboxSplits.filter(\.enabled)) { s in
                         let n = listCounts?.splits[s.id]?.unread ?? 0
-                        FilterChip(title: n > 0 ? "\(s.name) \(n)" : s.name, selected: model.split == s.id) { model.split = s.id }
+                        FilterChip(title: n > 0 ? "\(s.displayName) \(n)" : s.displayName, selected: model.split == s.id) { model.split = s.id }
                     }
                 }
             }
@@ -546,6 +547,24 @@ private struct NudgeKey: Hashable {
 }
 
 
+/// A coloured conversation's row: the whole row tinted. The tint takes the place of the system's
+/// highlight, so a selected row draws its own: darker, with the colour as a bar at the edge.
+struct RowTint: View {
+    let color: Int
+    var selected = false
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let hue = Color(hex: FlagColors.hex(color))
+        ZStack(alignment: .leading) {
+            Color(.systemBackground)
+            if selected { Color(.systemGray3) }
+            hue.opacity(FlagColors.rowTintOpacity(color, dark: colorScheme == .dark))
+            if selected { hue.frame(width: 5) }
+        }
+    }
+}
+
 /// One conversation (or one message, conversations off) in a list: unread is heavier with an
 /// accent dot, and the mailbox's colour sits next to the date.
 struct ThreadRow: View {
@@ -633,7 +652,7 @@ struct ThreadRow: View {
             .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityValue(unread ? "Unread" : "")
+        .accessibilityValue([unread ? String(localized: "Unread") : nil, thread.color.map { String(localized: "Color: \(FlagColors.name($0))") }].compactMap { $0 }.joined(separator: ", "))
     }
 
     /// The account's preview lines; compact rows show at most one.
@@ -654,11 +673,11 @@ struct ThreadRow: View {
         let me = mine
         if view == "sent" {
             let to = thread.participants.filter { !me.contains($0.email.lowercased()) }.map(\.displayName)
-            return String(localized: "To: \(to.isEmpty ? "me" : to.joined(separator: ", "))")
+            return String(localized: "To: \(to.isEmpty ? String(localized: "me") : to.joined(separator: ", "))")
         }
         var names: [String] = []
         for a in thread.participants {
-            let n = me.contains(a.email.lowercased()) ? "me" : a.displayName
+            let n = me.contains(a.email.lowercased()) ? String(localized: "me") : a.displayName
             if !names.contains(n) { names.append(n) }
         }
         return names.isEmpty ? thread.lastFrom.displayName : names.joined(separator: ", ")
@@ -698,6 +717,7 @@ struct ThreadMenu: View {
                 Button(flagged ? "Unstar" : "Star", systemImage: "star") { model.toggleFlag(ids) }
             }
             if model.listPower { FlagMenu(model: model, ids: ids) }
+            if model.hasThreadColor { ColorMenu(model: model, ids: ids) }
             Button(!threads.isEmpty && threads.allSatisfy(\.pinned) ? "Unpin" : "Pin", systemImage: "pin") { model.togglePin(ids) }
         }
         Section {
@@ -720,6 +740,37 @@ struct ThreadMenu: View {
             }
             Button("Trash", systemImage: "trash", role: .destructive) { model.trash(ids) }
         }
+    }
+}
+
+/// Color ▸ the seven row colours and No Color (Hubs with "threadColor"; independent of the flag).
+struct ColorMenu: View {
+    let model: MailModel
+    let ids: Set<ID>
+
+    var body: some View {
+        let threads = model.conversations(ids).compactMap(model.store.cachedThread)
+        let colors = Set(threads.map(\.color))
+        let current: Int? = colors.count == 1 ? colors.first ?? nil : nil
+        Menu {
+            Section {
+                ForEach(0..<FlagColors.count, id: \.self) { c in
+                    Toggle(isOn: Binding(get: { current == c }, set: { _ in model.color(ids, c) })) {
+                        Label { Text(FlagColors.name(c)) } icon: { Self.swatch(c) }
+                    }
+                }
+            }
+            Button("No Color", systemImage: "square.slash") { model.color(ids, nil) }
+                .disabled(threads.allSatisfy { $0.color == nil })
+        } label: {
+            Label("Color", systemImage: "paintpalette")
+        }
+    }
+
+    static func swatch(_ c: Int) -> Image {
+        let color = UIColor(Color(hex: FlagColors.hex(c)))
+        let image = UIImage(systemName: "square.fill")?.withTintColor(color, renderingMode: .alwaysOriginal)
+        return image.map { Image(uiImage: $0) } ?? Image(systemName: "square.fill")
     }
 }
 

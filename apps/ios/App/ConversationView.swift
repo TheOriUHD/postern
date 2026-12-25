@@ -552,7 +552,7 @@ private struct MessageView: View {
     private var details: some View {
         VStack(alignment: .leading, spacing: 4) {
             line(String(localized: "From"), [message.from])
-            line("To", message.to)
+            line(String(localized: "field.to", defaultValue: "To"), message.to)
             line("Cc", message.cc)
             line(String(localized: "Bcc"), message.bcc)
             Text(MailDate.long(message.date))

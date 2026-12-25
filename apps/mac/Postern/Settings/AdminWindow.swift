@@ -189,7 +189,7 @@ struct AdminPeoplePane: View {
                     if u.disabled { SettingsChip(text: String(localized: "Disabled"), tint: .red) }
                     if u.id == store.user?.id { SettingsChip(text: String(localized: "You")) }
                 }
-                Text([u.email, u.mailboxCount == 1 ? String(localized: "1 mailbox") : "\(u.mailboxCount) mailboxes", u.totpEnabled ? "two-step verification on" : nil,
+                Text([u.email, u.mailboxCount == 1 ? String(localized: "1 mailbox") : String(localized: "\(u.mailboxCount) mailboxes"), u.totpEnabled ? String(localized: "two-step verification on") : nil,
                       u.lastSeenAt.map { String(localized: "last seen \(SettingsDate.relative($0))") }].compactMap { $0 }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary)
             }

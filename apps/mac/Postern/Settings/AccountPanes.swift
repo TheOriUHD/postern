@@ -289,7 +289,7 @@ struct SecurityPane: View {
                 } label: {
                     HStack(spacing: 6) {
                         Text("Authenticator app")
-                        if store.user?.totpEnabled == true { SettingsChip(text: "On", tint: .green) }
+                        if store.user?.totpEnabled == true { SettingsChip(text: String(localized: "On"), tint: .green) }
                     }
                     Text(store.user?.totpEnabled == true
                          ? "Signing in asks for a code from your authenticator app."

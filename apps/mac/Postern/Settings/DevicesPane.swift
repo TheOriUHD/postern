@@ -280,7 +280,7 @@ struct PairDeviceSheet: View {
                 } else {
                     try await store.api.denyPairing(r.claimId)
                 }
-                result = approve ? "\(r.deviceName) is signed in" : String(localized: "Sign-in denied")
+                result = approve ? String(localized: "\(r.deviceName) is signed in") : String(localized: "Sign-in denied")
                 request = nil
             } catch {
                 if approve, SettingsErrorText.code(error) == "reauth_required" {

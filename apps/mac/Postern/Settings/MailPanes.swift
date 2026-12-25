@@ -698,7 +698,7 @@ struct SplitInboxPane: View {
                         HStack(spacing: 10) {
                             VStack(alignment: .leading, spacing: 4) {
                                 if s.builtin {
-                                    Text(s.name)
+                                    Text(Split.builtinName(s.id) ?? s.name)
                                     Text("Sorted automatically").font(.caption).foregroundStyle(.secondary)
                                 } else {
                                     SettingsSavedField(title: "Tab name", value: s.name, required: true) { v in
@@ -712,7 +712,7 @@ struct SplitInboxPane: View {
                                 }
                             }
                             Spacer()
-                            Toggle("Show the tab \(s.name)", isOn: Binding(get: { s.enabled }, set: { v in
+                            Toggle("Show the tab \(Split.builtinName(s.id) ?? s.name)", isOn: Binding(get: { s.enabled }, set: { v in
                                 action.run { _ = try await store.api.updateSplit(s.id, enabled: v); await load() }
                             }))
                             .toggleStyle(.switch)

@@ -23,7 +23,7 @@ struct RuleEditorScreen: View {
     /// Condition kinds edited here; the rest are shown read-only.
     static let editable: [RuleConditionKind] = [.address, .text, .hasAttachments, .size, .isReply, .isAutomated, .age, .dateRange]
     /// Step kinds offered here.
-    static let stepTypes: [RuleThenType] = [.archive, .move, .copy, .delete, .markRead, .markUnread, .flag, .unflag, .addTag, .notify, .forward, .reply, .redirect]
+    static let stepTypes: [RuleThenType] = [.archive, .move, .copy, .delete, .markRead, .markUnread, .flag, .unflag, .color, .addTag, .notify, .forward, .reply, .redirect]
 
     var body: some View {
         Form {
@@ -88,7 +88,7 @@ struct RuleEditorScreen: View {
                     Text("\(d.unknownSteps.count) more steps this app doesn’t edit are kept as they are.").font(.footnote).foregroundStyle(.secondary)
                 }
                 Menu("Add a Step", systemImage: "plus") {
-                    ForEach(Self.stepTypes.filter { d.cannotAdd($0) == nil }, id: \.self) { t in
+                    ForEach(Self.stepTypes.filter { d.cannotAdd($0) == nil && ($0 != .color || store.has("threadColor")) }, id: \.self) { t in
                         Button(t.label) {
                             let tags = store.tags
                             edit { $0.add(RuleThen.make(t, tagId: tags.count == 1 ? tags[0].id : nil)) }
@@ -314,6 +314,8 @@ struct RuleEditorScreen: View {
                     Text("Pick a tag").tag("")
                     ForEach(store.tags) { tag in Text(tag.name).tag(tag.id) }
                 }
+            case .color(let c):
+                colorSwatches(c) { set(.color($0)) }
             case .notify(let n):
                 Picker("Notify me", selection: Binding(get: { n }, set: { set(.notify($0)) })) {
                     Text("Always").tag("always")
@@ -322,10 +324,10 @@ struct RuleEditorScreen: View {
             case .step(.delete(let permanent)):
                 Toggle("Delete for good", isOn: Binding(get: { permanent }, set: { set(.step(.delete(permanent: $0))) }))
             case let .step(.forward(to, comment, asAttachment, keep)):
-                TextField("To", text: Binding(get: { to.joined(separator: ", ") }, set: { set(.step(.forward(to: Self.addresses($0), comment: comment, asAttachment: asAttachment, keepSentCopy: keep))) }))
+                TextField(String(localized: "field.to", defaultValue: "To"), text: Binding(get: { to.joined(separator: ", ") }, set: { set(.step(.forward(to: Self.addresses($0), comment: comment, asAttachment: asAttachment, keepSentCopy: keep))) }))
                     .keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
             case let .step(.redirect(to, prefix, from)):
-                TextField("To", text: Binding(get: { to.joined(separator: ", ") }, set: { set(.step(.redirect(to: Self.addresses($0), subjectPrefix: prefix, from: from))) }))
+                TextField(String(localized: "field.to", defaultValue: "To"), text: Binding(get: { to.joined(separator: ", ") }, set: { set(.step(.redirect(to: Self.addresses($0), subjectPrefix: prefix, from: from))) }))
                     .keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
             case let .step(.reply(text, keep)):
                 TextField("Reply", text: Binding(get: { text }, set: { set(.step(.reply(text: $0, keepSentCopy: keep))) }), axis: .vertical)
@@ -343,6 +345,33 @@ struct RuleEditorScreen: View {
                     .font(.caption).foregroundStyle(.orange)
             }
             if let e = RuleDraft.error(errors, at: "then.\(item.key)") { Text(e).font(.footnote).foregroundStyle(.red) }
+        }
+    }
+
+    /// The seven row colours, the picked one named below.
+    private func colorSwatches(_ selected: Int, _ pick: @escaping (Int) -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 0) {
+                ForEach(0..<FlagColors.count, id: \.self) { c in
+                    Button { pick(c) } label: {
+                        RoundedRectangle(cornerRadius: 7)
+                            .fill(Color(hex: FlagColors.hex(c)))
+                            .frame(width: 30, height: 30)
+                            .overlay {
+                                if c == selected {
+                                    Image(systemName: "checkmark").font(.footnote.weight(.bold))
+                                        .foregroundStyle(c == 2 ? Color.black : Color.white)
+                                }
+                            }
+                            .frame(maxWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(FlagColors.name(c))
+                    .accessibilityAddTraits(c == selected ? .isSelected : [])
+                }
+            }
+            Text(FlagColors.name(selected)).font(.caption).foregroundStyle(.secondary)
         }
     }
 

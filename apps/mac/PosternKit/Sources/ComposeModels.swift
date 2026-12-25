@@ -507,6 +507,18 @@ public struct Split: Decodable, Sendable, Hashable, Identifiable {
     /// "inbox": a section of the Inbox.
     public var placement: String?
 
+    /// The built-in tabs carry English names on the Hub; show them in the app's language.
+    public var displayName: String { builtin ? Self.builtinName(id) ?? name : name }
+
+    public static func builtinName(_ id: ID) -> String? {
+        switch id {
+        case "people": String(localized: "People")
+        case "notifications": String(localized: "Notifications")
+        case "newsletters": String(localized: "Newsletters")
+        default: nil
+        }
+    }
+
     /// A saved search shown in the sidebar rather than a section of the Inbox.
     public var isSavedSearch: Bool { placement == "sidebar" }
 

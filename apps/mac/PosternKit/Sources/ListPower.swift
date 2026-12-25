@@ -153,6 +153,17 @@ public enum FlagColors {
 
     public static func hex(_ color: Int?) -> String { hex[clamp(color)] }
 
+    /// How strong a coloured conversation's row is tinted: enough to see at a glance, light
+    /// enough that the row's text stays readable. Yellow and gray are faint colours on white.
+    public static func rowTintOpacity(_ color: Int, dark: Bool) -> Double {
+        switch clamp(color) {
+        case 2: dark ? 0.24 : 0.30
+        case 6: dark ? 0.32 : 0.24
+        case 4, 5: dark ? 0.34 : 0.17
+        default: dark ? 0.27 : 0.18
+        }
+    }
+
     /// "Red", "Orange" … ("Rot", "Orange" … in German).
     public static func name(_ color: Int?) -> String {
         switch clamp(color) {

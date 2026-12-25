@@ -35,10 +35,10 @@ struct SmartView: Identifiable {
         .init(id: "followups", title: String(localized: "Follow-Ups"), symbol: "arrowshape.turn.up.backward.badge.clock", counts: true),
         .init(id: "screener", title: String(localized: "Screener"), symbol: "person.crop.circle.badge.questionmark", counts: true),
         .init(id: "sent", title: String(localized: "Sent"), symbol: "paperplane", counts: false),
-        .init(id: "archive", title: String(localized: "Archive"), symbol: "archivebox", counts: false),
+        .init(id: "archive", title: String(localized: "view.archive", defaultValue: "Archive"), symbol: "archivebox", counts: false),
         .init(id: "all", title: String(localized: "All Mail"), symbol: "tray.full", counts: false),
         .init(id: "spam", title: String(localized: "Junk"), symbol: "xmark.bin", counts: false),
-        .init(id: "trash", title: String(localized: "Trash"), symbol: "trash", counts: false),
+        .init(id: "trash", title: String(localized: "view.trash", defaultValue: "Trash"), symbol: "trash", counts: false),
     ]
 
     static func named(_ id: String) -> SmartView? { all.first { $0.id == id } }
@@ -261,6 +261,8 @@ final class WindowModel {
 
     /// The Hub sorts, filters and lists single messages ("listPower").
     var hasListPower: Bool { store.has("listPower") }
+    /// Conversations can have a row colour ("threadColor").
+    var hasThreadColor: Bool { store.has("threadColor") }
 
     /// The list shows one row per message (conversations off).
     var messageMode: Bool { list.isMessageList }
@@ -685,6 +687,7 @@ final class WindowModel {
                     $0.flagged = flagged
                     if !flagged { $0.flagColor = nil; $0.flagDueAt = nil }
                 }
+            case .color(let ids, let color): list.update(Set(ids)) { $0.color = color }
             case .messageTrash(let ids): if v != "trash" { list.remove(Set(ids)) }
             case .messageArchive(let ids): if v == "inbox" { list.remove(Set(ids)) }
             case .messageMove(let ids, _): if v != "all" && v != "search" { list.remove(Set(ids)) }
@@ -849,6 +852,14 @@ final class WindowModel {
         guard !t.isEmpty else { return }
         act([.flagWith(threadIds: t, color: color, due: due)], label: String(localized: "Flag"), note: note)
         if messageMode { list.update(Set(t)) { $0.flagColor = color ?? $0.flagColor } }
+    }
+
+    /// The row colour in the mail list (Hubs with "threadColor"); nil takes it off.
+    func color(_ ids: Set<ID>? = nil, _ color: Int?) {
+        let t = threadIds(targets(ids))
+        guard !t.isEmpty else { return }
+        act([.color(threadIds: t, color: color)], label: String(localized: "Color"),
+            note: color.map { String(localized: "Colored \(FlagColors.name($0))") } ?? String(localized: "Color removed"))
     }
 
     func togglePin(_ ids: Set<ID>? = nil) {
