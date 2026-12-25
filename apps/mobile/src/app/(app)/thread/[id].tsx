@@ -6,14 +6,14 @@ import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon, sfSymbol, type IconName } from "@/components/Icon";
-import { MessageBodyView, messageViewerHref } from "@/components/MessageBodyView";
-import { AttachmentList, InviteCard, RemoteImagesBanner, SecurityWarnings } from "@/components/MessageParts";
+import { MessageBodyView, messageViewerHref, useHeld } from "@/components/MessageBodyView";
+import { AttachmentList, InviteCard, RemoteImagesBanner, RiskBanner, SecurityWarnings } from "@/components/MessageParts";
 import { useSnackbarInset } from "@/components/Snackbar";
 import { Avatar, Button, Chip, EmptyState, ErrorState, HeaderButton, Spinner, Text } from "@/components/ui";
 import { useThreadActions } from "@/data/actions";
 import { useClient, useClientRoute } from "@/data/ClientProvider";
 import { useDateFormat, type DateFormat } from "@/data/dateFormat";
-import { useCollection, useMailboxColors, useMyEmails, useSettings, useThread, useThreadMessages } from "@/data/hooks";
+import { useCollection, useMailboxColors, useMyEmails, useSettings, useSingleton, useThread, useThreadMessages } from "@/data/hooks";
 import { continueToThread, finishesThread, neighboursOf, originOf, rememberOrigin } from "@/data/threadNav";
 import { MOVE_TO_TRASH, STAR, UNSTAR } from "@/lib/copy";
 import { deviceNoun } from "@/lib/device";
@@ -558,6 +558,11 @@ const MessageCard = memo(function MessageCard({
   const p = usePalette();
   const router = useRouter();
   const actions = useThreadActions();
+  const scamCheck = useSingleton("hub")?.capabilities.includes("scamCheck") ?? false;
+  const risky = scamCheck && !!message.risk && !myEmails.has(message.from.email.toLowerCase());
+  const held = useHeld(message);
+  const folders = useCollection("folder");
+  const inSpam = message.folderIds.some((f) => folders.get(f)?.role === "spam");
   const [details, setDetails] = useState(false);
   const [remote, setRemote] = useState<"load" | undefined>(undefined);
   const [body, setBody] = useState<MessageBody | null>(null);
@@ -666,9 +671,14 @@ const MessageCard = memo(function MessageCard({
               <Detail label={t("Date")} value={fmt.fullDate(message.date)} />
             </View>
           ) : null}
-          <SecurityWarnings warnings={message.warnings} />
+          {risky ? (
+            <RiskBanner message={message} onSpam={inSpam ? undefined : () => actions.spam([threadId])} onSafe={() => actions.markSafe([threadId])} />
+          ) : (
+            // Marked safe: only the first-time note is left to say.
+            <SecurityWarnings warnings={message.markedSafe ? message.warnings.filter((w) => w.kind === "first_time_sender") : message.warnings} />
+          )}
           {message.invite ? <InviteCard message={message} invite={message.invite} /> : null}
-          {blocked || imagesFailed ? (
+          {(blocked || imagesFailed) && !held ? (
             <RemoteImagesBanner
               trackers={body?.trackersBlocked ?? 0}
               state={remote === "load" ? "loading" : imagesFailed ? "failed" : "blocked"}
@@ -696,7 +706,7 @@ const MessageCard = memo(function MessageCard({
             <SmallAction icon="reply" label={t("Reply")} onPress={() => onReply("reply", message.id)} />
             <SmallAction icon="replyAll" label={t("Reply all")} onPress={() => onReply("replyAll", message.id)} />
             <SmallAction icon="forward" label={t("Forward")} onPress={() => onReply("forward", message.id)} />
-            {isLast && message.listUnsubscribe ? <SmallAction icon="unsubscribe" label={t("Unsubscribe")} accessibilityLabel={t("Unsubscribe from {sender}", { sender })} onPress={unsubscribe} /> : null}
+            {isLast && !held && message.listUnsubscribe ? <SmallAction icon="unsubscribe" label={t("Unsubscribe")} accessibilityLabel={t("Unsubscribe from {sender}", { sender })} onPress={unsubscribe} /> : null}
           </View>
         </View>
       ) : null}

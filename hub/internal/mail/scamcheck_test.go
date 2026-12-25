@@ -174,15 +174,15 @@ func TestAIScreening(t *testing.T) {
 		}
 		return nil
 	}
-	// Off by default, and off while AI assist is off.
+	// Off by default, also with the AI buttons on.
+	e.settings.set(userA, "aiEnabled", true)
 	deliver("m1@x", "a@one.org")
-	e.settings.set(userA, "aiScreening", "spam")
 	deliver("m2@x", "a@two.org")
 	time.Sleep(100 * time.Millisecond)
 	if calls.Load() != 0 {
 		t.Fatal("mail went to the AI provider without being asked")
 	}
-	e.settings.set(userA, "aiEnabled", true)
+	e.settings.set(userA, "aiScreening", "spam")
 	m3 := deliver("m3@x", "a@three.org")
 	c := checked(m3)
 	if c == nil || c.Verdict != phish.RiskDangerous || c.Score != 92 || c.Reason != "Die Adresse passt nicht." {

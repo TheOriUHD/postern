@@ -1,5 +1,5 @@
 import { firstName, formatBytes, readableTextColor, listedIn } from "@postern/core";
-import { FLAG_COLORS, type ID, type LongSwipeAction, type SwipeAction, type Tag, type ThreadSummary } from "@postern/protocol";
+import { FLAG_COLORS, type ID, type ListColumn, type LongSwipeAction, type SwipeAction, type Tag, type ThreadSummary } from "@postern/protocol";
 import { AlarmClock, Archive, Bell, BellOff, BellRing, Crown, Flag, Inbox, Mail, MailOpen, Paperclip, Pin, Star, Trash2 } from "lucide-react";
 import { memo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
 import { useEntity, useShortcutKeys } from "../../app/hooks";
@@ -8,6 +8,7 @@ import { Avatar, cx, IconButton } from "../../components/ui";
 import { t } from "../../lib/i18n";
 import type { ThreadActions } from "./actions";
 import { canDrag, endDrag, startDrag } from "./dnd";
+import { RiskMark, riskName } from "./risk";
 import { highlightParts } from "./searchModel";
 
 /**
@@ -32,6 +33,10 @@ export interface RowContext {
   /** Lines of preview text (0–3; compact rows show at most one). */
   previewLines: number;
   showAvatars: boolean;
+  /** The list is a table: these columns, in order. Null: rows. */
+  columns: readonly ListColumn[] | null;
+  /** Names for the mailbox column. */
+  mailboxNames: ReadonlyMap<ID, string>;
   /** The list is sorted by size: rows show the size where the date would be. */
   bySize: boolean;
   /** Trash and Spam: the archive action moves back to the Inbox instead. */
@@ -259,6 +264,8 @@ export interface ThreadRowProps {
   id: ID;
   /** The conversation (or message) open in the reading pane. */
   active: boolean;
+  /** A table's row: its number (the header is 1) and whether it gets the alternate shade. */
+  rowindex?: number;
   /** Place among the rows (1-based) and how many there are (-1: not known yet), for screen readers. */
   posinset: number;
   setsize: number;
@@ -278,7 +285,7 @@ export interface ThreadRowProps {
  * screen reader reads, nothing interactive inside) and the hover actions. The checkbox and the
  * hover actions are pointer shortcuts outside the option's accessibility subtree.
  */
-export const ThreadRow = memo(function ThreadRow({ id, active, posinset, setsize, ctx, onOpen, onToggleSelect, actions, onSnooze }: ThreadRowProps) {
+export const ThreadRow = memo(function ThreadRow({ id, active, rowindex, posinset, setsize, ctx, onOpen, onToggleSelect, actions, onSnooze }: ThreadRowProps) {
   const stored = useEntity(ctx.rows, id);
   const th = stored && listedIn(stored, ctx.view);
   const selected = ui.useStore((s) => s.selection.has(id));
@@ -304,7 +311,7 @@ export const ThreadRow = memo(function ThreadRow({ id, active, posinset, setsize
   const messageRow = ctx.rows === "messageRow";
   const lines = compact ? Math.min(1, ctx.previewLines) : ctx.previewLines;
   const snoozed = !!th.snoozedUntil && Date.parse(th.snoozedUntil) > Date.now();
-  const tags = compact ? [] : th.tagIds.map((tid) => ctx.tags.get(tid)).filter((x): x is Tag => !!x);
+  const tags = compact && !ctx.columns ? [] : th.tagIds.map((tid) => ctx.tags.get(tid)).filter((x): x is Tag => !!x);
   const sender = senderLabel(th, ctx.me);
   const subject = th.subject || t("(no subject)");
   const swipeSide = dx < 0 ? "left" : "right";
@@ -317,6 +324,7 @@ export const ThreadRow = memo(function ThreadRow({ id, active, posinset, setsize
   const when = snoozed ? t("snoozed until {when}", { when: ctx.futureDate(th.snoozedUntil!) }) : ctx.listDate(th.lastMessageAt);
   const label = [
     unread ? t("Unread") : null,
+    th.risk ? riskName(th.risk) : null,
     th.isVip ? t("VIP") : null,
     th.messageCount > 1 && !messageRow ? t("{name}, {n} messages", { name: sender, n: th.messageCount }) : sender,
     subject,
@@ -361,6 +369,156 @@ export const ThreadRow = memo(function ThreadRow({ id, active, posinset, setsize
     ) : null;
 
   const dueLabel = due && <span className={cx("row-due", due.overdue && "is-overdue")}>{due.text}</span>;
+
+  const snoozedTime = snoozed ? (
+    <span className="row-time is-snoozed tabular">
+      <AlarmClock aria-hidden /> {ctx.futureDate(th.snoozedUntil!)}
+    </span>
+  ) : null;
+  const flagIcon = th.flagged ? (
+    flagColor !== undefined ? (
+      <Flag className="row-icon row-flag" style={{ color: FLAG_COLORS[flagColor], fill: FLAG_COLORS[flagColor] }} aria-hidden />
+    ) : (
+      <Star className="row-icon row-star" aria-hidden />
+    )
+  ) : null;
+  const check = (
+    <span className="row-gutter" aria-hidden>
+      {unread && <span className="unread-dot" />}
+      <label
+        className="row-check"
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          // Handled here, where the click still carries Shift (a range).
+          e.preventDefault();
+          e.stopPropagation();
+          onToggleSelect(id, e.shiftKey);
+        }}
+      >
+        <input type="checkbox" className="checkbox" tabIndex={-1} checked={selected} onChange={() => undefined} aria-label={messageRow ? t("Select message") : t("Select conversation")} />
+      </label>
+    </span>
+  );
+
+  // What the row box does, the same for a row and a line of the table.
+  const box = {
+    "data-color": th.color,
+    onClick: (e: MouseEvent) => {
+      if (handled.current) {
+        handled.current = false;
+        return;
+      }
+      onOpen(id, e, pointer.current === "touch");
+    },
+    onPointerEnter: enter,
+    onPointerLeave: leave,
+    // Drag onto a folder, view or tag in the sidebar: the selection when this row is part of it.
+    draggable: canDrag || undefined,
+    onDragStart: canDrag
+      ? (e: React.DragEvent) => {
+          const sel = ui.get().selection;
+          startDrag(e, { kind: "threads", ids: sel.has(id) ? [...sel] : [id] });
+        }
+      : undefined,
+    onDragEnd: canDrag ? endDrag : undefined,
+    style: {
+      ...(th.color !== undefined ? { "--row-color": FLAG_COLORS[th.color] } : null),
+      ...(dx ? { transform: `translateX(${dx}px)`, transition: "none" } : null),
+    } as CSSProperties,
+    ...handlers,
+  };
+  const swipeHint =
+    dx !== 0 ? (
+      <div className={cx("row-swipe", `swipe-${swipeKind}`, Math.abs(dx) > SHORT_SWIPE && "is-armed", swipeLong && "is-long")} data-side={swipeSide} aria-hidden>
+        {SWIPE_ICON[swipeKind]}
+      </div>
+    ) : null;
+  const hoverActions = hot && <RowActions id={id} unread={unread} flagged={th.flagged} inTrashOrSpam={ctx.inTrashOrSpam} actions={actions} onSnooze={onSnooze} />;
+
+  if (ctx.columns) {
+    const cell = (c: ListColumn) => {
+      switch (c) {
+        case "flag":
+          return flagIcon;
+        case "attachment":
+          return th.hasAttachments ? <Paperclip className="row-icon" aria-hidden /> : null;
+        case "from":
+          return (
+            <>
+              {th.risk && <RiskMark risk={th.risk} />}
+              <span className="cell-text">
+                <Marked text={sender} terms={terms} />
+              </span>
+              {th.messageCount > 1 && !messageRow && <span className="row-count tabular">{th.messageCount}</span>}
+              {th.isVip && <Crown className="row-vip" aria-hidden />}
+            </>
+          );
+        case "subject":
+          return (
+            <>
+              {th.draftCount > 0 && <span className="row-draft">{t("Draft")}</span>}
+              <span className="cell-text" dir="auto">
+                <Marked text={subject} terms={terms} />
+              </span>
+              {dueLabel}
+              {th.pinned && <Pin className="row-icon" aria-hidden />}
+              {th.muted && <BellOff className="row-icon" aria-hidden />}
+              {th.notifyReplies && !th.muted && <Bell className="row-icon" role="img" aria-label={t("Notifies about replies")} />}
+              {th.followUpAt && <BellRing className="row-icon" aria-hidden />}
+            </>
+          );
+        case "tags":
+          return chips;
+        case "date":
+          return (
+            snoozedTime ?? (
+              <time className="row-time tabular" dateTime={th.lastMessageAt}>
+                {ctx.listDate(th.lastMessageAt)}
+              </time>
+            )
+          );
+        case "mailbox": {
+          const boxes = th.mailboxIds.filter((m) => ctx.mailboxNames.has(m));
+          const first = boxes[0];
+          return first ? (
+            <>
+              <span className="dot" style={{ "--dot": ctx.mailboxColors.get(first) } as CSSProperties} />
+              <span className="cell-text">{boxes.map((m) => ctx.mailboxNames.get(m)).join(", ")}</span>
+            </>
+          ) : null;
+        }
+        case "size":
+          return typeof th.size === "number" ? <span className="row-time tabular">{formatBytes(th.size)}</span> : null;
+      }
+    };
+    return (
+      <div className="row-wrap" role="presentation">
+        {swipeHint}
+        <div
+          role="row"
+          id={`row-${id}`}
+          aria-label={label}
+          aria-selected={selected}
+          aria-current={active ? "true" : undefined}
+          aria-rowindex={rowindex}
+          className={cx("row", "col-row", rowindex !== undefined && rowindex % 2 === 1 && "is-alt", unread && "is-unread", active && "is-active", selected && "is-selected", cursor && "is-cursor")}
+          {...box}
+        >
+          <Spine ids={th.mailboxIds} colors={ctx.mailboxColors} />
+          <span role="gridcell" className="cell cell-dot">
+            {check}
+          </span>
+          {ctx.columns.map((c) => (
+            <span key={c} role="gridcell" className={cx("cell", `col-${c}`)}>
+              {cell(c)}
+            </span>
+          ))}
+          <span role="presentation" />
+          {hoverActions}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="row-wrap" role="presentation">
@@ -424,6 +582,7 @@ export const ThreadRow = memo(function ThreadRow({ id, active, posinset, setsize
           <div className="row-main">
             <div className="row-line1">
               <span className="row-sender">
+                {th.risk && <RiskMark risk={th.risk} word />}
                 <span className="row-sender-name">
                   <Marked text={sender} terms={terms} />
                 </span>

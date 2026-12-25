@@ -348,6 +348,7 @@ paths start with `/api/v1`.
 | `GET /alerts/channels`, `PUT /alerts/channels`, `POST /alerts/channels/test` | user | Alert channels (ntfy, Discord, Gotify). |
 | `GET /ai/config`, `PUT /ai/config`, `POST /ai/summarize`, `POST /ai/draft` | user | AI assist. |
 | `POST /ai/translate` | user | `{messageId, target}` (a BCP 47 language) → `{text, sourceLanguage?}`: one message translated, quoted history left out. |
+| `POST /ai/check` | user | `{messageId}` → `{verdict, score, reason, checkedAt}`: how likely one message is a scam. Also stored on the message. |
 
 ## Device engines
 

@@ -92,6 +92,7 @@ func (s *Service) handleListActivity(w http.ResponseWriter, r *http.Request) err
 		if err != nil {
 			return httpx.Internal(err)
 		}
+		a.Detail = httpx.Localize(r, a.Detail)
 		items = append(items, *a)
 	}
 	if err := rows.Err(); err != nil {
@@ -113,6 +114,7 @@ func (s *Service) handleUndoActivity(w http.ResponseWriter, r *http.Request) err
 	if err != nil {
 		return err
 	}
+	a.Detail = httpx.Localize(r, a.Detail)
 	return httpx.OK(w, a)
 }
 

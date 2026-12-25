@@ -212,10 +212,36 @@ gegriffen hat. Regeln greifen nur innerhalb der Nachricht selbst, sie können al
 - Auf Mobilgeräten öffnen `tel:`- und `sms:`-Links die eigenen Apps des Handys. Ein langer
   Druck auf einen Link zeigt die Systemvorschau mit Öffnen, Kopieren und Teilen.
 
-Postern prüft E-Mails außerdem auf typische Phishing-Anzeichen und zeigt über der Nachricht eine
-Warnung: ein Anzeigename, der sich als andere Adresse ausgibt, eine Domain, die einer bekannten
-ähnlich sieht, Links, deren Text eine andere Adresse zeigt als die, zu der sie führen, und
-fehlgeschlagene Absender-Authentifizierung.
+## Phishing-Prüfung
+
+Der Hub und die Mail-Engines in den Apps prüfen empfangene E-Mails auf die üblichen Anzeichen einer
+Fälschung. Dafür wird kein fremder Dienst gefragt.
+
+| Anzeichen | Beispiel |
+|---|---|
+| Der Name eines bekannten Unternehmens auf einer Adresse, die ihm nicht gehört | „DHL Paket“ von `info@dhl.paket-status.x7kqz2.top`, „PayPal“ von einer gmail.com-Adresse |
+| Eine Domain, die einer bekannten ähnlich sieht | `paypa1.com` oder `paypal.com` mit einem kyrillischen Buchstaben |
+| Ein Anzeigename, der sich als andere Adresse ausgibt | „service@paypal.com“ von `x@example.net` |
+| Eine ausgedachte Domain, bei der ersten Nachricht eines Absenders | `x7kqz2.top` |
+| Der Name eines deiner Kontakte, von einer Adresse, die er nie benutzt hat | |
+| Fehlgeschlagene Absender-Authentifizierung (DMARC oder SPF und DKIM zusammen) | |
+| Links, die verbergen, wohin sie führen | eine bloße IP-Adresse, `paypal.com.secure-check.top`, `https://paypal.com@evil.example` |
+| Links, deren Text eine andere Adresse zeigt als die, zu der sie führen | |
+| Antworten, die an eine andere Organisation gehen als die des Absenders | nicht bei Mailinglisten, No-Reply-Absendern und Personen, denen du schon schreibst |
+
+Ein Anzeichen allein kann einen harmlosen Grund haben und ergibt höchstens **Verdächtig**. Mehrere
+zusammen oder der Name eines Unternehmens in der ersten Nachricht eines Unbekannten ergeben
+**Möglicher Betrug**. Schwache Anzeichen allein (der Text eines Links, eine andere Antwortadresse,
+eine erste Nachricht) zeigen einen Hinweis in der Nachricht, aber keine Markierung in der Liste. So
+sieht das aus: [Gefälschte Mails](../using/reading.md#gefälschte-mails).
+
+Es zählen nur die Prüfergebnisse, die dein eigener Anbieter hinzugefügt hat: Ein Absender kann einen
+Fehlschlag nicht mit einem eigenen „pass“-Header verdecken. Die Prüfung kennt rund 50 Unternehmen,
+deren Namen oft missbraucht werden. Jede Fälschung erkennt sie nicht.
+
+Die optionale [Bewertung durch KI](../using/reading.md#eine-zweite-meinung-von-der-ki) ist
+standardmäßig aus. Sie sendet Teile von E-Mails unbekannter Absender an den KI-Anbieter, den du
+gewählt hast, und kann diese Prüfungen nur ergänzen.
 
 ## Anhänge
 

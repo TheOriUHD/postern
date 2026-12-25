@@ -46,6 +46,21 @@ conversations** turns conversations off, so every message has a row of its own.
 In **Sent**, a conversation is ordered and dated by your own newest message, not by the replies
 that came after it, and opens at that message.
 
+## Column layout
+
+If you prefer one line per conversation in a table, like in a classic mail program, choose
+**Settings → Appearance → Mail list → Columns**, or **View → Use Column Layout** on the Mac.
+
+- Click a column's title to sort by it, and again to turn the order round. **From**, **Subject**,
+  **Date** and **Size** can be sorted.
+- Drag a title to move the column, and drag its edge to change the width.
+- Right-click the titles to choose the columns: flag, attachment, from, subject, tags, date, mailbox
+  and size. **Reset columns** brings back the standard set.
+
+The message opens below the table, beside it or in its place, as set under **Reading pane**. The
+columns you choose and their order apply to all your devices, the widths only to this one. Phones
+and narrow windows show the usual rows.
+
 ## Unified folders
 
 The top of the sidebar lists views that combine all mailboxes:

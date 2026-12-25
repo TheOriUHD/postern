@@ -1,4 +1,4 @@
-import { parseMailto, splitTextQuote, stripTrackingParams } from "@postern/core";
+import { linkHost, parseMailto, splitTextQuote, stripTrackingParams } from "@postern/core";
 import { MoreHorizontal } from "lucide-react";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSettings } from "../../app/hooks";
@@ -6,7 +6,7 @@ import { t } from "../../lib/i18n";
 import { bodyFromText } from "../compose/shared";
 import { openCompose } from "../compose/store";
 import { HtmlFrame } from "./HtmlFrame";
-import { askBeforeOpening, frameLinkHref, hostOf, LinkHostTip } from "./linkCheck";
+import { askBeforeOpening, frameLinkHref, holdLink, hostOf, LinkHostTip } from "./linkCheck";
 import {
   adaptElementForDark,
   INLINE_POLICY,
@@ -83,7 +83,7 @@ function markQuote(root: Element): boolean {
  * Check and prepare a message for the page. null: something in it is not on the allow-list, so
  * it must go to the sandboxed frame instead.
  */
-function buildInline(html: string, tone: Tone, origin: string): Built | null {
+function buildInline(html: string, tone: Tone, origin: string, held: boolean): Built | null {
   const doc = new DOMParser().parseFromString(html, "text/html");
   let css = "";
   for (const s of doc.querySelectorAll("style")) {
@@ -108,6 +108,9 @@ function buildInline(html: string, tone: Tone, origin: string): Built | null {
     if (tag === "a") {
       el.setAttribute("target", "_blank");
       el.setAttribute("rel", "noopener noreferrer");
+      // Only our own mark counts, never one the message brought along.
+      el.removeAttribute("data-held");
+      if (held) holdLink(el, origin);
     }
     const style = (el as HTMLElement).style;
     if (style && style.length) {
@@ -143,6 +146,8 @@ interface Props {
   title: string;
   /** Quoted history is folded away unless this is true. */
   showQuote: boolean;
+  /** Probably fake mail: every web link asks first. */
+  held?: boolean;
   /** Tells the message card whether there is quoted history to unfold. */
   onQuote?: (hasQuote: boolean) => void;
 }
@@ -152,7 +157,7 @@ interface Props {
  * history is left out while it is folded, and links whose text shows another domain lead to the
  * page that asks first (/link-check) instead of straight to the address.
  */
-function prepareForFrame(html: string, showQuote: boolean, origin: string): { html: string; hasQuote: boolean } {
+function prepareForFrame(html: string, showQuote: boolean, origin: string, held: boolean): { html: string; hasQuote: boolean } {
   const doc = new DOMParser().parseFromString(html, "text/html");
   const hasQuote = markQuote(doc.body);
   let changed = false;
@@ -160,7 +165,8 @@ function prepareForFrame(html: string, showQuote: boolean, origin: string): { ht
     for (const el of doc.body.querySelectorAll(".mc-quote, .mc-quote-head")) el.remove();
     changed = true;
   }
-  for (const a of doc.body.querySelectorAll("a[data-mismatch]")) {
+  if (held) for (const a of doc.body.querySelectorAll("a[href], area[href]")) changed = holdLink(a, origin) || changed;
+  for (const a of held ? [] : doc.body.querySelectorAll("a[data-mismatch]")) {
     const href = a.getAttribute("href") ?? "";
     const host = hostOf(a);
     if (!host) continue;
@@ -171,27 +177,27 @@ function prepareForFrame(html: string, showQuote: boolean, origin: string): { ht
   return { html: doc.head.innerHTML + doc.body.innerHTML, hasQuote };
 }
 
-export const MailBody = memo(function MailBody({ html, dark, title, showQuote, onQuote }: Props) {
+export const MailBody = memo(function MailBody({ html, dark, title, showQuote, held = false, onQuote }: Props) {
   const tidy = useMemo(() => tidyBlockedImages(html, t("Image not loaded")), [html]);
   const traits = useMemo(() => mailTraits(tidy), [tidy]);
   const tone: Tone = !dark ? "light" : traits.designed ? "paper" : "dark";
   const built = useMemo(() => {
     if (!inlineAllowed(INLINE_POLICY, pageBlocksInlineScript()) || wantsFrame(traits)) return null;
     try {
-      return buildInline(tidy, tone, location.origin);
+      return buildInline(tidy, tone, location.origin, held);
     } catch {
       return null;
     }
-  }, [tidy, traits, tone]);
+  }, [tidy, traits, tone, held]);
 
   const framed = useMemo(() => {
     if (built) return null;
     try {
-      return prepareForFrame(tidy, showQuote, location.origin);
+      return prepareForFrame(tidy, showQuote, location.origin, held);
     } catch {
       return { html: tidy, hasQuote: false };
     }
-  }, [built, tidy, showQuote]);
+  }, [built, tidy, showQuote, held]);
 
   const hasQuote = built?.hasQuote ?? framed?.hasQuote ?? false;
   useEffect(() => {
@@ -282,6 +288,14 @@ function InlineMail({ built, paper, showQuote, title }: { built: Built; paper: b
       onLeave();
       const a = link(e);
       const href = a?.getAttribute("href") ?? "";
+      // Probably fake mail: every web link asks first, and says where it really goes.
+      const kept = a?.getAttribute("data-held");
+      if (a && kept) {
+        e.preventDefault();
+        setTip(null);
+        askBeforeOpening({ href: kept, host: hostOf(a) ?? "", shown: "", risk: true });
+        return;
+      }
       // Text that shows one domain on a link that opens another: ask first.
       const mismatch = a?.getAttribute("data-mismatch");
       if (a && mismatch) {
@@ -339,7 +353,7 @@ function InlineMail({ built, paper, showQuote, title }: { built: Built; paper: b
   );
 }
 
-function TextRun({ text }: { text: string }) {
+function TextRun({ text, held }: { text: string; held?: boolean }) {
   const parts = useMemo(() => text.split(/(https?:\/\/[^\s<>()]+)/g), [text]);
   // Links found here never went through the Hub's cleanup: remove tracking parameters (Settings → Reading).
   const strip = useSettings().stripLinkTracking !== false;
@@ -347,7 +361,20 @@ function TextRun({ text }: { text: string }) {
     <>
       {parts.map((p, i) =>
         /^https?:\/\//.test(p) ? (
-          <a key={i} href={strip ? stripTrackingParams(p) : p} target="_blank" rel="noopener noreferrer">
+          <a
+            key={i}
+            href={held ? heldHref(p) : strip ? stripTrackingParams(p) : p}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={
+              held
+                ? (e) => {
+                    e.preventDefault();
+                    askBeforeOpening({ href: p, host: linkHost(p) ?? "", shown: "", risk: true });
+                  }
+                : undefined
+            }
+          >
             {p}
           </a>
         ) : (
@@ -362,12 +389,14 @@ function TextRun({ text }: { text: string }) {
  * Plain-text body with links made clickable (rendered as React text, so no HTML injection). The
  * quoted history (from `quoteLine`, else found here) is folded behind "…".
  */
-export const TextBody = memo(function TextBody({ text, quoteLine }: { text: string; quoteLine?: number }) {
+const heldHref = (href: string) => frameLinkHref(location.origin, { href, host: linkHost(href) ?? "", shown: "", risk: true });
+
+export const TextBody = memo(function TextBody({ text, quoteLine, held }: { text: string; quoteLine?: number; held?: boolean }) {
   const { main, quote } = useMemo(() => splitTextQuote(text, quoteLine), [text, quoteLine]);
   const [open, setOpen] = useState(false);
   return (
     <div className="text-body" dir="auto">
-      <TextRun text={main} />
+      <TextRun text={main} held={held} />
       {quote && (
         <>
           {"\n"}
@@ -377,7 +406,7 @@ export const TextBody = memo(function TextBody({ text, quoteLine }: { text: stri
           </button>
           <span className={open ? "text-quote" : "text-quote is-folded"}>
             {"\n"}
-            <TextRun text={quote} />
+            <TextRun text={quote} held={held} />
           </span>
         </>
       )}

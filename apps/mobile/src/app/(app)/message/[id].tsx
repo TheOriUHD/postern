@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PixelRatio, StyleSheet, View } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 
-import { useOpenLink } from "@/components/MessageBodyView";
+import { useHeld, useOpenLink } from "@/components/MessageBodyView";
 import { Button, EmptyState, Spinner } from "@/components/ui";
 import { useApiBase, useClient } from "@/data/ClientProvider";
 import { useEntity } from "@/data/hooks";
@@ -22,12 +22,13 @@ import { usePalette } from "@/theme/ThemeProvider";
  */
 export default function MessageViewer() {
   const { id, remote: remoteParam } = useLocalSearchParams<{ id: string; remote?: string }>();
-  const remote = remoteParam === "load" || remoteParam === "block" ? remoteParam : undefined;
-  const client = useClient();
+    const client = useClient();
   const apiBase = useApiBase();
   const p = usePalette();
-  const openLink = useOpenLink();
   const message = useEntity("message", id);
+  const held = useHeld(message);
+  const openLink = useOpenLink(held);
+  const remote = held ? "block" : remoteParam === "load" || remoteParam === "block" ? remoteParam : undefined;
   const [body, setBody] = useState<MessageBody | null>(() => client.peekBody(id, remote) ?? null);
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);

@@ -48,6 +48,7 @@ const SPECS: MenuSpec[] = [
   { id: "app.pane.bottom", label: N_("Reading pane: bottom"), menu: "view" },
   { id: "app.pane.off", label: N_("Reading pane: off"), menu: "view" },
   { id: "app.density", label: N_("Density"), menu: "view" },
+  { id: "app.columns", label: N_("Use column layout"), menu: "view" },
   { id: "app.help", label: N_("Keyboard shortcuts"), menu: "view", separatorBefore: true },
 ];
 
@@ -108,6 +109,8 @@ export interface MenuInput {
   available: (id: string) => boolean;
   /** The density the "Density" item switches to. */
   compact: boolean;
+  /** The list is a table now: the item switches back to rows. */
+  columns?: boolean;
   platform?: string;
   /** Quick Steps, in the Message menu with ⌃⌘1–9 (Mac) or Ctrl+Shift+1–9. */
   quickSteps?: ReadonlyArray<{ id: string; name: string; shortcut?: number }>;
@@ -117,7 +120,7 @@ export function menuCommands(o: MenuInput): DesktopMenuCommand[] {
   const out: DesktopMenuCommand[] = [];
   for (const s of SPECS) {
     if (!o.available(s.id)) continue;
-    const raw = s.id === "app.density" ? (o.compact ? "Density: comfortable" : "Density: compact") : s.label;
+    const raw = s.id === "app.density" ? (o.compact ? "Density: comfortable" : "Density: compact") : s.id === "app.columns" && o.columns ? "Use row layout" : s.label;
     const item: DesktopMenuCommand = { id: s.id, label: menuTitle(t(raw), o.platform), menu: s.menu };
     const acc = toAccelerator(o.bindings.get(s.id));
     if (acc) item.accelerator = acc;

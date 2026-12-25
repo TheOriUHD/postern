@@ -7,6 +7,8 @@ import (
 
 	"github.com/ProtonMail/go-crypto/openpgp"
 
+	"postern/hub/internal/httpx"
+	"postern/hub/internal/i18n"
 	"postern/hub/internal/mail/msgsig"
 	"postern/hub/internal/store"
 )
@@ -82,13 +84,21 @@ func (s *Service) messageSignature(ctx context.Context, userID string, m *msgRow
 
 // verifySignature checks raw's signature (from: the sender's address).
 func (s *Service) verifySignature(ctx context.Context, userID string, raw []byte, from, text string) *MessageSignature {
-	return msgsig.Verify(raw, msgsig.Options{
+	sig := msgsig.Verify(raw, msgsig.Options{
 		From:  from,
 		Keys:  func() openpgp.EntityList { return s.pgpKeys(ctx, userID) },
 		Roots: s.smimeRoots,
 		Text:  text,
 		Now:   s.now(),
 	})
+	if sig != nil && sig.Detail != "" {
+		lang, ok := httpx.LanguageFrom(ctx)
+		if !ok {
+			lang = s.userLang(ctx, userID)
+		}
+		sig.Detail = i18n.Translate(lang, sig.Detail)
+	}
+	return sig
 }
 
 // pgpKeys returns the user's known OpenPGP public keys.

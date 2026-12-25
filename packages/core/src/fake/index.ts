@@ -4,6 +4,9 @@
  * for UI development before the Hub exists, and as the app's demo mode.
  */
 import {
+  type AiCheck,
+  type AiConfig,
+  type RiskLevel,
   DEFAULT_ACCOUNT_SETTINGS,
   type ListOrder,
   type ListSort,
@@ -143,7 +146,7 @@ const subscriptionKey = (m: Message) => "from:" + m.from.email.toLowerCase();
 /** The words the Hub writes into the activity log for a row color. */
 const COLOR_WORDS = ["red", "orange", "yellow", "green", "blue", "purple", "gray"] as const;
 
-const HUB_OWNED_COMMANDS = new Set<Command["type"]>(["thread.snooze", "thread.pin", "thread.mute", "thread.notifyReplies", "thread.followUp", "thread.color", "sender.vip", "sender.block", "sender.allowImages", "sender.screen"]);
+const HUB_OWNED_COMMANDS = new Set<Command["type"]>(["thread.snooze", "thread.pin", "thread.mute", "thread.notifyReplies", "thread.followUp", "thread.color", "thread.markSafe", "sender.vip", "sender.block", "sender.allowImages", "sender.screen"]);
 
 class HttpError extends Error {
   constructor(
@@ -234,7 +237,9 @@ export class FakeHub {
   pairingClaims = new Map<ID, { code: string; status: "pending" | "approved" | "denied" | "expired"; deviceName: string; client: ClientKind; pollToken: string; expiresAt: string }>();
   pairingCodes = new Map<string, string>();
   deviceFlows = new Map<ID, { polls: number; loginHint?: string }>();
-  aiConfig = { provider: "anthropic" as const, model: "claude-haiku-5-5", hasKey: false };
+  aiConfig: AiConfig = { provider: "anthropic", model: "claude-haiku-5-5", hasKey: false };
+  /** Verdicts taken off by "This is safe", for its Undo. */
+  private dismissedRisk = new Map<ID, RiskLevel>();
   /** Direct-mode control plane (keyed by id). */
   marks = new Map<ID, Mark>();
   senders = new Map<ID, Sender>();
@@ -329,6 +334,9 @@ export class FakeHub {
         "viewMarkAllRead",
         "listPower",
         "threadColor",
+        "scamCheck",
+        "aiScreening",
+        "listColumns",
         "sendAndArchive",
         "readReceipts",
         "templateAttachments",
@@ -1084,12 +1092,18 @@ export class FakeHub {
       if (s.flagged && meta.flagDueAt) s.flagDueAt = meta.flagDueAt;
     }
     if (meta.color !== undefined && this.hub.capabilities.includes("threadColor")) s.color = meta.color;
+    if (this.hub.capabilities.includes("scamCheck")) {
+      const risk = msgs.some((m) => m.risk === "dangerous") ? "dangerous" : msgs.some((m) => m.risk) ? "suspicious" : undefined;
+      if (risk) s.risk = risk;
+    }
     const sent = msgs.filter((m) => !m.isDraft && m.folderIds.some((f) => this.folders.get(f)?.role === "sent"));
     const mine = sent.reduce<Message | undefined>((a, m) => (!a || m.date >= a.date ? m : a), undefined);
     if (mine && !this.older) {
       s.sentAt = mine.date;
       s.sentMessageId = mine.id;
       s.sentSnippet = mine.snippet;
+      const to = [mine.to, mine.cc, mine.bcc].find((l) => l.length);
+      if (to) s.sentTo = to.slice(0, 5);
     }
     // Like the Hub: the later of the newest message and the moment a snooze brought it back.
     if (!this.older) s.sortKey = meta.bumpedAt && meta.bumpedAt > last.date ? meta.bumpedAt : last.date;
@@ -1742,6 +1756,22 @@ export class FakeHub {
         });
         touched = cmd.threadIds;
         break;
+      case "thread.markSafe":
+        forThreads(cmd.threadIds, (m) => {
+          if (cmd.safe) {
+            if (!m.risk) return m;
+            this.dismissedRisk.set(m.id, m.risk);
+            const { risk: _r, ...rest } = m;
+            return { ...rest, markedSafe: true };
+          }
+          const risk = this.dismissedRisk.get(m.id);
+          if (!risk) return m;
+          this.dismissedRisk.delete(m.id);
+          const { markedSafe: _s, ...rest } = m;
+          return { ...rest, risk };
+        });
+        for (const tid of cmd.threadIds) this.emitThread(tid);
+        return { id: cmd.id, ok: true };
       case "thread.pin":
         metaPatch(cmd.threadIds, (m) => {
           m.pinned = cmd.pinned;
@@ -3785,8 +3815,24 @@ export class FakeHub {
     if (seg[0] === "ai") {
       if (path === "/ai/config" && method === "GET") return ok(this.aiConfig);
       if (path === "/ai/config" && method === "PUT") {
-        this.aiConfig = { provider: (B.provider as "anthropic") ?? "anthropic", model: (B.model as string) || this.aiConfig.model, hasKey: !!B.apiKey || this.aiConfig.hasKey };
+        const provider = (B.provider as AiConfig["provider"]) ?? "anthropic";
+        const baseUrl = (B.baseUrl as string) || undefined;
+        this.aiConfig = { provider, model: (B.model as string) || (provider === this.aiConfig.provider && baseUrl === this.aiConfig.baseUrl ? this.aiConfig.model : ""), hasKey: !!B.apiKey || this.aiConfig.hasKey, ...(baseUrl ? { baseUrl } : {}) };
         return ok(this.aiConfig);
+      }
+      if (path === "/ai/check" && method === "POST") {
+        const c = this.aiConfig;
+        if (!c.hasKey && !(c.provider === "openai-compatible" && c.baseUrl)) throw new HttpError(422, "not_configured", "Set up an AI provider in Settings first");
+        const m = this.messages.get(String(B.messageId));
+        if (!m) throw new HttpError(404, "not_found", "Message not found");
+        const flagged = m.warnings.some((w) => w.kind !== "first_time_sender");
+        const check: AiCheck = flagged
+          ? { verdict: "dangerous", score: 91, reason: "It asks you to act quickly from an address that doesn't match the sender.", checkedAt: iso(this.now()) }
+          : { verdict: "legit", score: 7, reason: "Nothing unusual about the sender or the links.", checkedAt: iso(this.now()) };
+        const next: Message = { ...m, aiCheck: check, ...(check.verdict !== "legit" && !m.markedSafe ? { risk: m.risk ?? check.verdict } : {}) };
+        this.messages.set(m.id, next);
+        this.emitThread(m.threadId);
+        return ok(check);
       }
       if (path === "/ai/summarize") {
         const msgs = this.threadMessages(String(B.threadId));

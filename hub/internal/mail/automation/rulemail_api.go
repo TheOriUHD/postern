@@ -100,7 +100,9 @@ func (s *Service) handleListQueue(w http.ResponseWriter, r *http.Request) error 
 			out.NextCursor = last.CreatedAt + "|" + last.ID
 			break
 		}
-		out.Items = append(out.Items, row.item())
+		it := row.item()
+		it.Error = httpx.Localize(r, it.Error)
+		out.Items = append(out.Items, it)
 		last = row
 	}
 	rows.Close()

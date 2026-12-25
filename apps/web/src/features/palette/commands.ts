@@ -16,6 +16,7 @@ import { openRow, openRowKey } from "../mail/rows";
 import { SETTINGS_SECTIONS } from "../settings/sections";
 import { quickSteps } from "../settings/ruleModel";
 import { runQuickStep } from "../mail/QuickSteps";
+import { isPhone } from "../mail/columns";
 
 export interface Cmd {
   id: string;
@@ -105,6 +106,9 @@ export function useBuildRegistry(enabled = true): Registry {
   const markAllRef = useRef(markAll);
   markAllRef.current = markAll;
   const compact = settings.density === "compact";
+  const hub = useSingleton("hub");
+  const columnsCap = !!hub?.capabilities.includes("listColumns");
+  const columns = settings.listLayout === "columns";
 
   return useMemo(() => {
     if (!enabled) return EMPTY;
@@ -282,6 +286,10 @@ export function useBuildRegistry(enabled = true): Registry {
       { id: "app.pane.right", label: t("Reading pane: right"), group: t("App"), run: () => updateSettings({ readingPane: "right" }) },
       { id: "app.pane.bottom", label: t("Reading pane: bottom"), group: t("App"), run: () => updateSettings({ readingPane: "bottom" }) },
       { id: "app.pane.off", label: t("Reading pane: off"), group: t("App"), run: () => updateSettings({ readingPane: "off" }) },
+      // A phone never shows the table, so it isn't offered there.
+      ...(columnsCap && !isPhone()
+        ? [{ id: "app.columns", label: columns ? t("Use row layout") : t("Use column layout"), group: t("App"), keywords: "column layout table list mail spalten", run: () => updateSettings({ listLayout: columns ? "rows" : "columns" }) }]
+        : []),
       { id: "app.sidebar", label: t("Show or hide the sidebar"), group: t("App"), shortcut: "app.sidebar", keywords: "toggle collapse", run: toggleSidebar },
       { id: "view.textBigger", label: t("Bigger text"), group: t("App"), shortcut: "view.textBigger", keywords: "zoom font size larger", run: () => zoomReading(1) },
       { id: "view.textSmaller", label: t("Smaller text"), group: t("App"), shortcut: "view.textSmaller", keywords: "zoom font size", run: () => zoomReading(-1) },
@@ -292,5 +300,5 @@ export function useBuildRegistry(enabled = true): Registry {
       { id: "app.signOut", label: t("Sign out"), group: t("App"), keywords: "log out", run: () => ui.set({ signOutOpen: true }) },
     ];
     return { commands: list, byId: new Map(list.map((c) => [c.shortcut ?? c.id, c.run])) };
-  }, [enabled, mc, actions, folders, tags, mailboxes, spaces, identities, isAdmin, compact, steps]);
+  }, [enabled, mc, actions, folders, tags, mailboxes, spaces, identities, isAdmin, compact, steps, columns, columnsCap]);
 }

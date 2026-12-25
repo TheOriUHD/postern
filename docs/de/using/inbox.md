@@ -50,6 +50,22 @@ eine eigene Zeile.
 In **Gesendet** richten sich Reihenfolge und Datum einer Unterhaltung nach deiner eigenen neuesten
 Nachricht, nicht nach späteren Antworten, und sie öffnet sich an dieser Nachricht.
 
+## Spaltenlayout
+
+Möchtest du lieber eine Zeile pro Unterhaltung in einer Tabelle, wie in einem klassischen
+Mailprogramm, wähle **Einstellungen → Darstellung → Mailliste → Spalten** oder am Mac **Darstellung →
+Spaltenlayout verwenden**.
+
+- Ein Klick auf einen Spaltentitel sortiert danach, ein zweiter dreht die Reihenfolge um. Sortieren
+  lässt sich nach **Von**, **Betreff**, **Datum** und **Größe**.
+- Ziehe einen Titel, um die Spalte zu verschieben, und ihren Rand, um die Breite zu ändern.
+- Mit einem Rechtsklick auf die Titel wählst du die Spalten: Markierung, Anhang, Von, Betreff, Tags,
+  Datum, Postfach und Größe. **Spalten zurücksetzen** bringt die Standardauswahl zurück.
+
+Die Nachricht öffnet sich unter der Tabelle, daneben oder an ihrer Stelle, je nach Einstellung
+**Lesebereich**. Welche Spalten du wählst und ihre Reihenfolge gelten für alle deine Geräte, die
+Breiten nur für dieses. Handys und schmale Fenster zeigen die gewohnten Zeilen.
+
 ## Gemeinsame Ordner
 
 Oben in der Seitenleiste stehen Ansichten, die alle Postfächer zusammenfassen:

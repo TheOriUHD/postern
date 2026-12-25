@@ -144,3 +144,21 @@ func TestDateTime(t *testing.T) {
 		t.Error("CleanZone")
 	}
 }
+
+// Rule history, import and signature texts are translated when they are read,
+// with the parts that vary kept.
+func TestRuleTextsGerman(t *testing.T) {
+	for en, want := range map[string]string{
+		"Already replied to a@b.de in the last 24 hours": "a@b.de hat in den letzten 24 Stunden schon eine Antwort bekommen",
+		"Queued (out_12)": "Eingereiht",
+		"The Gmail category \"social\" is imported as Postern's \"notifications\"": "Die Gmail-Kategorie „social“ wird als Kategorie „notifications“ von Postern importiert",
+		"The folder “Work/A” will be created":                                      "Der Ordner „Work/A“ wird erstellt",
+		"the certificate is for a@b.de, the message is from c@d.de":                "Das Zertifikat gehört zu a@b.de, die Nachricht kommt von c@d.de",
+		"3 times": "3-mal",
+		"The sender calls itself DHL, but x7kqz2.top doesn't belong to DHL.": "Der Absender nennt sich DHL, aber x7kqz2.top gehört nicht zu DHL.",
+	} {
+		if got := Translate(DE, en); got != want {
+			t.Errorf("%q → %q, want %q", en, got, want)
+		}
+	}
+}

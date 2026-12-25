@@ -1,5 +1,5 @@
 import { formatAddress, type MailClient } from "@postern/core";
-import type { Address, ID, Message, MessageHeaders, MessageSignature } from "@postern/protocol";
+import type { Address, AiConfig, ID, Message, MessageHeaders, MessageSignature } from "@postern/protocol";
 import { ChevronDown, Languages, Lock, LockOpen, ShieldCheck, ShieldQuestion, ShieldX } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -10,6 +10,7 @@ import { cx, IconButton, Popover, Spinner } from "../../components/ui";
 import { downloadBlob, downloadHref, downloadUrlData, safeFileName } from "../../lib/download";
 import { errorText } from "../../lib/errors";
 import { currentLanguage, t } from "../../lib/i18n";
+import { aiLine, SenderAddress } from "./risk";
 
 // ───────────────────────────── signature ──
 
@@ -129,7 +130,16 @@ export function MessageDetails({ m, date }: { m: Message; date: string }) {
       <div className="details-pop">
         <dl className="details-grid">
           <dt>{t("From")}</dt>
-          <dd>{formatAddress(m.from)}</dd>
+          <dd>
+            {m.senderDomain ? (
+              <>
+                {m.from.name && `${m.from.name} · `}
+                <SenderAddress email={m.from.email} senderDomain={m.senderDomain} wrap />
+              </>
+            ) : (
+              formatAddress(m.from)
+            )}
+          </dd>
           {m.replyTo.length > 0 && (
             <>
               <dt>{t("Reply to")}</dt>
@@ -158,6 +168,12 @@ export function MessageDetails({ m, date }: { m: Message; date: string }) {
           <dd>{date}</dd>
           <dt>{t("Subject")}</dt>
           <dd>{m.subject || t("(no subject)")}</dd>
+          {m.aiCheck?.verdict === "legit" && (
+            <>
+              <dt>{t("Security")}</dt>
+              <dd>{aiLine(m.aiCheck)}</dd>
+            </>
+          )}
           {o?.mailedBy && (
             <>
               <dt>{t("Mailed by")}</dt>
@@ -274,6 +290,43 @@ export function useAiReady(): boolean {
     };
   }, [has, mc]);
   return has && ready;
+}
+
+/** Whether an AI provider is set up well enough to check mail with it. */
+export const providerReady = (c: AiConfig | null | undefined) => !!c && (c.hasKey || (c.provider === "openai-compatible" && !!c.baseUrl));
+
+/** Whether "Check with AI" can be offered: the Hub can, AI is on and a provider is set up. */
+export function useScreeningReady(): boolean {
+  const mc = useMC();
+  const settings = useSettings();
+  const has = useHasCapability("aiScreening") && settings.aiEnabled;
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    if (!has) return setReady(false);
+    let live = true;
+    mc.api.ai.config().then(
+      (c) => live && setReady(providerReady(c)),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [has, mc]);
+  return has && ready;
+}
+
+/** "Check with AI": progress, then the verdict shows on the message (banner or quiet line). */
+export async function checkWithAi(mc: MailClient, messageId: ID): Promise<void> {
+  const id = `ai-check-${messageId}`;
+  toast.loading(t("Checking with AI…"), { id });
+  try {
+    const check = await mc.api.ai.check(messageId);
+    const m = mc.store.get("message", messageId);
+    if (m) mc.store.upsert("message", { ...m, aiCheck: check });
+    toast.success(aiLine(check), { id, duration: 6000 });
+  } catch (e) {
+    toast.error(t("The AI check didn't work. {reason}", { reason: errorText(e) }), { id, duration: 6000 });
+  }
 }
 
 /** "German", "Englisch": a language code in the app's language. */

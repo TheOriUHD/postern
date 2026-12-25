@@ -17,6 +17,8 @@ export interface LinkToCheck {
   href: string;
   host: string;
   shown: string;
+  /** A link in mail that is probably fake: ask before any of them opens. */
+  risk?: boolean;
 }
 
 const store = createStore({ pending: null as LinkToCheck | null });
@@ -32,7 +34,7 @@ export function hostOf(a: Element): string | null {
 
 /** The address a marked link gets inside the sandboxed frame: our own page that asks first. */
 export function frameLinkHref(origin: string, link: LinkToCheck): string {
-  return `${origin}/link-check#${new URLSearchParams({ u: link.href, s: link.shown }).toString()}`;
+  return `${origin}/link-check#${new URLSearchParams({ u: link.href, s: link.shown, ...(link.risk ? { r: "1" } : {}) }).toString()}`;
 }
 
 /**
@@ -44,7 +46,7 @@ export function parseFrameLink(hash: string): LinkToCheck | null {
   const href = p.get("u") ?? "";
   const host = linkHost(href);
   if (!host) return null;
-  return { href, host, shown: p.get("s") ?? "" };
+  return { href, host, shown: p.get("s") ?? "", ...(p.get("r") ? { risk: true } : {}) };
 }
 
 /** "login.paypal.com.<b>evil.de</b>": the part that decides who owns the address is bold. */
@@ -60,6 +62,15 @@ export function HostText({ host }: { host: string }) {
 }
 
 function CheckBody({ link }: { link: LinkToCheck }) {
+  if (link.risk) {
+    return (
+      <p className="link-check-text">
+        {t("This link opens {host}. The message is probably not from who it says it is.", { host: "[[host]]" })
+          .split(/(\[\[host\]\])/)
+          .map((part, i) => (part === "[[host]]" ? <HostText key={i} host={link.host} /> : part))}
+      </p>
+    );
+  }
   return (
     <p className="link-check-text">
       {t("The link text shows {shown} but it opens {host}.", { shown: "[[shown]]", host: "[[host]]" })
@@ -132,6 +143,22 @@ export function LinkCheckPage() {
       </div>
     </main>
   );
+}
+
+/**
+ * Mail that is probably fake: a web link no longer leads anywhere by itself. It points at the
+ * page that asks first (so a middle click or "open in new tab" asks too) and keeps the real
+ * address for the dialog. Returns false for anything that isn't an http(s) link.
+ */
+export function holdLink(a: Element, origin: string): boolean {
+  const href = a.getAttribute("href") ?? "";
+  const host = /^https?:/i.test(href) ? linkHost(href) : null;
+  if (!host) return false;
+  const shown = a.getAttribute("data-mismatch") ?? "";
+  a.setAttribute("data-held", href);
+  a.setAttribute("data-host", host);
+  a.setAttribute("href", frameLinkHref(origin, { href, host, shown, risk: true }));
+  return true;
 }
 
 /** The real address of the link under the pointer, under the link. */

@@ -4,7 +4,7 @@ import { memo } from "react";
 import { Pressable, StyleSheet, View, type AccessibilityActionEvent } from "react-native";
 
 import { FOLLOW_UP } from "@/lib/copy";
-import { plural, t } from "@/lib/i18n";
+import { plural, t, tc } from "@/lib/i18n";
 import { useFontScale } from "@/theme/fontScale";
 import { usePalette } from "@/theme/ThemeProvider";
 import { space } from "@/theme/tokens";
@@ -28,6 +28,8 @@ export interface ThreadRowContext {
   density: AccountSettings["density"];
   showMailboxColors: boolean;
   view: string;
+  /** The Hub checks for fake mail ("scamCheck"): rows carry its mark. */
+  scamCheck?: boolean;
 }
 
 export interface RowAccessibilityAction {
@@ -87,8 +89,12 @@ export const ThreadRow = memo(function ThreadRow({
   // A conversation color (rule or by hand) tints the whole row, stronger while selected.
   const tint = thread.color !== undefined ? `${FLAG_COLORS[thread.color]}${selected || current ? "59" : "33"}` : null;
 
+  const risk = ctx.scamCheck ? thread.risk : undefined;
+  const riskName = risk === "dangerous" ? t("Possible scam") : risk ? t("Suspicious") : null;
+
   const a11y = [
     unread ? t("Unread") : null,
+    riskName,
     thread.flagged ? t("Starred") : null,
     thread.pinned ? t("Pinned") : null,
     sentView ? sender : t("From {name}", { name: sender }),
@@ -138,6 +144,12 @@ export const ThreadRow = memo(function ThreadRow({
 
       <View style={[styles.body, { borderBottomColor: p.separator }]}>
         <View style={styles.line}>
+          {risk ? <Icon name={risk === "dangerous" ? "warning" : "warningOutline"} size={14} color={risk === "dangerous" ? p.danger : p.warning} /> : null}
+          {riskName ? (
+            <Text variant="caption1" weight="600" numberOfLines={1} style={[styles.riskWord, { color: risk === "dangerous" ? p.danger : p.warning }]}>
+              {riskName}
+            </Text>
+          ) : null}
           {thread.isVip ? <Icon name="starFill" size={13} color={p.star} /> : null}
           <Text variant="headline" weight={unread ? "700" : "500"} numberOfLines={1} style={styles.flex}>
             {sender}
@@ -201,7 +213,7 @@ const NO_COLORS: readonly string[] = [];
 function participantsLabel(t: ThreadSummary, me: ReadonlySet<string>): string {
   const names: string[] = [];
   for (const a of t.participants) {
-    const n = me.has(a.email.toLowerCase()) ? "me" : displayName(a);
+    const n = me.has(a.email.toLowerCase()) ? tc("in a list", "me") : displayName(a);
     if (!names.includes(n)) names.push(n);
   }
   if (names.length === 0) return displayName(t.lastFrom);
@@ -211,12 +223,12 @@ function participantsLabel(t: ThreadSummary, me: ReadonlySet<string>): string {
 
 function recipientsLabel(t: ThreadSummary, me: ReadonlySet<string>): string {
   const names: string[] = [];
-  for (const a of t.participants) {
+  for (const a of t.sentTo?.length ? t.sentTo : t.participants) {
     if (me.has(a.email.toLowerCase())) continue;
     const n = displayName(a);
     if (!names.includes(n)) names.push(n);
   }
-  return names.join(", ") || "me";
+  return names.join(", ") || tc("in a list", "me");
 }
 
 function firstOther(t: ThreadSummary, me: ReadonlySet<string>) {
@@ -224,6 +236,8 @@ function firstOther(t: ThreadSummary, me: ReadonlySet<string>) {
 }
 
 const styles = StyleSheet.create({
+  // The word gives way before the sender's name does.
+  riskWord: { flexShrink: 20, maxWidth: "45%" },
   row: { flexDirection: "row", paddingLeft: space.xs },
   lead: { flexDirection: "row", alignItems: "flex-start", paddingTop: 11 },
   unreadSlot: { width: 18, alignItems: "center", justifyContent: "center" },

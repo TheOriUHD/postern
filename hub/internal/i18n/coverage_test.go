@@ -23,7 +23,7 @@ import (
 var messageFuncs = map[string]int{
 	"BadRequest": 0, "NotFound": 0, "Forbidden": 0, "Unauthorized": 0, "Conflict": 0,
 	"E": -1, "Errorf": 2, "apiErr": -1, "notConfigured": 0, "tooLarge": 0, "providerErr": 1,
-	"badCmd": 0, "fail": -1, "notFoundCmd": 0, "permanentf": 0, "setFlowStatus": -1, "verr": 1, "errf": 0,
+	"badCmd": 0, "fail": -1, "notFoundCmd": 0, "permanentf": 0, "setFlowStatus": -1, "verr": 1, "errf": 0, "warn": 0, "skipf": 0,
 }
 
 // developerOnly matches messages about malformed requests: field names, wrong
@@ -60,8 +60,12 @@ var developerOnly = regexp.MustCompile(`^(` + strings.Join([]string{
 	`Unknown command type %s`, `view is required.*`, `q is required for view=search`, `split is only valid for view=inbox`,
 	`start and end must be ISO dates`,
 	// The server's own log and the OpenID provider for the webmail.
+	`portal: %s`, `unlock`,
 	`OIDC is partially configured.*`, `PKCE with S256 is required`, `only response_type=code`, `not signed in`,
 }, "|") + `)$`)
+
+var reasonFuncs = map[string]bool{"sendRefusal": true, "replyRefusal": true, "replyCheck": true, "stepNotRun": true,
+	"statusWarnings": true, "folder": true, "buildImportedRule": true}
 
 // brandNames are the same in every language.
 var brandNames = map[string]bool{
@@ -71,7 +75,7 @@ var brandNames = map[string]bool{
 }
 
 // skipDirs hold no text for users (fakes, test helpers, this package).
-var skipDirs = regexp.MustCompile(`(^|/)(i18n|fakehub|fakeprovider|composetest|devmail)(/|$)|plus/(ops|fakepay)\.go$`)
+var skipDirs = regexp.MustCompile(`(^|/)(i18n|fakehub|fakeprovider|composetest|devmail)(/|$)|plus/(ops|fakepay)\.go$|platform/doctor\.go$|automation/mmimport\.go$`)
 
 // sourceMessages collects the messages in the Hub's source, with where they
 // are. Parts that aren't literals become %s.
@@ -93,8 +97,30 @@ func sourceMessages(t *testing.T) map[string]string {
 				out[s+suffix] = fset.Position(e.Pos()).String()
 			}
 		}
+		importer := strings.HasPrefix(filepath.Base(path), "ruleimport")
 		ast.Inspect(f, func(n ast.Node) bool {
 			switch n := n.(type) {
+			case *ast.FuncDecl:
+				// Functions whose result is a reason shown to the user.
+				if reasonFuncs[n.Name.Name] {
+					ast.Inspect(n, func(n ast.Node) bool {
+						if r, ok := n.(*ast.ReturnStmt); ok {
+							for _, e := range r.Results {
+								add(e, "")
+							}
+						}
+						if c, ok := n.(*ast.CallExpr); ok && identName(c.Fun) == "append" && len(c.Args) == 2 {
+							add(c.Args[1], "")
+						}
+						return true
+					})
+				}
+			case *ast.ValueSpec:
+				for i, id := range n.Names {
+					if strings.HasPrefix(id.Name, "detail") && i < len(n.Values) {
+						add(n.Values[i], "")
+					}
+				}
 			case *ast.CallExpr:
 				name := ""
 				switch fn := n.Fun.(type) {
@@ -102,6 +128,14 @@ func sourceMessages(t *testing.T) map[string]string {
 					name = fn.Name
 				case *ast.SelectorExpr:
 					name = fn.Sel.Name
+				}
+				if sel, isSel := n.Fun.(*ast.SelectorExpr); importer && isSel && len(n.Args) > 0 &&
+					(identName(sel.X) == "errors" && name == "New" || identName(sel.X) == "fmt" && name == "Errorf") {
+					// Errors of the rule importers, except positions in a script.
+					if s, ok := literal(n.Args[0]); ok && !strings.HasPrefix(s, "line ") {
+						add(n.Args[0], "")
+					}
+					return true
 				}
 				i, ok := messageFuncs[name]
 				if name == "Errorf" { // httpx.Errorf, not fmt.Errorf
@@ -120,7 +154,7 @@ func sourceMessages(t *testing.T) map[string]string {
 				}
 				add(n.Args[i], suffix)
 			case *ast.KeyValueExpr:
-				if k := identName(n.Key); k == "Message" || k == "Help" || k == "Label" {
+				if k := identName(n.Key); k == "Message" || k == "Help" || k == "Label" || k == "Detail" || k == "Reason" {
 					add(n.Value, "")
 				}
 			case *ast.AssignStmt:
@@ -128,10 +162,10 @@ func sourceMessages(t *testing.T) map[string]string {
 					return true // pieces of a longer message, listed whole in the catalog
 				}
 				for i, l := range n.Lhs {
-					if sel, ok := l.(*ast.SelectorExpr); ok && sel.Sel.Name == "Help" && i < len(n.Rhs) {
+					if sel, ok := l.(*ast.SelectorExpr); ok && (sel.Sel.Name == "Help" || sel.Sel.Name == "Skip" || sel.Sel.Name == "Detail") && i < len(n.Rhs) {
 						add(n.Rhs[i], "")
 					}
-					if id := identName(l); (id == "help" || id == "msg") && i < len(n.Rhs) {
+					if id := identName(l); (id == "help" || id == "msg" || id == "why" || id == "detail") && i < len(n.Rhs) {
 						add(n.Rhs[i], "")
 					}
 				}

@@ -145,6 +145,12 @@ func (s *Service) handleImportRules(w http.ResponseWriter, r *http.Request) erro
 	if err != nil {
 		return err
 	}
+	for i := range out.Skipped {
+		out.Skipped[i].Reason = httpx.Localize(r, out.Skipped[i].Reason)
+	}
+	for i := range out.Warnings {
+		out.Warnings[i].Message = httpx.Localize(r, out.Warnings[i].Message)
+	}
 	return httpx.OK(w, out)
 }
 

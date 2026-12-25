@@ -279,3 +279,14 @@ export function hueFor(s: string): number {
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
   return h % 360;
 }
+
+/**
+ * An address cut before the part that says who owns it (`Message.senderDomain`), so that part can
+ * be emphasised: "noreply@dhl.paket." and "evil.top". All in `rest` when the domain isn't known.
+ */
+export function addressParts(email: string, senderDomain?: string): { rest: string; domain: string } {
+  const at = email.lastIndexOf("@");
+  if (!senderDomain || at < 0 || !email.slice(at + 1).toLowerCase().endsWith(senderDomain.toLowerCase())) return { rest: email, domain: "" };
+  const cut = email.length - senderDomain.length;
+  return { rest: email.slice(0, cut), domain: email.slice(cut) };
+}

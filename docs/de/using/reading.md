@@ -1,5 +1,5 @@
 ---
-description: Mail lesen in Postern: eingeklappter zitierter Text, wohin Links wirklich führen, die Ansicht als reiner Text, PGP- und S/MIME-Signaturen, winmail.dat, angehängte Nachrichten, alle Anhänge auf einmal laden und eine Nachricht übersetzen.
+description: Mail lesen in Postern: eingeklappter zitierter Text, wohin Links wirklich führen, Warnungen vor gefälschten Mails, die Ansicht als reiner Text, PGP- und S/MIME-Signaturen, winmail.dat, angehängte Nachrichten, alle Anhänge auf einmal laden und eine Nachricht übersetzen.
 sidebar: Mail lesen
 ---
 
@@ -42,6 +42,49 @@ Ordnung.
 
 Mehr dazu, wie Links bereinigt und geöffnet werden: [Sicherheit bei der Anzeige von
 Mails](../security/mail-rendering.md#links).
+
+## Gefälschte Mails
+
+Betrugsmails tragen oft einen bekannten Namen auf einer ausgedachten Adresse, zum Beispiel „DHL
+Paket“ von `info@dhl.paket-status.x7kqz2.top`. Postern prüft jede Nachricht darauf und markiert sie:
+
+- **Möglicher Betrug** (rot) in der Mailliste und ein Hinweis in der Nachricht: Sie ist
+  wahrscheinlich nicht vom angegebenen Absender. Links und Bilder bleiben aus, bis du sagst, dass
+  die Nachricht sicher ist.
+- **Verdächtig** (orange): Etwas ist ungewöhnlich, etwa ein dir unbekannter Absender mit einer
+  ausgedachten Domain. Schau genau hin, bevor du klickst, zahlst oder dich anmeldest.
+
+Der Hinweis zeigt die Adresse, von der die Nachricht wirklich kam. Der Teil, der sagt, wem sie
+gehört, ist fett (oben `x7kqz2.top`; `dhl` kann jeder vor seine eigene Domain setzen). Darunter
+steht, was Postern aufgefallen ist. **In Spam verschieben** räumt die Mail weg. **Das ist sicher**
+entfernt die Warnung auf allen deinen Geräten.
+
+Keine Markierung heißt nicht, dass eine Nachricht echt ist: Postern nennt Mails nie „sicher“. Was
+geprüft wird, steht unter [Sicherheit bei der Anzeige von
+Mails](../security/mail-rendering.md#phishing-prüfung).
+
+### Eine zweite Meinung von der KI
+
+Hast du den [KI-Assistenten](settings.md#ki-assistent) eingerichtet, kann dein KI-Anbieter neue Mails
+zusätzlich bewerten. Das ist standardmäßig aus, und Posterns eigene Prüfungen hängen nie davon ab.
+Einschalten kannst du es unter **Einstellungen → KI-Assistent → Neue Mails auf Betrug prüfen**:
+
+| Auswahl | Was passiert |
+|---|---|
+| **Aus** | Es wird nichts gesendet. |
+| **Bewertung anzeigen** | Mails, die die KI verdächtig findet, bekommen dieselben Markierungen, mit einer Punktzahl von 0 bis 100 und einer kurzen Begründung. |
+| **Bewertung anzeigen und Betrug in Spam verschieben** | Verschiebt Mails außerdem in den Spam, wenn sich die KI sehr sicher ist (ab 85). |
+
+Geprüft werden nur Mails von Unbekannten: nicht von Personen, denen du geschrieben hast, die VIP sind
+oder die du im Screener durchgelassen hast, und nicht von deiner eigenen Domain. Der Hub sendet
+deinem Anbieter den Absender, den Betreff, die Namen der Anhänge, wohin die Links führen (ohne die
+Parameter hinter der Adresse) und die ersten 6.000 Zeichen des Textes. Es werden höchstens 300
+Nachrichten am Tag geprüft.
+
+Die KI kann nur eine Warnung hinzufügen, nie eine entfernen: Eine Betrugsmail kann Text enthalten,
+der die KI überreden soll. Neue Mails erscheinen sofort und werden ein paar Sekunden später
+bewertet. Ist der Anbieter nicht erreichbar, kommen sie an wie immer. **Mit KI prüfen** im Menü einer
+Nachricht fragt nach einer einzelnen Nachricht.
 
 ## Als reiner Text anzeigen
 

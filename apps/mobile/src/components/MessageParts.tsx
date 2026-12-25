@@ -1,4 +1,4 @@
-import { attachmentSize, thumbScales, thumbSize, userMessage } from "@postern/core";
+import { addressParts, attachmentSize, thumbScales, thumbSize, userMessage } from "@postern/core";
 import type { Attachment, CalendarInvite, Message, SecurityWarning } from "@postern/protocol";
 import { File } from "expo-file-system";
 import { Image } from "expo-image";
@@ -18,7 +18,7 @@ import { MIN_TOUCH, radius, space } from "@/theme/tokens";
 
 import { Icon, type IconName } from "./Icon";
 import { useSnackbar } from "./Snackbar";
-import { Text } from "./ui";
+import { Button, Text } from "./ui";
 
 // ─────────────────────────────────────────────────── Warnings ──
 
@@ -40,6 +40,59 @@ export function SecurityWarnings({ warnings }: { warnings: SecurityWarning[] }) 
             {w.message}
           </Text>
         ))}
+      </View>
+    </View>
+  );
+}
+
+// ───────────────────────────────────────────── Fake-mail warnings ──
+
+/**
+ * The banner over a message the Hub marked as probably fake ("scamCheck"): what it is, who really
+ * sent it (the owning domain emphasised), why, and the two ways on.
+ */
+export function RiskBanner({ message, onSpam, onSafe }: { message: Message; /** Absent when it is in Spam already. */ onSpam?: () => void; onSafe: () => void }) {
+  const p = usePalette();
+  const danger = message.risk === "dangerous";
+  const color = danger ? p.danger : p.warning;
+  const { rest, domain } = addressParts(message.from.email, message.senderDomain);
+  const main = message.warnings.filter((w) => w.kind !== "first_time_sender");
+  // "First message from this address" only beside other reasons, and last.
+  const reasons = main.length ? [...main, ...message.warnings.filter((w) => w.kind === "first_time_sender")].map((w) => w.message) : [];
+  const ai = message.aiCheck && message.aiCheck.verdict !== "legit" ? message.aiCheck : null;
+  if (ai) reasons.push(t("AI check: {score} of 100 – {reason}", { score: ai.score, reason: ai.reason }));
+  return (
+    <View style={[styles.banner, { backgroundColor: danger ? p.dangerSoft : p.fill }]}>
+      <Icon name={danger ? "warning" : "warningOutline"} size={20} color={color} />
+      <View style={[styles.flex, styles.riskBody]}>
+        <Text variant="subhead" weight="700" style={{ color }} accessibilityRole="header">
+          {danger ? t("This is probably not from who it says it is") : t("Be careful with this message")}
+        </Text>
+        <Text variant="footnote" tone="secondary">
+          {t("Really sent from:")}
+        </Text>
+        <Text variant="subhead" tone="secondary" selectable>
+          {rest}
+          {domain ? (
+            <Text variant="subhead" weight="700">
+              {domain}
+            </Text>
+          ) : null}
+        </Text>
+        {reasons.map((r, i) => (
+          <Text key={i} variant="footnote">
+            • {r}
+          </Text>
+        ))}
+        {danger ? (
+          <Text variant="footnote" tone="secondary">
+            {t("Links and pictures in it stay off until you say it is safe.")}
+          </Text>
+        ) : null}
+        <View style={styles.riskActions}>
+          {onSpam ? <Button title={t("Move to Spam")} kind={danger ? "filled" : "outline"} onPress={onSpam} /> : null}
+          <Button title={t("This is safe")} kind="outline" onPress={onSafe} />
+        </View>
       </View>
     </View>
   );
@@ -356,6 +409,8 @@ async function blobToBytes(blob: Blob): Promise<Uint8Array> {
 }
 
 const styles = StyleSheet.create({
+  riskBody: { gap: 4 },
+  riskActions: { flexDirection: "row", flexWrap: "wrap", gap: space.sm, marginTop: 4 },
   flex: { flex: 1, gap: 2 },
   flexShrink: { flexShrink: 1 },
   pressed: { opacity: 0.6 },

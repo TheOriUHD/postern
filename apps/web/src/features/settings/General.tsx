@@ -1,5 +1,5 @@
 import { DEFAULT_SNOOZE_TIMES, isValidEmail } from "@postern/core";
-import type { AccountSettings, AiConfig, LongSwipeAction, SnoozeTimes, SwipeAction } from "@postern/protocol";
+import type { AccountSettings, AiConfig, AiScreening, LongSwipeAction, SnoozeTimes, SwipeAction } from "@postern/protocol";
 import { Bell, Monitor, Moon, Sun } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
@@ -12,6 +12,8 @@ import { languageChoice, LANGUAGES, N_, t } from "../../lib/i18n";
 import { defaultKeys, eventCombo, findConflict, FIXED_KEYS, MODIFIER_KEYS, recordStep, resolveBindings, shortcutLabel, SHORTCUT_SETS, SHORTCUTS, type ShortcutSet } from "../../lib/shortcuts";
 import { AlertChannelSettings } from "./RulePages";
 import { ColorPicker, errorMessage, Loaded, Page, Row, SavedInput, savedToast, Section, useLoad, useUpdateSettings } from "./common";
+import { providerReady } from "../mail/MessageTools";
+import { providerChoice, providerRequest, type AiProviderChoice } from "./aiProvider";
 
 /** Accent colours are picked to work as button and selection colours in both themes. */
 const ACCENTS = ["#3b6cf6", "#4b63e6", "#7a5af8", "#d9467a", "#e0623f", "#169873", "#0e7490", "#17181c"];
@@ -38,6 +40,7 @@ export function AppearanceSettings() {
   const s = useSettings();
   const update = useUpdateSettings();
   const listPower = useHasCapability("listPower");
+  const listColumns = useHasCapability("listColumns");
   const compact = s.density === "compact";
   const set = (patch: Partial<AccountSettings>) => void update({ account: patch });
   return (
@@ -61,6 +64,11 @@ export function AppearanceSettings() {
         <Row label={t("Density")} description={t("Compact fits more conversations on screen.")}>
           <Segmented label={t("Density")} value={s.density} onChange={(v) => set({ density: v })} options={[{ value: "comfortable", label: t("Comfortable") }, { value: "compact", label: t("Compact") }]} />
         </Row>
+        {listColumns && (
+          <Row label={t("Mail list")} description={t("Rows with a preview, or columns with a header like a classic mail program. Phones always show rows.")}>
+            <Segmented label={t("Mail list")} value={s.listLayout ?? "rows"} onChange={(v) => set({ listLayout: v })} options={[{ value: "rows", label: t("Rows") }, { value: "columns", label: t("Columns") }]} />
+          </Row>
+        )}
         <Row label={t("Reading pane")} description={t("Where an open conversation appears next to the list.")}>
           <Segmented label={t("Reading pane")} value={s.readingPane} onChange={(v) => set({ readingPane: v })} options={[{ value: "right", label: t("Right") }, { value: "bottom", label: t("Bottom") }, { value: "off", label: t("Off") }]} />
         </Row>
@@ -711,7 +719,7 @@ export function AiSettings() {
   const s = useSettings();
   const hub = useSingleton("hub");
   const update = useUpdateSettings();
-  const [provider, setProvider] = useState<AiConfig["provider"]>("anthropic");
+  const [provider, setProvider] = useState<AiProviderChoice>("anthropic");
   const [model, setModel] = useState("");
   const [baseUrl, setBaseUrl] = useState("");
   const [apiKey, setApiKey] = useState("");
@@ -719,17 +727,18 @@ export function AiSettings() {
   const available = !!hub?.capabilities.includes("ai");
   const config = useLoad<AiConfig | null>(() => (available ? mc.api.ai.config() : Promise.resolve(null)), [mc, available]);
   const cfg = config.data;
+  const screening = !!hub?.capabilities.includes("aiScreening");
   useEffect(() => {
     if (!cfg) return;
-    setProvider(cfg.provider);
+    setProvider(providerChoice(cfg));
     setModel(cfg.model);
-    setBaseUrl(cfg.baseUrl ?? "");
+    setBaseUrl(providerChoice(cfg) === "openai" ? "" : (cfg.baseUrl ?? ""));
   }, [cfg]);
   const save = async () => {
     if (busy) return;
     setBusy(true);
     try {
-      const c = await mc.api.ai.setConfig({ provider, model: model || undefined, baseUrl: baseUrl || undefined, apiKey: apiKey || undefined });
+      const c = await mc.api.ai.setConfig({ ...providerRequest(provider, baseUrl), model: model || undefined, apiKey: apiKey || undefined });
       config.setData(() => c);
       setApiKey("");
       savedToast(t("AI settings saved"));
@@ -740,7 +749,7 @@ export function AiSettings() {
     }
   };
   return (
-    <Page title={t("AI assist")} description={t("Optional. You bring your own key. Your Hub talks to the AI service, and nothing is sent unless you press Summarize, Translate or Draft with AI.")}>
+    <Page title={t("AI assist")} description={screening ? t("Optional. You bring your own key. Your Hub talks to the AI service, and nothing is sent unless you press Summarize, Translate, Draft with AI or Check with AI, or switch on the scam check.") : t("Optional. You bring your own key. Your Hub talks to the AI service, and nothing is sent unless you press Summarize, Translate or Draft with AI.")}>
       {!available ? (
         <Section>
           <Row label={t("Your Hub doesn't offer AI assist yet")} description={t("Update the Hub to the latest version to use it.")} />
@@ -762,10 +771,19 @@ export function AiSettings() {
                   }}
                 >
                   <Row label={t("Provider")}>
-                    <Segmented label={t("Provider")} value={provider} onChange={setProvider} options={[{ value: "anthropic", label: "Anthropic" }, { value: "openai-compatible", label: t("OpenAI-compatible or local") }]} />
+                    <Segmented
+                      label={t("Provider")}
+                      value={provider}
+                      // A model and an address belong to one service: switching doesn't carry them over.
+                      onChange={(v) => {
+                        const saved = !!cfg && providerChoice(cfg) === v;
+                        setProvider(v);
+                        setModel(saved ? cfg.model : "");
+                        setBaseUrl(saved && v === "openai-compatible" ? (cfg.baseUrl ?? "") : "");
+                      }} options={[{ value: "anthropic", label: "Anthropic" }, { value: "openai", label: "OpenAI" }, { value: "openai-compatible", label: t("Other (OpenAI-compatible)") }]} />
                   </Row>
                   <Row label={t("Model")} htmlFor="ai-model" description={provider === "anthropic" ? t("Leave it empty to use Haiku for summaries and Sonnet for drafting. A model you enter is used for both.") : t("The model name your service expects. It's used for summaries and drafting.")}>
-                    <input id="ai-model" className="input input-sm" value={model} placeholder={provider === "anthropic" ? t("Automatic") : "llama3.1"} onChange={(e) => setModel(e.target.value)} spellCheck={false} />
+                    <input id="ai-model" className="input input-sm" value={model} placeholder={provider === "anthropic" ? t("Automatic") : provider === "openai" ? "" : "llama3.1"} onChange={(e) => setModel(e.target.value)} spellCheck={false} />
                   </Row>
                   {provider === "openai-compatible" && (
                     <Row label={t("Web address")} htmlFor="ai-url" description={t("For example http://ollama.local:11434/v1")}>
@@ -784,6 +802,17 @@ export function AiSettings() {
               )}
             </Loaded>
           </Section>
+          {screening && (
+            <Section title={t("Scam check")} description={t("Only mail from people you don't know is checked. Its sender, subject, links and text are sent to your AI provider. Postern's own checks always run, also without AI.")}>
+              <Row label={t("Check new mail for scams")} htmlFor="ai-screening" description={cfg && !providerReady(cfg) ? t("Set up and save an AI service above first.") : undefined}>
+                <select id="ai-screening" className="select select-sm" disabled={!providerReady(cfg)} value={s.aiScreening ?? "off"} onChange={(e) => void update({ account: { aiScreening: e.target.value as AiScreening } })}>
+                  <option value="off">{t("Off")}</option>
+                  <option value="rate">{t("Show a rating")}</option>
+                  <option value="spam">{t("Show a rating and move scams to Spam")}</option>
+                </select>
+              </Row>
+            </Section>
+          )}
         </>
       )}
     </Page>

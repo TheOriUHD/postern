@@ -173,6 +173,7 @@ Details in [Notifications](notifications.md) and [Rule alerts](../rules/alerts.m
 | **Accent color** | The colour of selected items and main buttons: eight swatches or your own colour. | Blue (`#3b6cf6`) |
 | **Density** | **Comfortable**, **Compact** (more conversations on screen, one line each) | **Comfortable** |
 | **Reading pane** | **Right**, **Bottom**, **Off** (the conversation replaces the list) | **Right** |
+| **Mail list** | **Rows** (sender, subject and preview below each other), **Columns** (a table, see [Column layout](inbox.md#column-layout)) | **Rows** |
 | **Fold messages you've read** | In a conversation, only the newest and unread messages open in full. | On |
 | **Group messages into conversations** | On or off | On |
 | **Preview lines** | Lines of message text under the subject | |
@@ -227,6 +228,10 @@ Optional **Summarize**, **Translate** and **Draft with AI** with your own API ke
 **Provider** (also an OpenAI-compatible or local one) and a **Model**, enter the **API key** and
 turn on **Show AI buttons**. Your Hub talks to the AI service, and nothing is sent unless you
 press one of those buttons.
+
+**Check new mail for scams** (default **Off**) is the one exception: when you turn it on, new mail
+from people you don't know goes to your AI provider for a rating. See [A second opinion from
+AI](reading.md#a-second-opinion-from-ai).
 
 ## Hub
 

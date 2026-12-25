@@ -1,5 +1,5 @@
 import { dateBucket, listedIn, localeWeekStart, shallowEqual, threadSortKey, type ListState } from "@postern/core";
-import type { Counts, ID, ListOrder, ListSort, Mailbox, QuickFilter, ThreadListQuery } from "@postern/protocol";
+import type { Counts, ID, ListColumn, ListOrder, ListSort, Mailbox, QuickFilter, ThreadListQuery } from "@postern/protocol";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { AlarmClock, Archive, ArrowDownUp, Check, CheckCheck, ChevronDown, CircleAlert, FolderInput, Inbox, ListChecks, ListFilter, Lock, Mail, MailOpen, Menu as MenuIcon, MoreHorizontal, RefreshCw, ScanLine, ShieldAlert, Square, SquarePen, Star, Tag as TagIcon, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
@@ -18,7 +18,9 @@ import { useMarkAllRead, useThreadActions } from "./actions";
 import { EmptyView } from "./EmptyView";
 import { ColorSubmenu } from "./colorMenu";
 import { dueLabel, FLAG_COLOR_NAMES, FlagSubmenu } from "./flagMenu";
-import { anchoredScrollTop, buildItems, emptyKind, extendSelection, HEADER_HEIGHT, itemIndexOf, pinnedPrefix, revealTarget, rowHeight, rowPositions, rowRange, setSize, toggleSelection, viewTotal, withSearchSections, type ListItem, type ScrollAnchor } from "./listModel";
+import { ColumnHeader } from "./ColumnHeader";
+import { fitWidths, gridTemplate, isPhone, loadWidths, normalizeColumns, saveWidths, shownColumns, tableFits } from "./columns";
+import { anchoredScrollTop, buildItems, emptyKind, extendSelection, HEADER_HEIGHT, TABLE_HEAD_HEIGHT, TABLE_ROW_HEIGHT, TABLE_SECTION_HEIGHT, itemIndexOf, pinnedPrefix, revealTarget, rowHeight, rowPositions, rowRange, setSize, toggleSelection, viewTotal, withSearchSections, type ListItem, type ScrollAnchor } from "./listModel";
 import { openRow, openRowKey, rowSummary } from "./rows";
 import { inboxSplitsOf, SaveSearchButton } from "./SavedSearches";
 import { SearchBar } from "./SearchBar";
@@ -394,7 +396,35 @@ export function ThreadList() {
   const parentRef = useRef<HTMLDivElement>(null);
   const compact = settings.density === "compact";
   const previewLines = settings.previewLines ?? 2;
-  const rowH = rowHeight(settings.density, previewLines);
+  // The table: only when chosen, offered by the Hub and the list is wide enough for it.
+  const listColumnsCap = useHasCapability("listColumns");
+  const wantsTable = listColumnsCap && settings.listLayout === "columns";
+  const paneRef = useRef<HTMLElement>(null);
+  const [listWidth, setListWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = paneRef.current;
+    if (!el || !wantsTable || typeof ResizeObserver === "undefined") return;
+    const measure = () => el.clientWidth && setListWidth(el.clientWidth);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [wantsTable]);
+  const table = wantsTable && tableFits(listWidth) && !isPhone();
+  const setting = useMemo(() => normalizeColumns(settings.listColumns), [settings.listColumns]);
+  const columnsKey = table ? shownColumns(setting, listWidth).join(",") : "";
+  const columns = useMemo(() => (columnsKey ? (columnsKey.split(",") as ListColumn[]) : null), [columnsKey]);
+  const [savedWidths, setSavedWidths] = useState(loadWidths);
+  const widths = useMemo(() => (columns ? fitWidths(columns, savedWidths, listWidth) : {}), [columns, savedWidths, listWidth]);
+  // What is on screen is kept along with the dragged column, so nothing else moves when it is let go.
+  const resizeColumn = (col: ListColumn, w: number) => {
+    const next = { ...savedWidths, ...widths, [col]: w };
+    setSavedWidths(next);
+    saveWidths(next);
+  };
+  const rowH = table ? TABLE_ROW_HEIGHT[compact ? "compact" : "comfortable"] : rowHeight(settings.density, previewLines);
+  const headerH = table ? TABLE_SECTION_HEIGHT : HEADER_HEIGHT;
+  const headH = table ? TABLE_HEAD_HEIGHT : 0;
   const messageMode = query.unit === "message";
   const rows = messageMode ? "messageRow" : "thread";
 
@@ -461,7 +491,10 @@ export function ThreadList() {
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => parentRef.current,
-    estimateSize: (i) => (itemsRef.current[i]?.kind === "header" ? HEADER_HEIGHT : rowH),
+    estimateSize: (i) => (itemsRef.current[i]?.kind === "header" ? headerH : rowH),
+    // The table's header is stuck over the top of the scroller.
+    scrollMargin: headH,
+    scrollPaddingStart: headH,
     overscan: 8,
     getItemKey: (i) => itemsRef.current[i]?.key ?? i,
     onChange: (v) => report(v.range),
@@ -469,7 +502,7 @@ export function ThreadList() {
 
   useEffect(() => {
     virtualizer.measure();
-  }, [rowH, virtualizer]);
+  }, [rowH, headerH, virtualizer]);
 
   // New rows (a page arrived, a refresh): the range may not have moved, but what it covers did.
   useEffect(() => {
@@ -486,7 +519,7 @@ export function ThreadList() {
     const list = itemsRef.current;
     let top = 0;
     for (const it of list) {
-      const h = it.kind === "header" ? HEADER_HEIGHT : rowH;
+      const h = it.kind === "header" ? headerH : rowH;
       if (top + h > el.scrollTop) {
         anchorRef.current = { key: it.key, within: el.scrollTop - top };
         return;
@@ -494,14 +527,14 @@ export function ThreadList() {
       top += h;
     }
     anchorRef.current = null;
-  }, [rowH]);
+  }, [rowH, headerH]);
   useLayoutEffect(() => {
     const el = parentRef.current;
     if (!el) return;
-    const next = anchoredScrollTop(anchorRef.current, el.scrollTop, items, rowH);
+    const next = anchoredScrollTop(anchorRef.current, el.scrollTop, items, rowH, headerH);
     if (next !== null) el.scrollTop = next;
     takeAnchor();
-  }, [items, rowH, takeAnchor]);
+  }, [items, rowH, headerH, takeAnchor]);
   useEffect(() => {
     const el = parentRef.current;
     if (!el) return;
@@ -582,6 +615,8 @@ export function ThreadList() {
   // progress or a new identity must not re-render every row.
   const colorKey = stableJoin([...mailboxes.values()].map((m) => `${m.id}=${m.color}`));
   const mailboxColors = useMemo(() => new Map([...mailboxes.values()].map((m) => [m.id, m.color])), [colorKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nameKey = stableJoin([...mailboxes.values()].map((m) => `${m.id}=${m.email}=${m.providerLabel}`));
+  const mailboxNames = useMemo(() => spectrumNames([...mailboxes.values()]), [nameKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const meKey = stableJoin(myEmails);
   const me = useMemo(() => myEmails, [meKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const terms = useMemo(() => (route.view === "search" ? searchTerms(route.q) : []), [route.view, route.q]);
@@ -600,6 +635,8 @@ export function ThreadList() {
       rows,
       previewLines,
       showAvatars: settings.showAvatars !== false,
+      columns,
+      mailboxNames,
       bySize: query.sort === "size",
       inTrashOrSpam: route.view === "trash" || route.view === "spam",
       dueLabel: (d) => dueLabel(d),
@@ -608,7 +645,7 @@ export function ThreadList() {
       futureDate: fmt.future,
       prefetch: (id) => mc.prefetchThread(id),
     }),
-    [mailboxColors, tags, me, route.view, compact, terms, settings.swipeLeft, settings.swipeRight, settings.swipeLeftLong, settings.swipeRightLong, rows, previewLines, settings.showAvatars, query.sort, fmt, mc],
+    [mailboxColors, tags, me, route.view, compact, terms, settings.swipeLeft, settings.swipeRight, settings.swipeLeftLong, settings.swipeRightLong, rows, previewLines, settings.showAvatars, query.sort, fmt, mc, columns, mailboxNames],
   );
 
   // ── refresh ──
@@ -660,8 +697,8 @@ export function ThreadList() {
   const selectVisible = () => {
     const el = parentRef.current;
     if (!el) return;
-    const top = el.scrollTop;
-    const bottom = top + el.clientHeight;
+    const top = el.scrollTop + headH;
+    const bottom = el.scrollTop + el.clientHeight;
     const out: ID[] = [];
     for (const v of virtualizer.getVirtualItems()) {
       const it = items[v.index];
@@ -692,10 +729,11 @@ export function ThreadList() {
   const size = setSize(ids.length, total, meta.complete);
   const filters = ui.useStore((u) => u.quickFilters);
   const power = useHasCapability("listPower");
+  const updateSettings = useUpdateSettings();
   const emptyable = (route.view === "trash" || route.view === "spam") && ids.length > 0 && power;
 
   return (
-    <section className="list-pane" aria-label={title}>
+    <section ref={paneRef} className={cx("list-pane", table && "is-table")} aria-label={title}>
       <header className="list-head drag-region">
         <div className="list-search-row">
           <SidebarButton />
@@ -775,7 +813,9 @@ export function ThreadList() {
       <div
         ref={parentRef}
         className="list-scroll"
-        role="listbox"
+        role={table ? "grid" : "listbox"}
+        aria-rowcount={table ? (size < 0 ? -1 : size + 1) : undefined}
+        style={columns ? ({ "--cols": gridTemplate(columns, widths), "--col-head-h": `${headH}px` } as React.CSSProperties) : undefined}
         tabIndex={0}
         aria-label={title}
         aria-multiselectable="true"
@@ -788,6 +828,25 @@ export function ThreadList() {
           if (first) ui.set({ focusedId: first });
         }}
       >
+        {columns && !locked && (
+          <ColumnHeader
+            columns={columns}
+            setting={setting}
+            widths={widths}
+            listWidth={listWidth}
+            gridRef={parentRef}
+            sortBy={settings.sortBy ?? "date"}
+            sortOrder={settings.sortOrder ?? "desc"}
+            sortable={power && route.view !== "search"}
+            fromLabel={route.view === "sent" ? t("To") : t("From")}
+            onSettings={(account) => void updateSettings({ account })}
+            onResize={resizeColumn}
+            onResetWidths={() => {
+              saveWidths({});
+              setSavedWidths({});
+            }}
+          />
+        )}
         {showSkeleton && !locked && <ListSkeleton compact={compact} height={rowH} />}
         {locked && <LockedList />}
         {meta.error && !locked && (
@@ -809,17 +868,17 @@ export function ThreadList() {
         {meta.loaded && !ids.length && !serverExtra.length && !meta.error && !locked && !(filters.length > 0 && power) && <EmptyView kind={kind} view={route.view} q={route.q} mailboxes={feeding} filterMailbox={filterMailbox} onClearFilter={() => route.setFilter({ mailbox: null })} />}
         {/* Locked: nothing of the mail shows, not even what this device has saved. */}
         {items.length > 0 && !locked && (
-          <div className="vlist" role="presentation" style={{ height: virtualizer.getTotalSize() }}>
+          <div className="vlist" role={table ? "rowgroup" : "presentation"} style={{ height: virtualizer.getTotalSize() }}>
             {vItems.map((v) => {
               const it = items[v.index];
               if (!it) return null;
               return (
-                <div key={v.key} className="vrow" role="presentation" style={{ transform: `translateY(${v.start}px)`, height: v.size }}>
+                <div key={v.key} className="vrow" role="presentation" style={{ transform: `translateY(${v.start - headH}px)`, height: v.size }}>
                   {it.kind === "header" ? (
-                    <div className="list-section" role="presentation">
-                      {it.label}
+                    <div className="list-section" role={table ? "row" : "presentation"}>
+                      {table ? <span role="gridcell">{it.label}</span> : it.label}
                     </div>
-                  ) : <ThreadRow id={it.id} active={activeKey === it.id} posinset={positions[v.index] ?? 0} setsize={size} ctx={ctx} onOpen={onOpen} onToggleSelect={onToggleSelect} actions={actions} onSnooze={onSnooze} />}
+                  ) : <ThreadRow id={it.id} rowindex={table ? (positions[v.index] ?? 0) + 1 : undefined} active={activeKey === it.id} posinset={positions[v.index] ?? 0} setsize={size} ctx={ctx} onOpen={onOpen} onToggleSelect={onToggleSelect} actions={actions} onSnooze={onSnooze} />}
                 </div>
               );
             })}

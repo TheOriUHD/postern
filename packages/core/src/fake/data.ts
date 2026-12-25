@@ -4,6 +4,7 @@
  * contacts and ~200 realistic threads — conversations, notifications,
  * newsletters, receipts, invites, attachments, VIPs, a phishing attempt.
  */
+import { siteDomainOf } from "../util/address";
 import type {
   Address,
   Attachment,
@@ -21,6 +22,7 @@ import type {
   MessageSignature,
   OutboxItem,
   Rule,
+  RiskLevel,
   SecurityWarning,
   Space,
   Split,
@@ -143,6 +145,7 @@ const P = {
   slowfood: { name: "Slow Kitchen Club", email: "recipes@slowkitchen.club" },
   city: { name: "Cityscape Events", email: "weekend@cityscape.events" },
   phish: { name: "Harbor Bank Security", email: "security@harb0r-bank-alerts.com" },
+  parcelScam: { name: "DHL Paket", email: "noreply@dhl.paket-status.x7kqz2.top" },
   impostor: { name: "Priya Raman", email: "priya.raman.office@gmail.com" },
   newsender1: { name: "Leo Brandt", email: "leo@brandt-consulting.de", firstTime: true },
   newsender2: { name: "Marisol Vega", email: "marisol@vegaphoto.studio", firstTime: true },
@@ -181,6 +184,8 @@ interface MsgTpl {
   html?: string;
   quoteLine?: number;
   signature?: MessageSignature;
+  /** Remote pictures in `html`. */
+  remoteImages?: number;
   minutesAfter?: number;
   attachments?: AttTpl[];
 }
@@ -204,6 +209,9 @@ interface ThreadTpl {
   screened?: boolean;
   invite?: Omit<CalendarInvite, "start" | "end"> & { startDays: number; startHour: number; hours: number };
   warnings?: SecurityWarning[];
+  /** "scamCheck": the verdict on the newest message, and what the AI check said. */
+  risk?: RiskLevel;
+  aiCheck?: { verdict: "legit" | "suspicious" | "dangerous"; score: number; reason: string };
   newsletter?: { accent: string; kicker: string; items: Array<{ title: string; blurb: string }>; images: number };
   unsubscribe?: boolean;
 }
@@ -469,6 +477,7 @@ const CONVERSATIONS: ThreadTpl[] = [
     daysAgo: 1,
     hour: 14,
     screened: true,
+    aiCheck: { verdict: "legit", score: 8, reason: "An ordinary business enquiry." },
     msgs: [{ from: "newsender1", to: ["me"], body: "Hello Jordan,\n\nI run a small consultancy helping product teams in the DACH region with localisation. Would you be open to a 20-minute call next week?\n\nBest regards,\nLeo Brandt" }],
   },
   {
@@ -500,7 +509,32 @@ const CONVERSATIONS: ThreadTpl[] = [
       { kind: "lookalike_domain", message: "The sender's domain harb0r-bank-alerts.com looks like harborbank.com but isn't." },
       { kind: "link_mismatch", message: "A link says harborbank.com but goes somewhere else." },
     ],
+    risk: "dangerous",
     msgs: [{ from: "phish", to: ["me"], body: "We detected an unusual sign-in to your account. To avoid suspension, verify your identity within 24 hours using the secure link below.\n\nVerify now: https://harborbank.com/verify" }],
+  },
+  {
+    mb: "personal",
+    subject: "Your parcel is waiting: pay the customs fee",
+    category: "notifications",
+    daysAgo: 0,
+    hour: 6,
+    unread: true,
+    warnings: [
+      { kind: "brand_impersonation", message: "The sender uses DHL's name, but x7kqz2.top is not DHL." },
+      { kind: "suspicious_domain", message: "The sender's domain x7kqz2.top looks made up." },
+      { kind: "suspicious_link", message: "A link leads to an address that imitates DHL." },
+    ],
+    risk: "dangerous",
+    aiCheck: { verdict: "dangerous", score: 96, reason: "It asks for a payment under a parcel company's name from an unrelated address." },
+    msgs: [
+      {
+        from: "parcelScam",
+        to: ["me"],
+        body: "Dear customer,\n\nYour parcel is held at our depot. Pay the customs fee of 1.99 EUR within 24 hours or it will be returned.\n\nTrack and pay: https://dhl.paket-status.x7kqz2.top/pay",
+        html: '<div><img src="https://dhl.paket-status.x7kqz2.top/logo.png" width="120" height="32" alt="DHL"><p>Dear customer,</p><p>Your parcel is held at our depot. Pay the customs fee of 1.99 EUR within 24 hours or it will be returned.</p><p><a href="https://dhl.paket-status.x7kqz2.top/pay">Track and pay</a></p></div>',
+        remoteImages: 1,
+      },
+    ],
   },
   {
     mb: "work",
@@ -1153,6 +1187,7 @@ export function generateDemoData(now: Date = new Date(), seed = 7): DemoData {
         linksCleaned = 1 + (idn % 4);
       } else if (m.html) {
         html = m.html;
+        remoteImages = m.remoteImages ?? 0;
       } else {
         const sig = fromMe ? `<p style="color:#666">${SIGS[tpl.mb]}</p>` : "";
         html = `<div>${paragraphsHtml(m.body)}${sig}</div>`;
@@ -1194,6 +1229,9 @@ export function generateDemoData(now: Date = new Date(), seed = 7): DemoData {
         bodyState: "available",
         ...(BRANDS[from.email] ? { brand: BRANDS[from.email] } : {}),
       };
+      if (!fromMe) msg.senderDomain = siteDomainOf(from.email) || from.email.split("@")[1];
+      if (isLast && tpl.risk) msg.risk = tpl.risk;
+      if (isLast && tpl.aiCheck) msg.aiCheck = { ...tpl.aiCheck, checkedAt: iso(t) };
       if (m.from === "impostor") msg.replyTo = [{ email: "payments@quick-settle.biz" }];
       if (P[m.from as PKey] && (P[m.from as PKey] as Person).firstTime) {
         msg.warnings = [...msg.warnings, { kind: "first_time_sender", message: `First message from ${from.email}.` }];
@@ -1361,6 +1399,7 @@ export function generateDemoData(now: Date = new Date(), seed = 7): DemoData {
       { kind: "impersonation", message: "Priya Raman is in your contacts, but never wrote from priya.raman.office@gmail.com." },
       { kind: "reply_to_mismatch", message: "Replies go to payments@quick-settle.biz, not to the sender." },
     ],
+    risk: "suspicious",
     msgs: [{ from: "impostor", to: ["me"], body: "Jordan, I need you to send a payment to a new supplier today. I'm in meetings all afternoon, so reply here and I'll send the details." }],
   });
   // Spam

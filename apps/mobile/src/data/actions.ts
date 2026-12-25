@@ -79,6 +79,12 @@ export function useThreadActions() {
         feel("organize", opts);
         report(plural(ids.length, "Moved to Inbox", "Moved {n} conversations to Inbox"), c.moveToInbox(ids));
       },
+      /** "This is safe": the warning goes, with Undo. */
+      markSafe(ids: ID[]) {
+        if (!ids.length) return;
+        feel("organize");
+        report(t("Marked as safe"), c.markSafe(ids));
+      },
       spam(ids: ID[], spam = true) {
         if (!ids.length) return;
         feel(spam ? "destructive" : "organize");

@@ -178,6 +178,7 @@ Einzelheiten unter [Benachrichtigungen](notifications.md) und [Regelwarnungen](.
 | **Akzentfarbe** | Die Farbe ausgewählter Elemente und Hauptschaltflächen: acht Farbfelder oder eine eigene Farbe. | Blau (`#3b6cf6`) |
 | **Dichte** | **Komfortabel**, **Kompakt** (mehr Unterhaltungen auf dem Bildschirm, je eine Zeile) | **Komfortabel** |
 | **Lesebereich** | **Rechts**, **Unten**, **Aus** (die Unterhaltung ersetzt die Liste) | **Rechts** |
+| **Mailliste** | **Zeilen** (Absender, Betreff und Vorschau untereinander), **Spalten** (eine Tabelle, siehe [Spaltenlayout](inbox.md#spaltenlayout)) | **Zeilen** |
 | **Gelesene Nachrichten einklappen** | In einer Unterhaltung werden nur die neueste und die ungelesenen Nachrichten vollständig geöffnet. | An |
 | **Nachrichten zu Unterhaltungen gruppieren** | An oder aus | An |
 | **Vorschauzeilen** | Zeilen Nachrichtentext unter dem Betreff | |
@@ -233,6 +234,10 @@ Optional **Zusammenfassen**, **Übersetzen** und KI-Antwortentwürfe mit deinem 
 API-Schlüssel: Wähle einen **Anbieter** (auch einen OpenAI-kompatiblen oder lokalen) und ein
 **Modell**, trage den **API-Schlüssel** ein und schalte **KI-Schaltflächen anzeigen** ein. Dein
 Hub spricht mit dem KI-Dienst, und gesendet wird nur, wenn du eine dieser Schaltflächen drückst.
+
+**Neue Mails auf Betrug prüfen** (Standard **Aus**) ist die einzige Ausnahme: Schaltest du es ein,
+gehen neue Mails von Unbekannten zur Bewertung an deinen KI-Anbieter. Siehe [Eine zweite Meinung von
+der KI](reading.md#eine-zweite-meinung-von-der-ki).
 
 ## Hub
 

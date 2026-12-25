@@ -239,6 +239,7 @@ function ThreadListScreen() {
     [actions, animateNextChange],
   );
 
+  const scamCheck = useSingleton("hub")?.capabilities.includes("scamCheck") ?? false;
   const ctx = useMemo<ThreadRowContext>(
     () => ({
       myEmails,
@@ -247,9 +248,10 @@ function ThreadListScreen() {
       dates,
       density: settings.density,
       showMailboxColors: mailboxColors.size > 1 && !params.mailbox && !view.startsWith("folder:"),
+      scamCheck,
       view,
     }),
-    [myEmails, mailboxColors, tags, dates, settings.density, params.mailbox, view],
+    [myEmails, mailboxColors, tags, dates, settings.density, params.mailbox, view, scamCheck],
   );
 
   const env = useMemo<ThreadListEnv>(

@@ -69,6 +69,8 @@ It is not a mail server. It hosts no addresses and receives no SMTP. Your mail s
 - **Keyboard first**, with a command palette.
 - **One-click unsubscribe**, and a list of all your subscriptions.
 - **S/MIME signing**: add your certificate once, and every device and the web sign with it.
+- **Fake-mail warnings**: a company's name on a stranger's address, made-up domains and disguised links are marked in the list. Optionally, your own AI provider gives a second opinion.
+- **Rows or columns**: the usual list, or a sortable table like in a classic mail program.
 - **Signature checks** (OpenPGP and S/MIME), phishing reports and tracking removed from links.
 
 </td>

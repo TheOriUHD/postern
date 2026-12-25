@@ -19,7 +19,7 @@ import { Chip, Text, TextButton } from "@/components/ui";
 import { useThreadActions } from "@/data/actions";
 import { useClient } from "@/data/ClientProvider";
 import { useDateFormat } from "@/data/dateFormat";
-import { useCollection, useListIds, useListMeta, useMailboxColors, useMyEmails, useSettings, useStableQuery } from "@/data/hooks";
+import { useCollection, useListIds, useListMeta, useMailboxColors, useMyEmails, useSettings, useStableQuery, useSingleton } from "@/data/hooks";
 import { forgetSearches, rememberSearch, useRecentSearches } from "@/data/recentSearches";
 import { scopeLabel, scopeTerms, type SearchScope } from "@/data/searchScope";
 import { SelectionStore, useSelectedIds, useSelecting } from "@/data/selection";
@@ -401,9 +401,10 @@ function Results({
     [actions, animateNextChange],
   );
 
+  const scamCheck = useSingleton("hub")?.capabilities.includes("scamCheck") ?? false;
   const ctx = useMemo<ThreadRowContext>(
-    () => ({ myEmails, mailboxColors, tags, dates, density: settings.density, showMailboxColors: mailboxColors.size > 1, view: "search" }),
-    [myEmails, mailboxColors, tags, dates, settings.density],
+    () => ({ myEmails, mailboxColors, tags, dates, density: settings.density, showMailboxColors: mailboxColors.size > 1, view: "search", scamCheck }),
+    [myEmails, mailboxColors, tags, dates, settings.density, scamCheck],
   );
   const env = useMemo<ThreadListEnv>(
     () => ({ query, ctx, swipeLeft: settings.swipeLeft, swipeRight: settings.swipeRight, selection, onOpen, onSwipe }),

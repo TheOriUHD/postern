@@ -1187,6 +1187,9 @@ export interface ThreadSummary {
   sentAt?: ISODate;
   sentMessageId?: ID;
   sentSnippet?: string;
+  /** Who that message went to (To, else Cc and Bcc; max 5): what the Sent view shows as the
+   *  person. Absent on older Hubs. In message lists: the recipients of a message you sent. */
+  sentTo?: Address[];
   /** Row colour in the mail list, set by a rule or by hand ("threadColor"). Independent of the flag; same palette. */
   color?: FlagColor;
   /** The highest `risk` of the conversation's messages. */

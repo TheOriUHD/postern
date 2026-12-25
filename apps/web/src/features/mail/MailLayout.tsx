@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Navigate, useParams, useSearchParams } from "react-router";
 import { desktop } from "../../app/client";
-import { useCollection, useConnection, useSettings } from "../../app/hooks";
+import { useCollection, useConnection, useHasCapability, useSettings } from "../../app/hooks";
 import { useMC } from "../../app/session";
 import { isLocalView, ui, useMailRoute } from "../../app/ui";
 import { ErrorBoundary } from "../../components/ErrorBoundary";
@@ -89,16 +89,19 @@ export function MailLayout() {
     mc.sync.setCountsScope({ space: route.spaceId ?? undefined });
   }, [mc, route.spaceId]);
 
+  const columnsCap = useHasCapability("listColumns");
+
   if (!params.view) return <Navigate to="/mail/inbox" replace />;
 
   const pane = settings.readingPane;
   const hasThread = !!route.threadId;
+  const columns = columnsCap && settings.listLayout === "columns";
   const local = isLocalView(route.view);
   // Signed in and synced, but no mailbox yet: a welcome instead of an empty inbox.
   const welcome = !local && mailboxes.size === 0 && !!conn.lastSyncAt;
 
   return (
-    <div className={cx("app", collapsed && "is-collapsed", sidebarOpen && "is-drawer-open", `pane-${pane}`, hasThread && "has-thread", local && "is-local", !!desktop && "is-desktop", isMacDesktop && "is-desktop-mac")}>
+    <div className={cx("app", collapsed && "is-collapsed", sidebarOpen && "is-drawer-open", `pane-${pane}`, hasThread && "has-thread", columns && !local && "is-columns", local && "is-local", !!desktop && "is-desktop", isMacDesktop && "is-desktop-mac")}>
       {!welcome && <SkipLinks message={hasThread && !local} />}
       <div className="sidebar-wrap" inert={!sidebarOpen && collapsed ? true : undefined}>
         <ErrorBoundary variant="pane">

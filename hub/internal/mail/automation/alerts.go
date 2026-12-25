@@ -409,8 +409,9 @@ func (s *Service) handleListAlerts(w http.ResponseWriter, r *http.Request) error
 		if err := rows.Scan(&a.ID, &a.Kind, &a.Message, &a.MailboxID, &a.RuleID, &a.OutboundID, &count, &a.CreatedAt, &last, &a.DismissedAt); err != nil {
 			return httpx.Internal(err)
 		}
+		a.Message = httpx.Localize(r, a.Message)
 		if count > 1 {
-			a.Message += " (" + itoa(count) + " times)"
+			a.Message += " (" + httpx.Localize(r, itoa(count)+" times") + ")"
 		}
 		out = append(out, a)
 	}

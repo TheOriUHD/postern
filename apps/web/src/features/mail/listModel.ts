@@ -23,6 +23,11 @@ export const PREVIEW_LINE_HEIGHT = 17;
  * A row's height: compact rows are one line whatever the preview setting; comfortable rows grow
  * by a line of preview text each (0–3, the default 1 line is ROW_HEIGHT.comfortable).
  */
+/** A line of the table, and the slim heading between its groups. */
+export const TABLE_ROW_HEIGHT = { comfortable: 28, compact: 24 } as const;
+export const TABLE_SECTION_HEIGHT = 24;
+/** The table's header row (inside the scroller, stuck to its top). */
+export const TABLE_HEAD_HEIGHT = 26;
 export function rowHeight(density: "comfortable" | "compact", previewLines: number): number {
   if (density === "compact") return ROW_HEIGHT.compact;
   const lines = Math.max(0, Math.min(3, Math.round(previewLines)));

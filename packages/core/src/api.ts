@@ -11,6 +11,7 @@ import {
   type DiscoveredAlias,
   type Nudge,
   type PersonCard,
+  type AiCheck,
   type AiConfig,
   type AiTranslation,
   type EmbeddedMessage,
@@ -1109,6 +1110,8 @@ export class ApiClient {
     draft: (threadId: ID, instructions?: string) => this.post<{ html: string }>("/ai/draft", { threadId, instructions }, { timeoutMs: 120_000 }),
     /** One message's text in `target` (BCP-47), quoted history left out. */
     translate: (messageId: ID, target: string) => this.post<AiTranslation>("/ai/translate", { messageId, target }, { timeoutMs: 120_000 }),
+    /** "Check with AI" (capability "aiScreening"): the verdict is stored on the message too. */
+    check: (messageId: ID) => this.post<AiCheck>("/ai/check", { messageId }, { timeoutMs: 120_000 }),
   };
 }
 

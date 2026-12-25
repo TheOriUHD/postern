@@ -149,10 +149,13 @@ export function threadSortKey(t: ThreadSummary): string {
 
 /**
  * A row as `view` lists it: Sent goes by the time and the words of the user's own message, not
- * of a reply that came later. Unchanged in every other view, and for message rows.
+ * of a reply that came later, and by the people it went to (`sentTo`, on Hubs that send it).
+ * Unchanged in every other view.
  */
 export function listedIn(t: ThreadSummary, view: string): ThreadSummary {
-  if (view !== "sent" || t.messageId || !t.sentAt) return t;
+  if (view !== "sent") return t;
+  if (t.sentTo?.length) t = { ...t, participants: t.sentTo };
+  if (t.messageId || !t.sentAt) return t;
   return { ...t, sortKey: t.sentAt, lastMessageAt: t.sentAt, snippet: t.sentSnippet ?? t.snippet };
 }
 

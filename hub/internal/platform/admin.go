@@ -163,6 +163,9 @@ func (p *Platform) handleAdminStatus(w http.ResponseWriter, r *http.Request) err
 	if err != nil {
 		return internal(err)
 	}
+	for i := range st.Warnings {
+		st.Warnings[i] = httpx.Localize(r, st.Warnings[i])
+	}
 	return httpx.OK(w, st)
 }
 

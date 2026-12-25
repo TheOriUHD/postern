@@ -29,6 +29,7 @@ import {
   ReplyAll,
   ShieldAlert,
   ShieldCheck,
+  ShieldQuestion,
   Sparkles,
   Star,
   Tag as TagIcon,
@@ -65,9 +66,10 @@ import { neighbours, positionOf, replyBelongsTo, viewTotal } from "./listModel";
 import { openRow, openRowKey, rowThreadId } from "./rows";
 import { MailBody, TextBody } from "./MailBody";
 import { printable, snapshot } from "./printReady";
-import { direct as canDragOut, downloadEml, dragMessageOut, MessageDetails, printMail, SignatureBadge, translateMessage, TranslationBar, useAiReady, type Translation } from "./MessageTools";
+import { direct as canDragOut, downloadEml, dragMessageOut, MessageDetails, printMail, SignatureBadge, translateMessage, TranslationBar, useAiReady, useScreeningReady, checkWithAi, type Translation } from "./MessageTools";
 import { readingZoom } from "./readingZoom";
 import { privacyText, SenderAvatar, useReportPhishing } from "./safety";
+import { RiskBanner, RiskMark, riskName, SenderAddress } from "./risk";
 import { PersonCardBody, PersonTrigger } from "./PersonCard";
 import { ReactButton, ReactionChips, ReadReceiptBanner } from "./Reactions";
 
@@ -108,11 +110,14 @@ function ReadingPlaceholder() {
   );
 }
 
+/** "me" after "to": another word than for a sender in German ("an mich", "ich"). */
+const meAsRecipient = () => t("to me").replace(t("to {names}", { names: "" }), "");
+
 /** "to Ana, Ben +2", each name opening the person card. */
 function RecipientsLinks({ m, me }: { m: Message; me: string[] }) {
   const all = [...m.to, ...m.cc];
   if (!all.length) return <>{t("to undisclosed recipients")}</>;
-  const opts = { me, meLabel: t("me") };
+  const opts = { me, meLabel: meAsRecipient() };
   const shown = all.slice(0, 3);
   const names = shown.map((a, i) => (
     <span key={a.email}>
@@ -132,7 +137,7 @@ function RecipientsLinks({ m, me }: { m: Message; me: string[] }) {
 }
 
 function recipientsLine(m: Message, me: string[]): string {
-  const opts = { me, meLabel: t("me") };
+  const opts = { me, meLabel: meAsRecipient() };
   const all = [...m.to, ...m.cc];
   if (!all.length) return t("to undisclosed recipients");
   const names = all.slice(0, 3).map((a) => displayName(a, opts));
@@ -164,10 +169,11 @@ function ScreenerBanner({ thread }: { thread: ThreadSummary }) {
  * A message's body: the copy on this device first (memory, then saved), then the server's. A
  * newer copy (the first one, a refreshed one, images allowed) replaces it as it arrives.
  */
-function useBody(messageId: ID, enabled: boolean) {
+function useBody(messageId: ID, enabled: boolean, /** Probably fake mail: nothing remote is fetched. */ held = false) {
   const mc = useMC();
-  const [remote, setRemote] = useState<"load" | undefined>(undefined);
-  const [body, setBody] = useState<MessageBody | undefined>(() => mc.peekBody(messageId));
+  const [asked, setRemote] = useState<"load" | undefined>(undefined);
+  const remote = held ? ("block" as const) : asked;
+  const [body, setBody] = useState<MessageBody | undefined>(() => mc.peekBody(messageId, held ? "block" : undefined));
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
   const [loadingImages, setLoadingImages] = useState(false);
@@ -256,9 +262,13 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
   const kReply = useShortcutKeys("thread.reply");
   const kReplyAll = useShortcutKeys("thread.replyAll");
   const kForward = useShortcutKeys("thread.forward");
-  const { body, error, retry, loadImages, loadingImages } = useBody(m.id, expanded);
+  const scamCheck = useHasCapability("scamCheck");
+  const risk = scamCheck && !me.includes(m.from.email.toLowerCase()) ? m.risk : undefined;
+  const held = risk === "dangerous";
+  const { body, error, retry, loadImages, loadingImages } = useBody(m.id, expanded, held);
   const mc = useMC();
   const aiReady = useAiReady();
+  const screeningReady = useScreeningReady();
   const zoom = readingZoom.useStore((s) => s.zoom);
   // Session only: the next time the message opens formatted again.
   const [plain, setPlain] = useState(false);
@@ -292,8 +302,9 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
 
   if (!expanded) {
     return (
-      <button type="button" className="msg msg-collapsed" onClick={toggle} aria-expanded={false} aria-label={t("Message from {name}, {when}. Show it", { name, when: fmt.full(m.date) })}>
+      <button type="button" className="msg msg-collapsed" onClick={toggle} aria-expanded={false} aria-label={[t("Message from {name}, {when}. Show it", { name, when: fmt.full(m.date) }), risk ? riskName(risk) : null].filter(Boolean).join(" ")}>
         <SenderAvatar m={m} size={26} />
+        {risk && <RiskMark risk={risk} />}
         <span className="msg-c-from">{fromMe ? t("me") : name}</span>
         <span className="msg-c-snippet">{m.snippet}</span>
         <time className="msg-c-date tabular" dateTime={m.date}>
@@ -303,20 +314,22 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
     );
   }
 
+  // Every received message: the address with the part that says who owns it in bold.
+  const address = fromMe ? m.from.email : <SenderAddress email={m.from.email} senderDomain={m.senderDomain} />;
   const who = (
     <>
       <SenderAvatar m={m} size={34} />
       <span className="msg-who">
-        <span className="msg-from">
+        <span className={cx("msg-from", !fromMe && !contact && !!m.senderDomain && "is-unknown")}>
           {isLast && !fromMe ? (
             <PersonTrigger address={m.from} className="msg-name">
-              {name}
+              {m.from.name ? name : address}
             </PersonTrigger>
           ) : (
-            <span className="msg-name">{name}</span>
+            <span className="msg-name">{m.from.name ? name : address}</span>
           )}
           {vip && <Crown className="msg-vip" role="img" aria-label={t("VIP")} />}
-          {m.from.name && <span className="msg-email">{m.from.email}</span>}
+          {m.from.name && <span className="msg-email">{address}</span>}
         </span>
         <span className="msg-to">
           <span className="msg-to-names">{isLast ? <RecipientsLinks m={m} me={me} /> : recipientsLine(m, me)}</span>
@@ -405,6 +418,11 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
                   {translation ? t("Show original") : t("Translate")}
                 </MenuItem>
               )}
+              {screeningReady && !fromMe && (
+                <MenuItem icon={<ShieldQuestion />} onSelect={() => void checkWithAi(mc, m.id)}>
+                  {t("Check with AI")}
+                </MenuItem>
+              )}
               <MenuItem icon={<Code />} onSelect={() => setSourceOpen(true)}>
                 {t("View source")}
               </MenuItem>
@@ -440,7 +458,16 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
         </div>
       </header>
 
-      {m.warnings.some((w) => w.kind !== "first_time_sender") && (
+      {risk && (
+        <RiskBanner
+          m={m}
+          risk={risk}
+          onSpam={mc.store.get("folder", m.folderIds[0] ?? "")?.role === "spam" ? undefined : () => actions.spam([thread.id], true)}
+          onSafe={() => actions.markSafe([thread.id])}
+        />
+      )}
+
+      {!risk && !m.markedSafe && m.warnings.some((w) => w.kind !== "first_time_sender") && (
         <div className="banner banner-danger msg-warning" role="alert">
           <TriangleAlert aria-hidden />
           <div className="banner-body">
@@ -474,7 +501,7 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
 
       {!fromMe && <ReadReceiptBanner m={m} body={body} />}
 
-      {body?.remoteContent === "blocked" && (
+      {body?.remoteContent === "blocked" && !held && (
         <div className="banner remote-banner">
           <ShieldAlert aria-hidden />
           <div className="banner-body">
@@ -527,10 +554,10 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
 
       <div className="msg-body" style={zoom !== 1 ? ({ zoom } as React.CSSProperties) : undefined}>
         {translation?.status === "done" ? (
-          <TextBody text={translation.text ?? ""} />
+          <TextBody text={translation.text ?? ""} held={held} />
         ) : plain ? (
           textBody.text !== undefined ? (
-            <TextBody text={textBody.text} quoteLine={textBody.quoteLine} />
+            <TextBody text={textBody.text} quoteLine={textBody.quoteLine} held={held} />
           ) : textBody.error ? (
             <div className="msg-error" role="alert">
               <p>{t("Couldn't load this message. {reason}", { reason: errorText(textBody.error) })}</p>
@@ -563,9 +590,9 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
           </div>
         ) : null}
         {translation?.status === "done" || plain ? null : body?.html ? (
-          <MailBody html={body.html} dark={theme === "dark"} title={m.subject || t("Message")} showQuote={showQuote} onQuote={setHasQuote} />
+          <MailBody html={body.html} dark={theme === "dark"} title={m.subject || t("Message")} showQuote={showQuote} held={held} onQuote={setHasQuote} />
         ) : body?.text ? (
-          <TextBody text={body.text} quoteLine={body.quoteLine} />
+          <TextBody text={body.text} quoteLine={body.quoteLine} held={held} />
         ) : null}
         {!plain && translation?.status !== "done" && body?.html && hasQuote && (
           <button type="button" className="quote-toggle msg-quote-toggle" onClick={() => setShowQuote((s) => !s)} aria-expanded={showQuote}>
@@ -1205,7 +1232,7 @@ function ThreadView({ threadId }: { threadId: ID }) {
                   <BellOff aria-hidden /> {t("Muted")}
                 </span>
               )}
-              {unsub && <UnsubscribeButton threadId={threadId} sender={thread?.lastFrom} />}
+              {unsub && thread?.risk !== "dangerous" && <UnsubscribeButton threadId={threadId} sender={thread?.lastFrom} />}
             </div>
             {aiAvailable && <AiSummary threadId={threadId} />}
           </header>

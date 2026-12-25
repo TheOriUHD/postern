@@ -1,4 +1,4 @@
-import { parseMailto, userMessage } from "@postern/core";
+import { linkHost, parseMailto, userMessage } from "@postern/core";
 import type { ID, Message, MessageBody } from "@postern/protocol";
 import { useRouter, type Href } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
@@ -8,8 +8,10 @@ import Animated from "react-native-reanimated";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 
 import { useApiBase, useClient } from "@/data/ClientProvider";
+import { useSingleton } from "@/data/hooks";
 import { absolutizeApiUrls, emailDocument, emailScript, mailAppearance, originOf, textAsHtml } from "@/lib/emailDocument";
 import { t } from "@/lib/i18n";
+import { confirmDestructive } from "@/lib/sheet";
 import { fetchImageDataUri, imageReply } from "@/lib/inlineImages";
 import { mailtoParam } from "@/lib/mailtoParam";
 import { useMountTurn } from "@/lib/mountQueue";
@@ -42,8 +44,11 @@ export function messageViewerHref(messageId: ID, remote: Remote): Href {
   return { pathname: "/message/[id]", params: remote ? { id: messageId, remote } : { id: messageId } } as unknown as Href;
 }
 
-/** Opens a link from a message: mailto in the composer, web links in the in-app browser. */
-export function useOpenLink(): (url: string) => void {
+/**
+ * Opens a link from a message: mailto in the composer, web links in the in-app browser.
+ * `held` (probably fake mail): a web link asks first and names where it really goes.
+ */
+export function useOpenLink(held = false): (url: string) => void {
   const router = useRouter();
   return useCallback(
     (url: string) => {
@@ -52,13 +57,27 @@ export function useOpenLink(): (url: string) => void {
         return;
       }
       if (/^https?:\/\//i.test(url)) {
-        void WebBrowser.openBrowserAsync(url, { dismissButtonStyle: "close", readerMode: false }).catch(() => Linking.openURL(url).catch(() => undefined));
+        const open = () => void WebBrowser.openBrowserAsync(url, { dismissButtonStyle: "close", readerMode: false }).catch(() => Linking.openURL(url).catch(() => undefined));
+        if (!held) open();
+        else
+          confirmDestructive({
+            title: t("Check this link"),
+            message: t("This link opens {host}. The message is probably not from who it says it is.", { host: linkHost(url) ?? url }),
+            confirmLabel: t("Open"),
+            onConfirm: open,
+          });
         return;
       }
       if (/^(tel|sms|maps|geo|facetime):/i.test(url)) void Linking.openURL(url).catch(() => undefined);
     },
-    [router],
+    [router, held],
   );
+}
+
+/** Whether links and pictures of this message stay off (marked dangerous, "scamCheck"). */
+export function useHeld(message: Message | undefined): boolean {
+  const scamCheck = useSingleton("hub")?.capabilities.includes("scamCheck") ?? false;
+  return scamCheck && message?.risk === "dangerous";
 }
 
 /**
@@ -80,7 +99,7 @@ export function useOpenLink(): (url: string) => void {
  */
 export const MessageBodyView = memo(function MessageBodyView({
   message,
-  remote,
+  remote: asked,
   onBody,
   onLoadFailed,
 }: {
@@ -93,7 +112,9 @@ export const MessageBodyView = memo(function MessageBodyView({
 }) {
   const client = useClient();
   const p = usePalette();
-  const openLink = useOpenLink();
+  const held = useHeld(message);
+  const remote = held ? "block" : asked;
+  const openLink = useOpenLink(held);
   const router = useRouter();
   const id = message.id;
   const [body, setBody] = useState<MessageBody | null>(() => client.peekBody(id, remote) ?? null);

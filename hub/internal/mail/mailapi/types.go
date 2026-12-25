@@ -273,6 +273,8 @@ type ThreadSummary struct {
 	SentAt        string `json:"sentAt,omitempty"`
 	SentMessageID string `json:"sentMessageId,omitempty"`
 	SentSnippet   string `json:"sentSnippet,omitempty"`
+	// SentTo: who that message went to (max 5).
+	SentTo []Address `json:"sentTo,omitempty"`
 	// FlagColor 0–6 while flagged (capability "listPower"); FlagDueAt the flag's due date.
 	// Color (0–6) tints the conversation in the mail list (capability "threadColor").
 	Color *int `json:"color,omitempty"`

@@ -62,16 +62,13 @@ func newScreenState() screenState {
 	return screenState{jobs: make(chan screenJob, 1000), day: map[string]string{}, count: map[string]int{}, pause: map[string]time.Time{}}
 }
 
-// screeningMode is the user's aiScreening setting; "off" while AI assist is off.
+// screeningMode is the user's aiScreening setting. It doesn't depend on
+// aiEnabled, which only shows the AI buttons.
 func (s *Service) screeningMode(ctx context.Context, userID string) string {
 	if s.d.Settings == nil {
 		return screeningOff
 	}
-	var on bool
 	var mode string
-	if _, err := s.d.Settings.AccountSetting(ctx, userID, "aiEnabled", &on); err != nil || !on {
-		return screeningOff
-	}
 	if _, err := s.d.Settings.AccountSetting(ctx, userID, "aiScreening", &mode); err != nil || mode == "" {
 		return screeningOff
 	}

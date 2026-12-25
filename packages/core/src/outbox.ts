@@ -106,6 +106,22 @@ export function overlayFor(cmd: Command, store: EntityStore): Overlay | null {
         const { color: _old, ...rest } = t;
         return cmd.color === null ? rest : { ...rest, color: cmd.color };
       });
+    case "thread.markSafe":
+      // Taking "safe" back can't bring the warning back here: the sync does, with the Hub's verdict.
+      return T(
+        cmd.threadIds,
+        (t) => {
+          if (!cmd.safe) return t;
+          const { risk: _r, ...rest } = t;
+          return rest;
+        },
+        (m) => {
+          if (!cmd.safe) return m.markedSafe ? { ...m, markedSafe: false } : m;
+          if (!m.risk) return m;
+          const { risk: _r, ...rest } = m;
+          return { ...rest, markedSafe: true };
+        },
+      );
     case "thread.archive":
       return T(cmd.threadIds, (t) => {
         const archive = foldersByRole(store, t.mailboxIds, "archive");
@@ -382,6 +398,11 @@ export function inverseOf(cmd: Command, store: EntityStore): CommandInput[] | nu
       // Each conversation gets back exactly the color it had (or none).
       const changed = threads(cmd.threadIds).filter((t) => (t.color ?? null) !== cmd.color);
       return [...groupBy(changed, (t) => String(t.color ?? ""))].map(([, group]) => ({ type: "thread.color" as const, threadIds: ids(group), color: group[0]!.color ?? null }));
+    }
+    case "thread.markSafe": {
+      // Only conversations that had a warning get it back (one we don't know about may have had one).
+      const changed = cmd.threadIds.filter((id) => !cmd.safe || store.get("thread", id)?.risk !== undefined || !store.get("thread", id));
+      return nonEmpty([{ type: "thread.markSafe", threadIds: changed, safe: !cmd.safe }]);
     }
     case "thread.archive":
       return nonEmpty([{ type: "thread.moveToInbox", threadIds: ids(threads(cmd.threadIds).filter((t) => t.inInbox)) }]);
@@ -795,6 +816,8 @@ export class Commands {
     this.outbox.enqueue({ type: "thread.flag", threadIds, flagged: true, ...(opts.color !== undefined ? { color: opts.color } : {}), ...(opts.dueAt !== undefined ? { dueAt: opts.dueAt } : {}) });
   /** Row color in the mail list (Hubs with "threadColor"); null takes it off. */
   color = (threadIds: ID[], color: FlagColor | null) => this.outbox.enqueue({ type: "thread.color", threadIds, color });
+  /** "This is safe" on risky mail (Hubs with "scamCheck"); safe: false takes it back. */
+  markSafe = (threadIds: ID[], safe = true) => this.outbox.enqueue({ type: "thread.markSafe", threadIds, safe });
   archive = (threadIds: ID[]) => this.outbox.enqueue({ type: "thread.archive", threadIds });
   moveToInbox = (threadIds: ID[]) => this.outbox.enqueue({ type: "thread.moveToInbox", threadIds });
   trash = (threadIds: ID[]) => this.outbox.enqueue({ type: "thread.trash", threadIds });

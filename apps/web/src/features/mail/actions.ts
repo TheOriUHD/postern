@@ -193,6 +193,13 @@ export function useThreadActions() {
         done(spam ? count(ids, N_("Reported as spam"), N_("Reported {n} conversations as spam")) : count(ids, N_("Moved to Inbox"), N_("Moved {n} conversations to Inbox")), [h], reopen(leave(ids)));
       },
       /** Callers ask first (useReportPhishing). Leaves the list like spam; Undo takes it out of Spam again. */
+      /** "This is safe": the warning goes, with Undo. */
+      markSafe: (ids: ID[]) => {
+        const threadIds = splitRows(mc.store, ids).threadIds;
+        if (!threadIds.length) return;
+        const h = mc.commands.markSafe(threadIds);
+        done(t("Marked as safe"), [h]);
+      },
       reportPhishing: (ids: ID[]) => {
         if (!ids.length) return;
         const h = mc.commands.reportPhishing(ids);

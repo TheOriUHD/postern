@@ -206,6 +206,7 @@ app asks.
 | `language` | `system` or a language tag such as `de` or `pt-BR` | `system` | App language |
 | `timeFormat` | `system`, `12h`, `24h` | `system` | Clock format |
 | `aiEnabled` | true or false | `false` | Use AI assist (needs the `ai` capability, see above) |
+| `aiScreening` | `off`, `rate`, `spam` | `off` | Have the AI provider rate new mail from strangers, and with `spam` move clear scams to Spam |
 | `hubMailCopy` | `auto`, `always` | `auto` | **Keep a full copy of my mail on my Hub**. `auto` keeps a full copy only while you use the web app; otherwise the Hub only watches your inboxes. See [Storage and sync](../configuration.md#storage-and-sync). |
 | `timeZone` | an IANA time zone, or empty | empty (the Hub's) | Your time zone, set by the apps; quiet hours and rule times use it |
 | `stripLinkTracking` | true or false | `true` | Remove tracking parameters from links in received mail |
@@ -218,6 +219,8 @@ app asks.
 | `nudges` | true or false | `true` | "No reply yet" suggestions for sent mail |
 | `sortBy` | `date`, `from`, `subject`, `size` | `date` | Sort order of mail lists |
 | `sortOrder` | `desc`, `asc` | `desc` | Direction of the sort |
+| `listLayout` | `rows`, `columns` | `rows` | Mail list as rows or as a table |
+| `listColumns` | a list of `flag`, `attachment`, `from`, `subject`, `tags`, `date`, `mailbox`, `size` | all but `size` | Columns of the table, in order |
 | `dateGroups` | true or false | `true` | Date headings in lists sorted by date |
 | `previewLines` | `0` to `3` | `2` | Preview lines per conversation |
 | `showAvatars` | true or false | `true` | Sender pictures in lists |

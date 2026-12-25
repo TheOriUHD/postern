@@ -860,18 +860,18 @@ const threadCols = `t.id, t.subject, t.snippet, t.participants, t.last_from, t.m
 	t.draft_count, t.last_message_at, t.sort_key, t.mailbox_ids, t.folder_ids, t.tag_ids, t.flagged,
 	t.has_attachments, t.in_inbox, t.pinned, t.muted, t.snoozed_until, t.follow_up_at, t.category, t.is_vip, t.screened, t.bumped_at,
 	t.in_sent, t.in_trash, t.in_spam, t.in_archive, t.in_all, t.follow_up_set_at, t.notify_replies,
-	t.flag_color, t.flag_due_at, t.size, t.sent_at, t.sent_message_id, t.sent_snippet, t.thread_color, t.risk`
+	t.flag_color, t.flag_due_at, t.size, t.sent_at, t.sent_message_id, t.sent_snippet, t.thread_color, t.risk, t.sent_to`
 
 func scanThread(sc scanner) (*threadRow, error) {
 	var t threadRow
-	var parts, last, mbx, fld, tags string
+	var parts, last, mbx, fld, tags, sentTo string
 	var snoozed, follow, bumped, followSet, flagDue sql.NullString
 	var flagColor, color sql.NullInt64
 	err := sc.Scan(&t.ID, &t.Subject, &t.Snippet, &parts, &last, &t.MessageCount, &t.UnreadCount, &t.DraftCount,
 		&t.LastMessageAt, &t.SortKey, &mbx, &fld, &tags, &t.Flagged, &t.HasAttachments, &t.InInbox, &t.Pinned,
 		&t.Muted, &snoozed, &follow, &t.Category, &t.IsVIP, &t.Screened, &bumped,
 		&t.InSent, &t.InTrash, &t.InSpam, &t.InArchive, &t.InAll, &followSet, &t.NotifyReplies, &flagColor, &flagDue, &t.Size,
-		&t.SentAt, &t.SentMessageID, &t.SentSnippet, &color, &t.Risk)
+		&t.SentAt, &t.SentMessageID, &t.SentSnippet, &color, &t.Risk, &sentTo)
 	t.BumpedAt, t.FollowUpSetAt = strOrEmpty(bumped), strOrEmpty(followSet)
 	if err != nil {
 		return nil, err
@@ -885,6 +885,9 @@ func scanThread(sc scanner) (*threadRow, error) {
 		t.Color = &c
 	}
 	t.FlagDueAt = strOrEmpty(flagDue)
+	if sentTo != "" {
+		t.SentTo = parseJSON[[]mailapi.Address](sentTo)
+	}
 	t.Participants = nonNil(parseJSON[[]mailapi.Address](parts))
 	t.LastFrom = parseJSON[mailapi.Address](last)
 	t.MailboxIDs = nonNil(parseJSON[[]string](mbx))

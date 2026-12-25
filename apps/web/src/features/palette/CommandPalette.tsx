@@ -267,7 +267,7 @@ function useShortcutListener(byId: Map<string, () => void>, enabled: boolean) {
         return;
       }
       // The list is a listbox: Up / Down move its cursor in every set (j / k do too, in Gmail's).
-      const inList = !!target?.closest?.('[role="listbox"]');
+      const inList = !!target?.closest?.('[role="listbox"], [role="grid"]');
       if (SCROLL_KEYS.has(combo) && inList && !ownKeys.has(combo) && !typing && !inOverlay && onConversationList(r)) {
         const run = byIdRef.current.get(combo === "arrowdown" ? "nav.next" : "nav.prev");
         if (run) {
@@ -330,6 +330,7 @@ function useDesktopMenu(byId: Map<string, () => void>, enabled: boolean) {
   const sent = useRef<string | null>(null);
   const bridge = desktop && typeof desktop.setMenuCommands === "function" ? desktop : null;
   const compact = settings.density === "compact";
+  const columns = settings.listLayout === "columns";
   const steps = useQuickSteps();
   const quickMenu = useMemo(() => steps.map((q) => ({ id: q.id, name: q.name, shortcut: q.quickStep?.shortcut })), [steps]);
   useEffect(() => {
@@ -352,12 +353,12 @@ function useDesktopMenu(byId: Map<string, () => void>, enabled: boolean) {
     const bindings = resolveBindings(settings.customShortcuts, settings.shortcuts);
     const update = () => {
       const r = routeRef.current;
-      send(menuCommands({ bindings, hasTarget: onConversationList(r) && targetIds(r.threadId).length > 0, available: (id) => byId.has(id), compact, platform: bridge.platform, quickSteps: quickMenu }));
+      send(menuCommands({ bindings, hasTarget: onConversationList(r) && targetIds(r.threadId).length > 0, available: (id) => byId.has(id), compact, columns, platform: bridge.platform, quickSteps: quickMenu }));
     };
     update();
     // Selection and keyboard focus live in the ui store; the open conversation in the route.
     return ui.subscribe(update);
-  }, [bridge, enabled, byId, settings.customShortcuts, settings.shortcuts, compact, route.inMail, route.view, route.threadId, quickMenu]);
+  }, [bridge, enabled, byId, settings.customShortcuts, settings.shortcuts, compact, columns, route.inMail, route.view, route.threadId, quickMenu]);
 }
 
 /**

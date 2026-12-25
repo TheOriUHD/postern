@@ -486,7 +486,40 @@ func (s *Service) listThreads(ctx context.Context, userID string, lq listQuery) 
 		page.Threads = append(page.Threads, t.ThreadSummary)
 		last = t
 	}
-	return page, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	return page, s.fillSentTo(ctx, userID, page.Threads)
+}
+
+// fillSentTo adds the recipients to conversations stored before the Hub kept them.
+func (s *Service) fillSentTo(ctx context.Context, userID string, threads []mailapi.ThreadSummary) error {
+	missing := map[string]*mailapi.ThreadSummary{}
+	var ids []string
+	for i := range threads {
+		if t := &threads[i]; t.SentMessageID != "" && t.SentTo == nil {
+			missing[t.SentMessageID] = t
+			ids = append(ids, t.SentMessageID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, err := s.d.Store.R.QueryContext(ctx, `SELECT m.id, m.to_json, m.cc_json, m.bcc_json FROM mail_messages m
+		WHERE m.id IN (`+placeholders(len(ids))+`) AND +m.user_id = ?`, append(anyArgs(ids), userID)...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, to, cc, bcc string
+		if err := rows.Scan(&id, &to, &cc, &bcc); err != nil {
+			return err
+		}
+		missing[id].SentTo = sentTo(parseList[mailapi.Address](to), parseList[mailapi.Address](cc), parseList[mailapi.Address](bcc))
+	}
+	return rows.Err()
 }
 
 func (s *Service) hListThreads(w http.ResponseWriter, r *http.Request) error {

@@ -59,6 +59,7 @@ const ICONS = {
   chevronDown: { ios: "chevron.down", android: "expand_more" },
   chevronUp: { ios: "chevron.up", android: "expand_less" },
   warning: { ios: "exclamationmark.triangle.fill", android: "warning" },
+  warningOutline: { ios: "exclamationmark.triangle", android: "warning" },
   error: { ios: "exclamationmark.circle.fill", android: "error" },
   shield: { ios: "checkmark.shield", android: "shield" },
   block: { ios: "hand.raised", android: "block" },

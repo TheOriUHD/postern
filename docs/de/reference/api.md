@@ -354,6 +354,7 @@ Zugriff: **public** (keine Anmeldung), **user** (jeder angemeldete Nutzer), **ad
 | `GET /alerts/channels`, `PUT /alerts/channels`, `POST /alerts/channels/test` | user | Warnkanäle (ntfy, Discord, Gotify). |
 | `GET /ai/config`, `PUT /ai/config`, `POST /ai/summarize`, `POST /ai/draft` | user | KI-Assistent. |
 | `POST /ai/translate` | user | `{messageId, target}` (eine BCP-47-Sprache) → `{text, sourceLanguage?}`: eine Nachricht übersetzt, ohne zitierten Verlauf. |
+| `POST /ai/check` | user | `{messageId}` → `{verdict, score, reason, checkedAt}`: wie wahrscheinlich eine Nachricht Betrug ist. Wird auch bei der Nachricht gespeichert. |
 
 ## Geräte-Engines
 

@@ -4669,3 +4669,396 @@ mark.hl {
 .health-pop .btn {
   align-self: flex-start;
 }
+
+/* ── Fake-mail warnings ─────────────────────────────────────────────── */
+
+:root {
+  --risk-warn: #b45309;
+}
+:root[data-theme="dark"] {
+  --risk-warn: #f59f45;
+}
+
+.risk-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  color: var(--danger);
+}
+.risk-mark.is-suspicious {
+  color: var(--risk-warn);
+}
+.risk-mark svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+.risk-word {
+  align-self: baseline; /* on one line with the sender's name */
+  font-size: 11.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.row.is-active .risk-mark {
+  color: var(--accent-ink);
+}
+
+/* The word goes before the sender's name is squeezed away; the sign, tooltip and label stay. */
+.row-main {
+  container-type: inline-size;
+}
+@container (max-width: 270px) {
+  .row-sender .risk-word {
+    display: none;
+  }
+}
+@container (max-width: 470px) {
+  .row.is-compact .row-sender .risk-word {
+    display: none;
+  }
+}
+
+.msg-collapsed .risk-mark {
+  align-self: center;
+}
+
+.banner.risk-banner {
+  margin: 0 16px 10px;
+  align-items: flex-start;
+  color: var(--ink);
+  background: var(--danger-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--danger) 40%, transparent);
+}
+.banner.risk-banner.is-suspicious {
+  background: var(--warn-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--risk-warn) 40%, transparent);
+}
+.risk-banner > .risk-mark svg {
+  width: 20px;
+  height: 20px;
+}
+.risk-banner .banner-body {
+  min-width: 0;
+  flex: 1;
+}
+.risk-title {
+  display: block;
+  font-size: 14.5px;
+  color: var(--danger);
+}
+.is-suspicious .risk-title {
+  color: var(--risk-warn);
+}
+.risk-from {
+  margin-top: 6px;
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+.risk-from-label {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.risk-note {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+/* An address with the part that says who owns it in full contrast. */
+.addr.has-domain .addr-rest {
+  color: var(--muted);
+}
+.addr-domain {
+  font-weight: 700;
+  color: var(--ink);
+}
+.addr.is-wrap {
+  overflow-wrap: anywhere;
+}
+.addr.is-wrap .addr-domain {
+  display: inline-block;
+  max-width: 100%;
+}
+.addr.has-domain:not(.is-wrap) {
+  display: inline-flex;
+  max-width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+.addr.has-domain:not(.is-wrap) .addr-rest {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.addr.has-domain:not(.is-wrap) .addr-domain {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Someone who isn't a contact: the address gets its own line instead of being squeezed away. */
+.msg-from.is-unknown {
+  flex-wrap: wrap;
+  row-gap: 1px;
+}
+.msg-from.is-unknown .msg-email {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+.msg-name .addr.has-domain .addr-rest {
+  font-weight: 500;
+}
+
+/* ── Column layout: the list as a table ─────────────────────────────── */
+
+.app.pane-right.is-columns .list-pane {
+  width: min(clamp(420px, 56%, 820px), calc(100% - 380px));
+}
+
+.col-head-group {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+.col-head {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--cols);
+  height: var(--col-head-h);
+  background: var(--surface);
+  box-shadow: inset 0 -1px 0 var(--line-strong);
+  user-select: none;
+}
+.col-h {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.col-h[data-col] + .col-h[data-col]::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 1px;
+  background: var(--line-strong);
+}
+.col-h.is-sorted {
+  color: var(--ink);
+}
+.col-h-btn {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 0 6px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+button.col-h-btn:hover {
+  background: var(--hover);
+}
+.col-h-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.col-h-btn svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+.col-h.col-flag .col-h-btn,
+.col-h.col-attachment .col-h-btn {
+  justify-content: center;
+  padding: 0;
+}
+.col-h.col-date .col-h-btn,
+.col-h.col-size .col-h-btn {
+  justify-content: flex-end;
+}
+.col-h.drop-before {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.col-h.drop-after {
+  box-shadow: inset -2px 0 0 var(--accent);
+}
+.col-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 9px;
+  z-index: 2;
+  cursor: col-resize;
+  touch-action: none;
+}
+.col-resize.at-end {
+  right: -4px;
+}
+.col-resize.at-start {
+  left: -4px;
+}
+.col-resize:hover::after,
+.col-resize:active::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  bottom: 4px;
+  width: 1px;
+  background: var(--accent);
+}
+.is-resizing-column,
+.is-resizing-column * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+.col-menu-btn {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  color: var(--faint);
+}
+.col-menu-btn:hover,
+.col-menu-btn[aria-expanded="true"] {
+  color: var(--ink);
+  background: var(--hover);
+}
+.col-menu-btn svg {
+  width: 12px;
+  height: 12px;
+}
+.col-menu-anchor {
+  position: absolute;
+  bottom: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.list-pane.is-table .row-wrap {
+  padding: 0;
+}
+.list-pane.is-table .row-wrap::after {
+  content: none;
+}
+.row.col-row {
+  display: grid;
+  grid-template-columns: var(--cols);
+  align-items: stretch;
+  gap: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  font-size: 12.5px;
+}
+.row.col-row.is-alt:not(.is-active, .is-selected, :hover, [data-color]) {
+  background: color-mix(in oklab, var(--surface) 97.5%, var(--ink));
+}
+.col-row .spine {
+  left: 1px;
+  top: 4px;
+  bottom: 4px;
+}
+.col-row .cell {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 0 6px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.col-row .cell-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.col-row .cell-dot {
+  justify-content: center;
+  padding: 0;
+  overflow: visible;
+}
+.col-row .row-gutter {
+  margin: 0;
+}
+.col-row .cell.col-flag,
+.col-row .cell.col-attachment {
+  justify-content: center;
+  padding: 0;
+}
+.col-row .cell.col-date,
+.col-row .cell.col-size {
+  justify-content: flex-end;
+}
+.col-row .cell.col-mailbox,
+.col-row .cell.col-size {
+  color: var(--muted);
+}
+.col-row .cell .row-icon,
+.col-row .cell .row-vip {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+.col-row .cell .dot {
+  flex: none;
+}
+.col-row.is-unread .cell.col-from,
+.col-row.is-unread .cell.col-subject {
+  font-weight: 650;
+}
+.col-row .row-chips {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+.col-row .row-tag {
+  height: 17px;
+  line-height: 17px;
+  padding-block: 0;
+}
+.col-row .row-hover {
+  top: 50%;
+  bottom: auto;
+  right: 4px;
+  transform: translateY(-50%);
+  padding: 0 2px;
+  z-index: 1;
+}
+.col-row .row-hover .icon-btn {
+  width: 24px;
+  height: 22px;
+}
+.list-pane.is-table .vrow > .list-section {
+  padding: 0 12px 3px;
+  font-size: 10.5px;
+  box-shadow: inset 0 -1px 0 var(--line);
+}
+/* On the open line the quick actions stay on its colour, so their white signs can be read. */
+.col-row.is-active .row-hover {
+  background: color-mix(in oklab, var(--accent) 86%, black);
+}
+.app.pane-bottom.is-columns .list-pane {
+  height: 50%;
+}
+/* The same under rows: white signs on the white box could not be seen. */
+.row.is-active:not(.col-row) .row-hover {
+  background: color-mix(in oklab, var(--accent) 86%, black);
+}
+/* The quick actions lie over the end of the line: the date gives way instead of being cut in half. */
+.col-row:has(.row-hover) .cell.col-date {
+  visibility: hidden;
+}

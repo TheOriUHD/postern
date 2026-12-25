@@ -1,5 +1,5 @@
 ---
-description: Reading mail in Postern: folded quoted text, where links really lead, the plain-text view, PGP and S/MIME signatures, winmail.dat, attached messages, downloading all attachments and translating a message.
+description: Reading mail in Postern: folded quoted text, where links really lead, warnings about fake mail, the plain-text view, PGP and S/MIME signatures, winmail.dat, attached messages, downloading all attachments and translating a message.
 sidebar: Reading mail
 ---
 
@@ -40,6 +40,44 @@ Choose **Open …** only if you trust the site. The check compares the registrab
 from `www.example.com` text to `login.example.com` is fine.
 
 More about how links are cleaned and opened: [Mail rendering security](../security/mail-rendering.md#links).
+
+## Fake mail
+
+Scam mail often carries a well-known name on a made-up address, such as "DHL Paket" from
+`info@dhl.paket-status.x7kqz2.top`. Postern checks every message for this and marks it:
+
+- **Possible scam** (red) in the mail list, and a banner in the message: it is probably not from
+  who it says it is. Links and pictures stay off until you say the message is safe.
+- **Suspicious** (orange): something is unusual, such as a sender you've never heard from with a
+  made-up domain. Look twice before you click, pay or sign in.
+
+The banner shows the address the message really came from, with the part that says who owns it in
+bold (`x7kqz2.top` above; anyone can put `dhl` in front of their own domain), and what Postern
+noticed. **Move to Spam** gets rid of it. **This is safe** removes the warning on all your devices.
+
+No mark doesn't mean that a message is genuine: Postern never calls mail "safe". What is checked is
+listed in [Mail rendering security](../security/mail-rendering.md#phishing-checks).
+
+### A second opinion from AI
+
+If you have set up [AI assist](settings.md#ai-assist), your AI provider can rate new mail as well.
+This is off by default, and Postern's own checks never depend on it. Turn it on in **Settings → AI
+assist → Check new mail for scams**:
+
+| Choice | What happens |
+|---|---|
+| **Off** | Nothing is sent. |
+| **Show a rating** | Mail the AI finds suspicious gets the same marks, with a score from 0 to 100 and a short reason. |
+| **Show a rating and move scams to Spam** | Also moves mail to Spam when the AI is very sure (85 or more). |
+
+Only mail from people you don't know is checked: not from anyone you have written to, marked as VIP
+or let through the Screener, and not from your own domain. The Hub sends your provider the sender,
+the subject, the names of attachments, where the links lead (without the parameters after the
+address) and the first 6,000 characters of the text. At most 300 messages a day are checked.
+
+The AI can only add a warning, never remove one: a scam can contain text that tries to talk the AI
+round. New mail is shown at once and rated a few seconds later, and arrives as usual when the
+provider can't be reached. **Check with AI** in a message's menu asks about one message.
 
 ## Plain-text view
 

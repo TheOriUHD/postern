@@ -212,6 +212,7 @@ Standardwerten zusammen, wenn eine App danach fragt.
 | `language` | `system` oder ein Sprach-Tag wie `de` oder `pt-BR` | `system` | Sprache der App |
 | `timeFormat` | `system`, `12h`, `24h` | `system` | Uhrzeitformat |
 | `aiEnabled` | true oder false | `false` | KI-Assistent verwenden (braucht die Capability `ai`, siehe oben) |
+| `aiScreening` | `off`, `rate`, `spam` | `off` | Neue E-Mails von Unbekannten vom KI-Anbieter bewerten lassen; `spam` verschiebt klaren Betrug in den Spam |
 | `hubMailCopy` | `auto`, `always` | `auto` | **Vollständige Kopie meiner E-Mails auf meinem Hub behalten**. `auto` behält nur eine vollständige Kopie, solange du die Web-App nutzt. Sonst beobachtet der Hub nur deine Posteingänge. Siehe [Speicher und Synchronisierung](../configuration.md#speicher-und-synchronisierung). |
 | `timeZone` | eine IANA-Zeitzone oder leer | leer (die des Hubs) | Deine Zeitzone, von den Apps gesetzt; Ruhezeiten und Regelzeiten nutzen sie |
 | `stripLinkTracking` | true oder false | `true` | Tracking-Parameter aus Links in empfangenen E-Mails entfernen |
@@ -224,6 +225,8 @@ Standardwerten zusammen, wenn eine App danach fragt.
 | `nudges` | true oder false | `true` | Vorschläge „Noch keine Antwort“ zu gesendeten E-Mails |
 | `sortBy` | `date`, `from`, `subject`, `size` | `date` | Wonach E-Mail-Listen sortiert sind |
 | `sortOrder` | `desc`, `asc` | `desc` | Richtung der Sortierung |
+| `listLayout` | `rows`, `columns` | `rows` | Mailliste als Zeilen oder als Tabelle |
+| `listColumns` | eine Liste aus `flag`, `attachment`, `from`, `subject`, `tags`, `date`, `mailbox`, `size` | alle außer `size` | Spalten der Tabelle, in dieser Reihenfolge |
 | `dateGroups` | true oder false | `true` | Datumsüberschriften in Listen, die nach Datum sortiert sind |
 | `previewLines` | `0` bis `3` | `2` | Vorschauzeilen je Unterhaltung |
 | `showAvatars` | true oder false | `true` | Absenderbilder in Listen |

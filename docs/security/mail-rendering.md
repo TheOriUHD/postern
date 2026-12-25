@@ -201,12 +201,34 @@ itself, so they can only learn about the message's own content.
 - On mobile, `tel:` and `sms:` links open the phone's own apps. Long-pressing a link shows
   the system preview with Open, Copy and Share.
 
-Postern also checks messages for common phishing signs and shows a warning above the
-message: a display name that pretends to be another address, a domain that looks like a
-known one, links whose text shows a different address than they lead to, replies that go to a
-different organisation than the sender's (except mailing lists, no-reply senders and people
-you already write to), and failed sender authentication. Only the authentication results your
-own provider added count: a sender can't hide a failure by adding its own "pass" header.
+## Phishing checks
+
+The Hub and the apps' own mail engines check received mail for the usual signs of a fake. No
+outside service is asked.
+
+| Sign | Example |
+|---|---|
+| A well-known company's name on an address that isn't the company's | "DHL Paket" from `info@dhl.paket-status.x7kqz2.top`, "PayPal" from a gmail.com address |
+| A domain that looks like a known one | `paypa1.com`, or `paypal.com` with a Cyrillic letter |
+| A display name that pretends to be another address | "service@paypal.com" from `x@example.net` |
+| A made-up domain, on the first message from a sender | `x7kqz2.top` |
+| The name of one of your contacts, from an address they never used | |
+| Failed sender authentication (DMARC, or both SPF and DKIM) | |
+| Links that hide where they go | a bare IP address, `paypal.com.secure-check.top`, `https://paypal.com@evil.example` |
+| Links whose text shows a different address than they lead to | |
+| Replies that go to a different organisation than the sender's | not for mailing lists, no-reply senders and people you already write to |
+
+One sign alone can have an innocent reason and gives at most **Suspicious**. Several together, or a
+company's name on the first message from a stranger, give **Possible scam**. Weak signs alone (a
+link's text, a different reply address, a first message) show a note in the message without a mark
+in the list. How this looks: [Fake mail](../using/reading.md#fake-mail).
+
+Only the authentication results your own provider added count: a sender can't hide a failure by
+adding its own "pass" header. The checks know about 50 companies whose names are often misused; they
+can't recognise every fake.
+
+The optional [AI rating](../using/reading.md#a-second-opinion-from-ai) is off by default. It sends
+parts of mail from strangers to the AI provider you chose, and can only add to these checks.
 
 ## Attachments
 

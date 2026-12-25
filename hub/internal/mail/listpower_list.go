@@ -345,7 +345,7 @@ const messageListCols = `m.id, m.thread_id, m.subject, m.snippet, m.from_name, m
 	(SELECT json_group_array(mf.folder_id) FROM mail_message_folders mf WHERE mf.message_id = m.id),
 	t.tag_ids, t.pinned, t.muted, t.snoozed_until, t.follow_up_at, t.category, t.is_vip, t.screened, t.notify_replies,
 	t.flag_color, t.flag_due_at, t.thread_color,
-	m.warnings, m.outgoing, m.draft, COALESCE((SELECT mk.ai_check FROM mail_marks mk WHERE mk.user_id = m.user_id AND mk.message_id_header = m.mark_key), ''),
+	m.to_json, m.cc_json, m.bcc_json, m.warnings, m.outgoing, m.draft, COALESCE((SELECT mk.ai_check FROM mail_marks mk WHERE mk.user_id = m.user_id AND mk.message_id_header = m.mark_key), ''),
 	COALESCE((SELECT mk.marked_safe FROM mail_marks mk WHERE mk.user_id = m.user_id AND mk.message_id_header = m.mark_key), 0)`
 
 // scanMessageRow reads a row of messageListCols as a ThreadSummary of one
@@ -353,16 +353,19 @@ const messageListCols = `m.id, m.thread_id, m.subject, m.snippet, m.from_name, m
 // tags, pin, mute, snooze and follow-up are carried along.
 func scanMessageRow(sc scanner) (mailapi.ThreadSummary, error) {
 	var t mailapi.ThreadSummary
-	var fromName, fromEmail, mailbox, folders, tags, warnings, aiCheck string
+	var fromName, fromEmail, mailbox, folders, tags, to, cc, bcc, warnings, aiCheck string
 	var seen, flagged, outgoing, draft, safe bool
 	var snoozed, follow, flagDue sql.NullString
 	var flagColor, color sql.NullInt64
 	err := sc.Scan(&t.MessageID, &t.ID, &t.Subject, &t.Snippet, &fromName, &fromEmail, &seen, &flagged, &t.HasAttachments, &t.Size,
 		&t.LastMessageAt, &mailbox, &t.InInbox, &folders, &tags, &t.Pinned, &t.Muted, &snoozed, &follow, &t.Category, &t.IsVIP,
 		&t.Screened, &t.NotifyReplies, &flagColor, &flagDue, &color,
-		&warnings, &outgoing, &draft, &aiCheck, &safe)
+		&to, &cc, &bcc, &warnings, &outgoing, &draft, &aiCheck, &safe)
 	if err != nil {
 		return t, err
+	}
+	if outgoing {
+		t.SentTo = sentTo(parseList[mailapi.Address](to), parseList[mailapi.Address](cc), parseList[mailapi.Address](bcc))
 	}
 	if !outgoing && !draft {
 		t.Risk = phish.Verdict(parseJSON[[]mailapi.SecurityWarning](warnings), parseAICheck(aiCheck), safe)

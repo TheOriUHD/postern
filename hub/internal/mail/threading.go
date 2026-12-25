@@ -366,7 +366,7 @@ func (s *Service) recomputeThreads(ctx context.Context, tx *store.Tx, userID str
 				folder_ids = ?, tag_ids = ?, flagged = ?, has_attachments = ?, in_inbox = ?, in_sent = ?, in_trash = ?,
 				in_spam = ?, in_archive = ?, in_all = ?, category = ?, is_vip = ?, screened = ?, pinned = ?, muted = ?,
 				notify_replies = ?, snoozed_until = ?, follow_up_at = ?, follow_up_set_at = ?, flag_color = ?, flag_due_at = ?, thread_color = ?, risk = ?, size = ?, sort_subject = ?,
-				sent_at = ?, sent_message_id = ?, sent_snippet = ?,
+				sent_at = ?, sent_message_id = ?, sent_snippet = ?, sent_to = ?,
 				updated_at = ? WHERE id = ?`,
 				sum.Subject, sum.Snippet, jsonString(sum.Participants), jsonString(sum.LastFrom), sum.MessageCount,
 				sum.UnreadCount, sum.DraftCount, sum.LastMessageAt, sum.SortKey, jsonString(sum.MailboxIDs),
@@ -374,12 +374,29 @@ func (s *Service) recomputeThreads(ctx context.Context, tx *store.Tx, userID str
 				b2i(sum.InInbox), b2i(agg.sent), b2i(agg.trash), b2i(agg.spam), b2i(agg.archive), b2i(agg.all),
 				sum.Category, b2i(sum.IsVIP), b2i(sum.Screened), b2i(sum.Pinned), b2i(sum.Muted), b2i(sum.NotifyReplies), nullStr(sum.SnoozedUntil),
 				nullStr(sum.FollowUpAt), nullStr(agg.followSetAt), nullInt(sum.FlagColor), nullStr(sum.FlagDueAt), nullInt(sum.Color), sum.Risk, sum.Size, subjectSortKey(sum.Subject),
-				sum.SentAt, sum.SentMessageID, sum.SentSnippet, now, tid); err != nil {
+				sum.SentAt, sum.SentMessageID, sum.SentSnippet, sentToColumn(sum.SentTo), now, tid); err != nil {
 				return nil, err
 			}
 		}
 	}
 	return res, nil
+}
+
+// sentTo is who a sent message went to, for ThreadSummary.sentTo.
+func sentTo(lists ...[]mailapi.Address) []mailapi.Address {
+	for _, l := range lists {
+		if len(l) > 0 {
+			return l[:min(len(l), 5)]
+		}
+	}
+	return nil
+}
+
+func sentToColumn(l []mailapi.Address) string {
+	if len(l) == 0 {
+		return ""
+	}
+	return jsonString(l)
 }
 
 type threadAgg struct {
@@ -484,9 +501,10 @@ func (s *Service) aggregate(st *threadRow, reps []*msgRow, contacts map[string]c
 	sum.Snippet = latest.Snippet
 	sum.LastFrom = latest.from()
 	sum.LastMessageAt = latest.ReceivedAt
-	sum.SentAt, sum.SentMessageID, sum.SentSnippet = "", "", ""
+	sum.SentAt, sum.SentMessageID, sum.SentSnippet, sum.SentTo = "", "", "", nil
 	if latestSent != nil {
 		sum.SentAt, sum.SentMessageID, sum.SentSnippet = latestSent.ReceivedAt, latestSent.ID, latestSent.Snippet
+		sum.SentTo = sentTo(latestSent.To, latestSent.Cc, latestSent.Bcc)
 	} else if agg.sent {
 		sum.SentAt = sum.LastMessageAt
 	}
