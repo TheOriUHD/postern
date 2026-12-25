@@ -134,6 +134,13 @@ Every mailbox has a colour, set in **Settings → Mailboxes → Color**. The col
   mailboxes shows two segments). It is strong for unread conversations and faded for read ones;
 - as a dot next to folders and in the **From** menu of the composer.
 
+## When a mailbox has a problem
+
+A mailbox that can't get mail shows a warning mark in the sidebar. Click or tap the mark: it says
+what is wrong and offers the way to fix it, such as signing in again. Most problems, like a mail
+server that can't be reached, go away by themselves; Postern keeps trying. More in
+[Troubleshooting](../troubleshooting.md).
+
 ## Conversations
 
 Postern groups messages into conversations. A message joins a conversation when the provider
@@ -145,6 +152,11 @@ Copies of the same message in several folders are shown once.
 A conversation row shows the sender (and how many messages it holds), the subject, the first
 words, up to two tags and small icons: crown for a VIP sender, pin, muted, follow-up set,
 attachment, star. Snoozed conversations show the time they come back instead of the date.
+
+You can color a conversation's whole row: open its context menu (right-click, or press and hold),
+choose **Color** and pick one of seven colors. **No color** takes it off again. A
+[rule](../rules/steps.md#color) can do it for you, for example red for one customer and green for
+invoices. The color syncs to all your apps.
 
 ![A three-message conversation](../../apps/site/public/img/thread.webp)
 

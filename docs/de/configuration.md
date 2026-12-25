@@ -309,6 +309,7 @@ gesetzt ist. Mehr unter [Anmeldemethoden](admin/sign-in.md).
 | `POSTERN_GOOGLE_CLIENT_ID` | leer | override | Dein eigener Google-OAuth-Client für Gmail (Anmeldung über die API). Lässt sich auch im Admin-Bereich setzen. Siehe [Gmail](providers/gmail.md). |
 | `POSTERN_GOOGLE_CLIENT_SECRET` | leer | override | Das zugehörige Client-Secret. Setze beide oder keine. `doctor` warnt, wenn nur eine gesetzt ist. |
 | `POSTERN_MICROSOFT_CLIENT_ID` | leer | override | Die Anwendungs-ID (Client-ID) deiner Microsoft-Entra-Anwendung. Lässt sich auch im Admin-Bereich setzen. Siehe [Microsoft](providers/microsoft.md). |
+| `POSTERN_MICROSOFT_CLIENT_SECRET` | leer | override | Nur wenn der Umleitungs-URI in Entra unter **Web** eingetragen ist: das Client-Geheimnis der Anwendung. Bei **Mobil- und Desktopanwendungen**, wie in der [Anleitung](providers/microsoft.md), bleibt es leer. |
 | `POSTERN_MICROSOFT_TENANT` | `common` | override | `common`, `organizations`, `consumers` oder eine Tenant-ID oder -Domain. |
 | `POSTERN_GMAIL_QUOTA_SHARE` | Hub `0.6`, Geräte-Engine `0.3` | override | Anteil am Gmail-API-Kontingent von Google pro Nutzer (15.000 Einheiten pro Minute), den dieser Prozess verbrauchen darf, als Zahl zwischen 0 und 1, zum Beispiel `0.5`. Werte über 1 zählen als 1, null, negative oder nicht lesbare Werte werden ignoriert. Ändere das nur, wenn Google für ein Konto Ratenlimits meldet. |
 

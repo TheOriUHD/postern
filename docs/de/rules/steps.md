@@ -27,7 +27,7 @@ worauf du achten musst.
   mehrfach hinzufügen. Jeden anderen Schritt gibt es nur einmal.
 - Eine Regel darf bis zu 10 der neueren Schritte haben (alles außer Archivieren, In Ordner
   verschieben, In Spam verschieben, In den Papierkorb verschieben, Als gelesen markieren, Mit Stern
-  markieren, Tag, Posteingangs-Tab und Mich benachrichtigen). Insgesamt erlaubt der Editor dabei
+  markieren, Einfärben, Tag, Posteingangs-Tab und Mich benachrichtigen). Insgesamt erlaubt der Editor dabei
   20 Zeilen.
 - Schritte, die noch nicht ausgefüllt sind (eine leere Adresse, kein Ordner gewählt), bleiben bei
   **Mit neueren E-Mails testen** außen vor, bis du sie ausfüllst.
@@ -38,16 +38,18 @@ Alle Schritte laufen auf dem Hub. War der Hub länger als zwei Minuten nicht err
 Desktop- oder Mobil-App die Regeln selbst aus, aber nur diese Schritte: **Archivieren**, **In
 Ordner verschieben**, **In Spam verschieben**, **In den Papierkorb verschieben**, **Löschen** in
 den Papierkorb, **Als gelesen markieren**, **Als ungelesen markieren**, **Mit Stern markieren**,
-**Stern entfernen**, **Tag**, **Posteingangs-Tab** und **Mich benachrichtigen**. Die übrigen
+**Stern entfernen**, **Einfärben**, **Tag**, **Posteingangs-Tab** und **Mich benachrichtigen**. Die übrigen
 (Umleiten, Weiterleiten, Automatisch antworten, Abfangen, In Ordner kopieren, Endgültig löschen,
 Webadresse aufrufen, Benachrichtigung senden) laufen nur auf dem Hub, der die Nachricht
 bearbeitet, wenn er wieder da ist.
 
 ### Schritte bei vorhandenen E-Mails
 
-**Speichern und auf vorhandene E-Mails anwenden** führt nur Tag, Als gelesen markieren, Mit Stern
-markieren, Archivieren, In Ordner verschieben, In Spam verschieben und In den Papierkorb
-verschieben aus. Siehe [Eine Regel auf vorhandene E-Mails anwenden](../rules.md).
+**Speichern und auf vorhandene E-Mails anwenden** führt Tag, Als gelesen markieren, Mit Stern
+markieren, Einfärben, Archivieren, In Ordner verschieben, In Spam verschieben und In den Papierkorb
+verschieben aus, dazu die Schritte Als ungelesen markieren, Stern entfernen, Löschen (in den
+Papierkorb) und In Ordner kopieren. Schritte, die senden, eine Webadresse aufrufen, benachrichtigen,
+abfangen oder endgültig löschen, laufen nur bei neuen E-Mails. Siehe [Eine Regel auf vorhandene E-Mails anwenden](../rules.md).
 
 ## Das Schrittmenü
 
@@ -63,6 +65,7 @@ verschieben aus. Siehe [Eine Regel auf vorhandene E-Mails anwenden](../rules.md)
 | | [Als ungelesen markieren](#als-gelesen-und-als-ungelesen-markieren) | | | |
 | | [Mit Stern markieren](#mit-stern-markieren-und-stern-entfernen) | | | |
 | | [Stern entfernen](#mit-stern-markieren-und-stern-entfernen) | | | |
+| | [Einfärben](#einfärben) | Die Unterhaltung in der Liste einfärben. | | |
 | | [Tag](#tag) | | | |
 | | [Posteingangs-Tab](#posteingangs-tab) | In einen Tab des Posteingangs legen. | | |
 | Mich oder einen anderen Dienst informieren | [Mich benachrichtigen](#mich-benachrichtigen) | Für diese E-Mail immer oder nie benachrichtigen. | | |
@@ -187,6 +190,17 @@ setzt `isRead`, IMAP setzt oder löscht `\Seen`, JMAP setzt oder löscht `$seen`
 
 Setzen oder entfernen den Stern. Gmail nutzt das Label **Mit Stern**, Microsoft die Markierung,
 IMAP `\Flagged` und JMAP `$flagged`.
+
+### Einfärben
+
+Färbt die Zeile der Unterhaltung in jeder E-Mail-Liste: Rot, Orange, Gelb, Grün, Blau, Lila oder
+Grau. Die Farbe erscheint in allen deinen Apps. Mit dem Stern hat sie nichts zu tun, und sie liegt
+nur auf deinem Hub: Andere Mailprogramme sehen sie nicht.
+
+Setzen mehrere Regeln für dieselbe Nachricht eine Farbe, gilt die der ersten passenden Regel. Passt
+eine spätere Nachricht der Unterhaltung zu einer Regel mit anderer Farbe, übernimmt die Zeile die
+neue. Du kannst eine Unterhaltung auch
+[von Hand einfärben](../using/inbox.md#unterhaltungen) oder die Farbe wieder entfernen.
 
 ### Tag
 

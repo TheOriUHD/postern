@@ -22,7 +22,7 @@ Steps are what a rule does with a message that matches. This page lists every st
 - **Tag**, **Copy to folder**, **Forward** and **Call a web address** can be added several
   times. Every other step once.
 - A rule can have up to 10 of the newer steps (everything except Archive, Move to folder, Move to
-  Spam, Move to Trash, Mark as read, Star, Tag, Inbox tab and Notify me). Within that, the
+  Spam, Move to Trash, Mark as read, Star, Color, Tag, Inbox tab and Notify me). Within that, the
   editor allows 20 rows in all.
 - Steps that are not filled in yet (an empty address, no folder picked) are left out of
   **Test against recent mail** until you fill them in.
@@ -32,13 +32,13 @@ Steps are what a rule does with a message that matches. This page lists every st
 All steps run on the Hub. When the Hub has been unreachable for more than two minutes, a desktop
 or mobile app runs the rules itself, but only these steps: **Archive**, **Move to folder**,
 **Move to Spam**, **Move to Trash**, **Delete** to Trash, **Mark as read**, **Mark as unread**,
-**Star**, **Remove star**, **Tag**, **Inbox tab** and **Notify me**. The others (Redirect,
+**Star**, **Remove star**, **Color**, **Tag**, **Inbox tab** and **Notify me**. The others (Redirect,
 Forward, Reply automatically, Capture, Copy to folder, Delete for good, Call a web address, Send a
 notification) run only on the Hub, which handles the message when it is back.
 
 ### Steps on mail you already have
 
-**Save and apply to mail I already have** runs Tag, Mark as read, Star, Archive, Move to
+**Save and apply to mail I already have** runs Tag, Mark as read, Star, Color, Archive, Move to
 folder, Move to Spam and Move to Trash, and the steps Mark as unread, Remove star, Delete (to
 Trash) and Copy to folder. Steps that send, call a web address, notify, capture or delete for
 good run only on new mail. See
@@ -58,6 +58,7 @@ good run only on new mail. See
 | | [Mark as unread](#mark-as-read-and-mark-as-unread) | | | |
 | | [Star](#star-and-remove-star) | | | |
 | | [Remove star](#star-and-remove-star) | | | |
+| | [Color](#color) | Tint the conversation in the list. | | |
 | | [Tag](#tag) | | | |
 | | [Inbox tab](#inbox-tab) | Put it in an Inbox tab. | | |
 | Tell me or another service | [Notify me](#notify-me) | Always or never notify for this mail. | | |
@@ -174,6 +175,16 @@ Set the message's read state. Gmail removes or adds the `UNREAD` label, Microsof
 
 Set or clear the star. Gmail uses the **Starred** label, Microsoft the flag, IMAP `\Flagged` and
 JMAP `$flagged`.
+
+### Color
+
+Tints the conversation's row in every mail list: red, orange, yellow, green, blue, purple or gray.
+The color shows in all your apps. It has nothing to do with the star and is kept only on your Hub,
+so other mail programs don't see it.
+
+If several rules set a color for the same message, the first matching rule wins. When a later
+message in the conversation matches a rule with another color, the row takes the new one. You can
+also [color a conversation by hand](../using/inbox.md#conversations) or take the color off.
 
 ### Tag
 

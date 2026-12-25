@@ -108,7 +108,7 @@ It is not a mail server. It hosts no addresses and receives no SMTP. Your mail s
 Rules run on the Hub the moment mail arrives, even when every device is off.
 
 - **Conditions and exceptions**: sender, recipients, subject, body, any header, attachments, size, time of day, replies, automated mail.
-- **Steps**: redirect, forward, automatic reply, capture, copy, move, delete, mark, star, notify, webhook.
+- **Steps**: redirect, forward, automatic reply, capture, copy, move, delete, mark, star, color, notify, webhook.
 - **Test mode**: a rule records what it would have done. Rules that send mail start in Test mode.
 - **Test against recent mail**: see which of your last 50 messages match before you switch a rule on.
 - **Activity log with Undo.**

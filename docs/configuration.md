@@ -303,6 +303,7 @@ The host is `POSTERN_PUBLIC_URL`, or the address the browser used when it is not
 | `POSTERN_GOOGLE_CLIENT_ID` | empty | override | Your own Google OAuth client for Gmail (API sign-in). Can also be set in the admin panel. See [Gmail](providers/gmail.md). |
 | `POSTERN_GOOGLE_CLIENT_SECRET` | empty | override | Its client secret. Set both or neither; `doctor` warns when only one is set. |
 | `POSTERN_MICROSOFT_CLIENT_ID` | empty | override | Your Microsoft Entra application (client) ID. Can also be set in the admin panel. See [Microsoft](providers/microsoft.md). |
+| `POSTERN_MICROSOFT_CLIENT_SECRET` | empty | override | Only if the redirect URI is registered under **Web** in Entra: the client secret of the app. With **Mobile and desktop applications**, which the [guide](providers/microsoft.md) uses, leave it empty. |
 | `POSTERN_MICROSOFT_TENANT` | `common` | override | `common`, `organizations`, `consumers`, or a tenant ID or domain. |
 | `POSTERN_GMAIL_QUOTA_SHARE` | Hub `0.6`, device engine `0.3` | override | Share of Google's per-user Gmail API quota (15,000 units a minute) this process may use, as a number between 0 and 1, like `0.5`. Values above 1 count as 1; zero, negative or unreadable values are ignored. Change it only if Google reports rate limits for an account. |
 

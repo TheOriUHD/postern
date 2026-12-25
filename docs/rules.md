@@ -122,7 +122,7 @@ This example tags receipts from one shop and archives them.
 **Save and apply to mail I already have** saves the rule and runs it on the newest 10,000
 matching conversations you already have. What runs:
 
-- the simple actions: tag, mark as read, star, archive, move, Spam, Trash;
+- the simple actions: tag, mark as read, star, color, archive, move, Spam, Trash;
 - the steps that only change your mailbox: Mark as unread, Remove star, Delete (to Trash) and
   Copy to folder. They show in **Rule activity** with **Undo**, like on new mail. A message
   that was already copied when it arrived isn't copied again.

@@ -146,6 +146,13 @@ Farbe erscheint:
   und verblasst bei gelesenen Unterhaltungen;
 - als Punkt neben Ordnern und im Menü **Von** des Schreibfensters.
 
+## Wenn ein Postfach ein Problem hat
+
+Ein Postfach, das keine E-Mails abrufen kann, zeigt in der Seitenleiste ein Warnzeichen. Klicke
+oder tippe darauf: Es sagt dir, was nicht stimmt, und bietet die Lösung an, zum Beispiel die erneute
+Anmeldung. Die meisten Probleme, etwa ein nicht erreichbarer Mailserver, erledigen sich von selbst;
+Postern versucht es weiter. Mehr unter [Fehlerbehebung](../troubleshooting.md).
+
 ## Unterhaltungen
 
 Postern gruppiert Nachrichten zu Unterhaltungen. Eine Nachricht gehört zu einer Unterhaltung,
@@ -159,6 +166,11 @@ Eine Unterhaltungszeile zeigt den Absender (und wie viele Nachrichten sie enthä
 die ersten Wörter, bis zu zwei Tags und kleine Symbole: Krone für einen VIP-Absender, Pin,
 stummgeschaltet, Nachfassen gesetzt, Anhang, Stern. Zurückgestellte Unterhaltungen zeigen statt
 des Datums die Zeit, zu der sie zurückkommen.
+
+Du kannst die ganze Zeile einer Unterhaltung einfärben: Öffne ihr Kontextmenü (Rechtsklick oder
+gedrückt halten), wähle **Farbe** und eine der sieben Farben. **Keine Farbe** entfernt sie wieder.
+Eine [Regel](../rules/steps.md#einfärben) kann das für dich übernehmen, zum Beispiel Rot für einen
+bestimmten Kunden und Grün für Rechnungen. Die Farbe erscheint in allen deinen Apps.
 
 ![Eine Unterhaltung mit drei Nachrichten](../../../apps/site/public/img/thread.webp)
 

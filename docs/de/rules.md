@@ -129,10 +129,11 @@ Dieses Beispiel versieht Belege eines Shops mit einem Tag und archiviert sie.
 ### Eine Regel auf vorhandene E-Mails anwenden
 
 **Speichern und auf vorhandene E-Mails anwenden** speichert die Regel und führt sie für die
-neuesten 10.000 passenden Unterhaltungen aus, die du schon hast. Es laufen nur die einfachen
-Aktionen: Tag, als gelesen markieren, Stern, archivieren, verschieben, Spam, Papierkorb. Schritte
-wie umleiten, weiterleiten, antworten, kopieren, abfangen, löschen oder eine Webadresse aufrufen
-laufen nie für alte E-Mails. Eine Regel im Testmodus zählt nur: „Regel gespeichert. Sie ist im
+neuesten 10.000 passenden Unterhaltungen aus, die du schon hast. Es laufen die einfachen
+Aktionen (Tag, als gelesen markieren, Stern, einfärben, archivieren, verschieben, Spam, Papierkorb)
+und die Schritte, die nur dein Postfach ändern: Als ungelesen markieren, Stern entfernen, Löschen
+(in den Papierkorb) und In Ordner kopieren. Schritte wie umleiten, weiterleiten, antworten,
+abfangen, endgültig löschen oder eine Webadresse aufrufen laufen nie für alte E-Mails. Eine Regel im Testmodus zählt nur: „Regel gespeichert. Sie ist im
 Test, deshalb wurde nichts verändert: 12 Unterhaltungen, die du schon hast, passen.“
 
 ## So hält Postern Regelaktionen sicher

@@ -84,7 +84,8 @@ Open the app's **Authentication** page.
    trailing slash. Use **Mobile and desktop applications**, not **Web**: the Hub signs in as a
    public client without a secret, and Microsoft rejects that for a **Web** redirect.
 
-You do not need a client secret or a certificate.
+You do not need a client secret or a certificate. (If your app registration must use **Web**, set
+its secret in `POSTERN_MICROSOFT_CLIENT_SECRET`. Secrets expire, so you have to renew it in time.)
 
 > **Check:** **Authentication** shows **Allow public client flows: Yes** and, if you added it,
 > the redirect URI under **Mobile and desktop applications**.
