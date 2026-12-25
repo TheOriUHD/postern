@@ -113,6 +113,12 @@ Bei Postern+ dürfen die Dienste, die deinen Entsperrschlüssel verarbeiten, kei
 und schreiben keine Speicherabbilder. So landet der Schlüssel nicht aus dem Arbeitsspeicher auf
 der Festplatte des Servers.
 
+Wenn wir deinen Postern+ Hub aktualisieren, startet er neu. Für diesen Moment behält das System
+des Servers die entsperrten Schlüssel im Arbeitsspeicher, verschlüsselt mit dem Schlüssel des
+Hubs, damit weiter neue Mails ankommen. Sie landen nie auf der Festplatte und gelten 15 Minuten
+nach dem Herunterfahren des Hubs nicht mehr. Nach einem Neustart des ganzen Servers bleibt dein
+Hub gesperrt und ruft keine neuen Mails ab, bis du Postern auf einem deiner Geräte öffnest.
+
 ## Einen Nutzer löschen
 
 Wenn du einen Nutzer löschst (der Nutzer selbst unter **Einstellungen → Konto → Konto löschen**

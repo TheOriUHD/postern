@@ -33,7 +33,9 @@ TimeoutStopSec=30s
 # Zero-access: users a device unlocked stay unlocked when the Hub restarts
 # (updates, crashes). The Hub hands systemd its unlocked keys, sealed with its
 # own key, in an in-memory file; systemd gives it back on the next start.
-# Never on disk; a reboot locks the data again.
+# Never on disk; a reboot or `systemctl stop` locks the data again, and so do
+# keys from a shutdown more than 15 minutes ago. So update with
+# postern-plus-update-hub or `systemctl restart`, never stop + start.
 NotifyAccess=main
 FileDescriptorStoreMax=4
 FileDescriptorStorePreserve=yes

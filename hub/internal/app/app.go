@@ -253,6 +253,7 @@ func Run(ctx context.Context, cfg *config.Config) error {
 		_ = redirect.Shutdown(shCtx)
 	}
 	wg.Wait()
+	kk.Stopping(shCtx) // starts the time limit on the keys systemd keeps
 	return runErr
 }
 

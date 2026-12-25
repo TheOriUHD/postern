@@ -40,7 +40,7 @@ echo "==> Portal"
 (cd "$ROOT" && pnpm -s --filter @postern/plus build)
 cp -R "$ROOT/apps/plus/dist/." "$b/portal/"
 
-cp "$ROOT/deploy/plus/"{install.sh,postern-plus-admin,postern-plus-dbus.conf,postern-plus-backup,postern-plus-restore-hub,postern-plus-backup.service,postern-plus-backup.timer,backup.env.example,Caddyfile,postern-plus.service,postern-hub@.service,50-postern-plus.rules,journald-postern.conf,plus.env.example} "$b/"
+cp "$ROOT/deploy/plus/"{install.sh,postern-plus-admin,postern-plus-dbus.conf,postern-plus-backup,postern-plus-restore-hub,postern-plus-update-hub,postern-plus-backup.service,postern-plus-backup.timer,backup.env.example,Caddyfile,postern-plus.service,postern-hub@.service,50-postern-plus.rules,journald-postern.conf,plus.env.example} "$b/"
 echo "$version" > "$b/VERSION"
 
 mkdir -p "$out"

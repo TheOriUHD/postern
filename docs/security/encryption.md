@@ -110,6 +110,12 @@ It does not protect against someone with root access on the running machine.
 On Postern+, the services that handle your unlock key may not use swap and do not write core
 dumps, so the key is not written to the server's disk from memory.
 
+When we update your Postern+ Hub, it restarts. For that moment the server's system holds the
+unlocked keys in memory, encrypted with the Hub's key, so new mail keeps arriving. They are never
+written to disk and no longer count 15 minutes after the Hub shut down. After a reboot of the
+server your Hub stays locked, and fetches no new mail, until you open Postern on one of your
+devices.
+
 ## Deleting a user
 
 Deleting a user (by the user under **Settings → Account → Delete account**, or by an admin)

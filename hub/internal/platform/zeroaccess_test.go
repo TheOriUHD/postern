@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"testing"
+	"time"
 
 	"postern/hub/internal/config"
 	"postern/hub/internal/keykeep"
@@ -150,6 +151,19 @@ func TestZeroAccessFlow(t *testing.T) {
 		}
 		if n := keykeep.NewWith(v, h.d.Log, mem).Restore(ctx); n != 1 || v.Locked(ctx, uid) {
 			t.Fatalf("restored %d, locked %v", n, v.Locked(ctx, uid))
+		}
+		// An orderly shutdown starts the clock: used right away, not after MaxAway.
+		keykeep.NewWith(h.d.Vault, h.d.Log, mem).Stopping(ctx)
+		for _, c := range []struct {
+			away time.Duration
+			want int
+		}{{time.Minute, 1}, {keykeep.MaxAway + time.Minute, 0}} {
+			vs, _ := vault.Open(h.cfg.KeyFile, "", h.st)
+			k := keykeep.NewWith(vs, h.d.Log, mem)
+			k.SetClock(func() time.Time { return time.Now().Add(c.away) })
+			if n := k.Restore(ctx); n != c.want || vs.Locked(ctx, uid) != (c.want == 0) {
+				t.Fatalf("%s after the shutdown: restored %d, locked %v", c.away, n, vs.Locked(ctx, uid))
+			}
 		}
 		// Kept keys sealed by another Hub's key unlock nothing.
 		other := &memStore{data: append([]byte(nil), mem.data...)}

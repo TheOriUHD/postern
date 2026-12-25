@@ -177,8 +177,9 @@ the change feed) lived in plain SQLite columns. Phase 3 moves it into its own en
 - **Default (self-hosted):** only the `hub` wrap. `mail.db` opens at start, as before; a copy of
   the data folder or a backup is unreadable without the master key file.
 - **`POSTERN_INDEX_LOCK=1` (hosted):** every user with an encryption password gets a wrap when
-  they unlock, and once one exists the `hub` wrap is deleted. After a restart `mail.db` stays
-  closed until one of those users unlocks; their DEK unwraps `S`. The operator's disk, backups
+  they unlock, and once one exists the `hub` wrap is deleted. After a reboot or a stop `mail.db`
+  stays closed until one of those users unlocks (a restart under systemd hands the keys over in
+  memory, `hub/internal/keykeep`); their DEK unwraps `S`. The operator's disk, backups
   and master key show account names and devices, nothing about mail. Meant for Hubs that belong
   to one customer or household: on a Hub shared by strangers, everyone's mail would wait for the
   first of them to unlock.

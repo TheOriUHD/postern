@@ -87,6 +87,7 @@ install -m 0755 -o root -g root "$HERE/bin/postern-hub" /usr/local/bin/postern-h
 install -m 0755 -o root -g root "$HERE/postern-plus-admin" /usr/local/sbin/postern-plus-admin
 install -m 0755 -o root -g root "$HERE/postern-plus-backup" /usr/local/sbin/postern-plus-backup
 install -m 0755 -o root -g root "$HERE/postern-plus-restore-hub" /usr/local/sbin/postern-plus-restore-hub
+install -m 0755 -o root -g root "$HERE/postern-plus-update-hub" /usr/local/sbin/postern-plus-update-hub
 mv -f /usr/local/bin/postern-plus.new /usr/local/bin/postern-plus
 mv -f /usr/local/bin/postern-hub.new /usr/local/bin/postern-hub
 rm -rf /usr/local/share/postern-plus/portal.new

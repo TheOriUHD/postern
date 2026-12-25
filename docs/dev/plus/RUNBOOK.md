@@ -72,9 +72,21 @@ sudo postern-plus-admin access-code revoke CODE
 
 Build a new bundle and run `install.sh` again. It replaces the binaries, the portal, the units
 and the Caddyfile, keeps `plus.env` and all data, restarts `postern-plus`, and restarts running
-Hubs one by one only when `postern-hub` changed. A Hub restart locks its mail index until the
-next app sign-in or portal unlock (by design: the key isn't on disk); the apps unlock it
-silently when they reconnect.
+Hubs one by one only when `postern-hub` changed.
+
+Only the Hub binary: `sudo postern-plus-update-hub ./postern-hub`. It backs up every `hub.db`,
+swaps the binary, restarts the Hubs one by one and checks each. If one doesn't come up, it puts
+the previous version back. Backups: `/root/hub-updates/<time>/`. Exit code 3 means a Hub that
+was unlocked came back locked.
+
+**Always `systemctl restart postern-hub@<id>`, never `stop` + `start`.** Over a restart (also
+after a crash) systemd holds the unlocked keys in memory, sealed with the Hub's key, and the new
+process takes them back, so mail keeps being fetched. A `stop` drops them: that Hub fetches no
+mail until its owner opens an app or webmail. That happened with every update by hand from
+2026-12-22 to 2026-12-24. The keys are never on disk, a reboot clears them, and they no longer
+count 15 minutes after the Hub shut down (`keykeep.MaxAway`).
+
+Is a Hub unlocked? `systemctl show postern-hub@<id> -p NFileDescriptorStore` (1 = keys kept).
 
 ## Backups
 
@@ -152,7 +164,8 @@ Logs never contain mail content, passwords or keys. The journal keeps 14 days an
   still decides which units. Without it, deleting a customer stops the Hub but leaves its data
   ("Access denied" in the log, retried every few minutes).
 - Unattended security upgrades are on. Reboots for kernel updates: pick a quiet hour; Hubs come
-  back with `postern-plus` (their indexes lock until users reconnect).
+  back with `postern-plus`, but locked: a reboot clears the kept keys, and a locked Hub fetches
+  no mail until its owner opens an app or webmail.
 - Secrets: `plus.env` (0640 root:postern-plus), `plus.key` (0600), Hub env files (0640). Rotate
   `POSTERN_PLUS_WEBHOOK_SECRET` together with the provider's dashboard.
 

@@ -107,7 +107,9 @@ data key, and sends only wrapped values (`wrappedK`, `wrappedKRecovery`, `wrappe
 check value and `recoveryAuth`) through the service to the Hub
 (`POST /hosted/v1/users/{id}/encryption`). The service can't open any of them.
 
-After a Hub restart the index is locked until a user unlocks it: an app signing in, or the
+A restart or crash keeps the Hub unlocked: systemd holds the keys in memory for the new process
+(`hub/internal/keykeep`, at most 15 minutes after an orderly shutdown). After a reboot or
+`systemctl stop` the index is locked until a user unlocks it: an app signing in, or the
 portal (`/api/encryption/unlock`), seals the data key to the running Hub's ephemeral P-256 key
 (`/hosted/v1/unlock-key`, new on every start). Only that Hub process can open the box.
 

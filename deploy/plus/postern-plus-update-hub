@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# postern-plus-update-hub <new postern-hub binary>: update the Hubs on this server without
+# locking anyone's mail. Backs up each Hub's hub.db while it runs, swaps the binary, and
+# restarts the running Hubs one by one with `systemctl restart`: systemd holds the unlocked keys
+# for that moment (never on disk) and the new Hub takes them back, so mail keeps being fetched.
+# `systemctl stop` + `start` would drop them. A Hub that doesn't come up healthy puts the
+# previous version back, on every Hub. Exit code 3: updated, but a Hub that was unlocked is locked.
+set -euo pipefail
+[ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
+new="${1:?usage: postern-plus-update-hub <new postern-hub binary>}"
+bin="${POSTERN_HUB_BIN:-/usr/local/bin/postern-hub}"
+unit="${POSTERN_HUB_UNIT:-postern-hub}"
+sockets="${POSTERN_HUB_SOCKETS:-/run/postern-hubs}"
+data="${POSTERN_HUB_DATA:-/var/lib/private/postern-hubs}"
+backup="${POSTERN_HUB_BACKUP:-/root/hub-updates}/$(date +%Y%m%d-%H%M%S)"
+chmod 0755 "$new"
+echo "new: $("$new" version)"
+echo "old: $("$bin" version)"
+
+mapfile -t hubs < <(systemctl list-units --plain --no-legend --state=active "$unit@*.service" | awk '{print $1}')
+umask 077
+mkdir -p "$backup"
+cp -p "$bin" "$backup/postern-hub"
+id_of() { local u="${1#*@}"; echo "${u%.service}"; }
+for u in "${hubs[@]}"; do
+  id="$(id_of "$u")"
+  # mail.db is only the index, rebuilt from the mailboxes; hub.db is what can't be replaced.
+  if [ -f "$data/$id/hub.db" ]; then sqlite3 "$data/$id/hub.db" ".backup '$backup/$id-hub.db'"; fi
+done
+
+swap() { install -m 0755 -o root -g root "$1" "$bin.new" && mv -f "$bin.new" "$bin"; }
+kept() { [ "$(systemctl show "$1" -p NFileDescriptorStore --value)" != 0 ]; }
+healthy() {
+  local s
+  s="$sockets/$(id_of "$1")/hub.sock"
+  for _ in $(seq 1 60); do
+    curl -fsS -m 2 -o /dev/null --unix-socket "$s" http://hub/healthz 2>/dev/null && return 0
+    # Crashed once: act now. After a few more systemd gives up and drops the keys.
+    [ "$(systemctl show "$1" -p NRestarts --value)" = 0 ] || return 1
+    systemctl is-failed -q "$1" && return 1
+    sleep 0.5
+  done
+  return 1
+}
+
+swap "$new"
+relocked=0
+for i in "${!hubs[@]}"; do
+  u="${hubs[$i]}"
+  before=locked; if kept "$u"; then before=unlocked; fi
+  systemctl reset-failed "$u" 2>/dev/null || true # earlier starts don't count against this one
+  if ! systemctl restart "$u" || ! healthy "$u"; then
+    echo "$u doesn't answer with the new version: putting the old one back" >&2
+    journalctl -u "$u" -n 20 --no-pager -o cat >&2 || true
+    swap "$backup/postern-hub"
+    for ((j = i; j >= 0; j--)); do
+      systemctl reset-failed "${hubs[$j]}" 2>/dev/null || true
+      systemctl restart "${hubs[$j]}" && healthy "${hubs[$j]}" || echo "${hubs[$j]} is down" >&2
+    done
+    exit 1
+  fi
+  after=locked; if kept "$u"; then after=unlocked; fi
+  echo "$u: healthy, was $before, now $after"
+  if [ $before = unlocked ] && [ $after = locked ]; then relocked=1; fi
+done
+echo "backup: $backup"
+if [ $relocked = 1 ]; then echo "warning: a Hub lost its keys; it fetches no mail until its owner opens Postern" >&2; exit 3; fi
