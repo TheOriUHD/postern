@@ -8,7 +8,7 @@ import { useSorted } from "../../app/hooks";
 import { useMC } from "../../app/session";
 import { Spinner, Switch } from "../../components/ui";
 import { errorText } from "../../lib/errors";
-import { N_, plural, t } from "../../lib/i18n";
+import { currentLanguage, N_, plural, t } from "../../lib/i18n";
 import { Page, Row, Section } from "./common";
 import { ruleMatchText, triggerChip } from "./ruleModel";
 
@@ -30,7 +30,7 @@ const WHERE: Array<{ what: string; file: string; where: string }> = [
 
 /** The Hub's 400 and 413 messages are written for people; others get the usual wording. */
 function importError(e: unknown): string {
-  if (e instanceof ApiError && (e.status === 400 || e.status === 413)) return e.message;
+  if (e instanceof ApiError && (e.status === 400 || e.status === 413) && currentLanguage() === "en") return e.message;
   return errorText(e);
 }
 

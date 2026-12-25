@@ -324,6 +324,7 @@ export const ThreadRow = memo(function ThreadRow({ id, active, posinset, setsize
     th.hasAttachments ? t("Has attachments") : null,
     th.flagged ? (flagColor !== undefined ? t("Flagged {color}", { color: ctx.flagNames[flagColor] ?? "" }) : t("Starred")) : null,
     due ? due.text : null,
+    th.color !== undefined ? t("Color {color}", { color: ctx.flagNames[th.color] ?? "" }) : null,
     th.pinned ? t("Pinned") : null,
     th.muted ? t("Muted") : null,
     th.followUpAt ? t("Follow-up set") : null,
@@ -371,6 +372,8 @@ export const ThreadRow = memo(function ThreadRow({ id, active, posinset, setsize
       <div
         role="presentation"
         className={cx("row", unread && "is-unread", active && "is-active", selected && "is-selected", cursor && "is-cursor", compact && "is-compact", ctx.showAvatars && !compact && "has-avatar", `lines-${lines}`)}
+        // The row itself is tinted in the conversation's color (set by a rule or by hand).
+        data-color={th.color}
         onClick={(e) => {
           if (handled.current) {
             handled.current = false;
@@ -391,7 +394,12 @@ export const ThreadRow = memo(function ThreadRow({ id, active, posinset, setsize
             : undefined
         }
         onDragEnd={canDrag ? endDrag : undefined}
-        style={dx ? ({ transform: `translateX(${dx}px)`, transition: "none" } as CSSProperties) : undefined}
+        style={
+          {
+            ...(th.color !== undefined ? { "--row-color": FLAG_COLORS[th.color] } : null),
+            ...(dx ? { transform: `translateX(${dx}px)`, transition: "none" } : null),
+          } as CSSProperties
+        }
         {...handlers}
       >
         <Spine ids={th.mailboxIds} colors={ctx.mailboxColors} />

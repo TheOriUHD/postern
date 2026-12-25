@@ -117,6 +117,8 @@ export type Capability =
    *  dueAt; the commands view.empty and message.archive / moveToInbox / move / spam exist. */
   | "listPower"
   | "threadColor"
+  /** Errors, mailbox status and setup help come in the account's language (Accept-Language before sign-in). */
+  | "localizedText"
   /** Search depth (batch 2H): `body:` and `has:pdf|document|spreadsheet|presentation|image`
    *  operators, attachment text in the index, GET /search/top (best matches first). */
   | "searchTop"
@@ -2241,7 +2243,7 @@ export type OutOfOfficeInput = Pick<OutOfOffice, "enabled" | "start" | "end" | "
 
 /** Legacy action names and step types. "match": the rule could not be evaluated (detail says why). */
 export type RuleActivityAction =
-  | "archive" | "markRead" | "flag" | "trash" | "spam" | "addTag" | "move" | "category" | "notify" | "match"
+  | "archive" | "markRead" | "flag" | "trash" | "spam" | "addTag" | "move" | "category" | "notify" | "color" | "match"
   | RuleStepType;
 export type RuleActivityOutcome = "done" | "simulated" | "skipped" | "failed";
 /** POST /api/v1/rules/{id}/apply: the rule's mailbox actions and local steps ran on existing matching mail. */

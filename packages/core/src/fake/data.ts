@@ -77,6 +77,8 @@ export interface ThreadMeta {
   /** Flag colour and due date chosen in Postern (while flagged). */
   flagColor?: FlagColor;
   flagDueAt?: string;
+  /** Row color in the mail list. */
+  color?: FlagColor;
 }
 
 export interface DemoData {

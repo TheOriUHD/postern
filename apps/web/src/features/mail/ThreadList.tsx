@@ -16,6 +16,7 @@ import { formatCount, getLocale, N_, plural, t } from "../../lib/i18n";
 import { openCompose } from "../compose/store";
 import { useMarkAllRead, useThreadActions } from "./actions";
 import { EmptyView } from "./EmptyView";
+import { ColorSubmenu } from "./colorMenu";
 import { dueLabel, FLAG_COLOR_NAMES, FlagSubmenu } from "./flagMenu";
 import { anchoredScrollTop, buildItems, emptyKind, extendSelection, HEADER_HEIGHT, itemIndexOf, pinnedPrefix, revealTarget, rowHeight, rowPositions, rowRange, setSize, toggleSelection, viewTotal, withSearchSections, type ListItem, type ScrollAnchor } from "./listModel";
 import { openRow, openRowKey, rowSummary } from "./rows";
@@ -267,6 +268,7 @@ function BulkBar({ ids, view, loaded, complete }: { ids: ID[]; view: string; loa
             {allStarred ? t("Unstar") : t("Star")}
           </MenuItem>
           <FlagSubmenu ids={ids} actions={actions} />
+          <ColorSubmenu ids={ids} actions={actions} />
           <MenuItem icon={<FolderInput />} right={kMove ? <ShortcutHint keys={kMove} /> : undefined} onSelect={() => ui.set({ picker: { kind: "move", threadIds: ids } })}>
             {t("Move to folder…")}
           </MenuItem>

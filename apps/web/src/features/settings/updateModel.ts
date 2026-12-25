@@ -1,5 +1,6 @@
 import type { HubUpdateStatus } from "@postern/protocol";
-import { t } from "../../lib/i18n";
+import { serverSentence } from "../../lib/errors";
+import { currentLanguage, t } from "../../lib/i18n";
 
 /** What Settings › Admin › Updates shows for a HubUpdateStatus. */
 export interface UpdateView {
@@ -62,12 +63,12 @@ export function updateView(st: HubUpdateStatus, future: (iso: string) => string)
   }
 
   if (st.error && st.failedVersion && st.failedVersion === latest && st.available) {
-    let detail = st.error;
-    if (st.retryAt && st.auto && st.canInstall) detail += " " + t("Trying again {when}.", { when: future(st.retryAt) });
+    let detail = currentLanguage() === "en" ? st.error : (serverSentence(st.error) ?? "");
+    if (st.retryAt && st.auto && st.canInstall) detail = `${detail} ${t("Trying again {when}.", { when: future(st.retryAt) })}`.trim();
     return { ...view, text: t("Updating to version {version} didn't work.", { version: st.failedVersion }), tone: "error", detail };
   }
   if (!latest) {
-    if (st.checkError) return { ...view, text: t("Couldn't check for updates."), tone: "warn", detail: st.checkError };
+    if (st.checkError) return { ...view, text: t("Couldn't check for updates."), tone: "warn", detail: currentLanguage() === "en" ? st.checkError : (serverSentence(st.checkError) ?? undefined) };
     return { ...view, text: t("Not checked yet.") };
   }
   if (!isRelease(st.current)) {
@@ -77,7 +78,8 @@ export function updateView(st: HubUpdateStatus, future: (iso: string) => string)
     const how = st.canInstall ? (st.auto ? t("It installs automatically when your Hub is quiet.") : t("Install it with Update now.")) : t("Update your Hub as described below.");
     return { ...view, text: t("Version {version} is available. {how}", { version: latest, how }) };
   }
-  return { ...view, text: t("Up to date."), tone: "ok", detail: st.checkError ? t("The last check didn't work: {reason}", { reason: st.checkError }) : view.detail };
+  const checkReason = currentLanguage() === "en" ? st.checkError : serverSentence(st.checkError);
+  return { ...view, text: t("Up to date."), tone: "ok", detail: checkReason ? t("The last check didn't work: {reason}", { reason: checkReason }) : view.detail };
 }
 
 /** Channel choices. */

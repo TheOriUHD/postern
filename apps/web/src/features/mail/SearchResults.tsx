@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCollection, useHasCapability } from "../../app/hooks";
 import { useMC } from "../../app/session";
 import { Spinner } from "../../components/ui";
-import { errorText } from "../../lib/errors";
+import { errorText, serverSentence } from "../../lib/errors";
 import { plural, t } from "../../lib/i18n";
 
 /** True when the query has words of its own (operators alone have no relevance to rank by). */
@@ -78,7 +78,7 @@ export function ServerSearchFooter({ state, extra, onRun }: { state: ServerSearc
       .filter((m) => m.status !== "searched")
       .map((m) => {
         const email = mailboxes.get(m.mailboxId)?.email ?? t("A mailbox");
-        return { id: m.mailboxId, text: m.status === "unsupported" ? t("{email} can't be searched on the server.", { email }) : t("{email} couldn't be searched. {reason}", { email, reason: m.error ?? "" }).trim() };
+        return { id: m.mailboxId, text: m.status === "unsupported" ? t("{email} can't be searched on the server.", { email }) : t("{email} couldn't be searched. {reason}", { email, reason: serverSentence(m.error) ?? "" }).trim() };
       });
   }, [state, mailboxes]);
   return (

@@ -9,7 +9,7 @@ import { useEngine, useMC } from "../../app/session";
 import { ui } from "../../app/ui";
 import { cx, Dialog, Spinner } from "../../components/ui";
 import { copyWithToast } from "../../lib/clipboard";
-import { errorText as plainError, readable } from "../../lib/errors";
+import { errorText as plainError, serverSentence } from "../../lib/errors";
 import { GOOGLE_NEEDS_HUB } from "../../lib/hubStatus";
 import { N_, t } from "../../lib/i18n";
 import { BrandSignInButton, GoogleLogo, MicrosoftLogo, ProviderMark, providerInfo, ProviderTiles, type ProviderPick } from "./providers";
@@ -44,8 +44,8 @@ function methodLabel(d: DiscoverResult, m: AuthMethod): string {
 function errorText(e: unknown, isAdmin: boolean): { title: string; body: string; admin?: boolean } {
   if (isHubUnreachableError(e)) return { title: t("Your Hub can't be reached"), body: t("This step needs your Hub. Mail keeps working on this device. Try again once it's back.") };
   if (e instanceof ApiError) {
-    if (e.code === "auth_failed") return { title: t("The sign-in was rejected"), body: readable(e.message) ?? t("Check the password. Many providers need an app password when two-step verification is on.") };
-    if (e.code === "provider_error") return { title: t("The mail server didn't answer"), body: readable(e.message) ?? t("Check the server settings below and try again.") };
+    if (e.code === "auth_failed") return { title: t("The sign-in was rejected"), body: serverSentence(e.message) ?? t("Check the password. Many providers need an app password when two-step verification is on.") };
+    if (e.code === "provider_error") return { title: t("The mail server didn't answer"), body: serverSentence(e.message) ?? t("Check the server settings below and try again.") };
     if (e.code === "not_configured")
       return { title: t("This way of signing in isn't set up on your Hub"), body: isAdmin ? t("Add the Google or Microsoft app details in Settings → Admin, then try again.") : t("Ask the admin of your Hub to set it up, or use an app password instead."), admin: isAdmin };
   }
@@ -277,7 +277,7 @@ export function AddMailboxDialog() {
           return;
         }
         if (s.status === "error") {
-          setDeviceStatus(readable(s.message) ?? t("Microsoft didn't allow access. Start again to get a new code."));
+          setDeviceStatus(serverSentence(s.message) ?? t("Microsoft didn't allow access. Start again to get a new code."));
           return;
         }
       } catch {

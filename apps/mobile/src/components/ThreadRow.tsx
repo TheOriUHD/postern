@@ -1,5 +1,5 @@
 import { displayName, formatFutureDate, formatListDate, isSnoozed, type DateFormatOptions } from "@postern/core";
-import type { AccountSettings, ID, Tag, ThreadSummary } from "@postern/protocol";
+import { FLAG_COLORS, type AccountSettings, type ID, type Tag, type ThreadSummary } from "@postern/protocol";
 import { memo } from "react";
 import { Pressable, StyleSheet, View, type AccessibilityActionEvent } from "react-native";
 
@@ -84,6 +84,8 @@ export const ThreadRow = memo(function ThreadRow({
   const tags = thread.tagIds.length ? thread.tagIds.map((id) => ctx.tags.get(id)).filter((t): t is Tag => !!t) : NO_TAGS;
   const mailboxColors = ctx.showMailboxColors ? thread.mailboxIds.map((id) => ctx.mailboxColors.get(id)).filter((c): c is string => !!c) : NO_COLORS;
   const snoozed = isSnoozed(thread);
+  // A conversation color (rule or by hand) tints the whole row, stronger while selected.
+  const tint = thread.color !== undefined ? `${FLAG_COLORS[thread.color]}${selected || current ? "59" : "33"}` : null;
 
   const a11y = [
     unread ? t("Unread") : null,
@@ -114,7 +116,7 @@ export const ThreadRow = memo(function ThreadRow({
       accessibilityActions={actions}
       onAccessibilityAction={onAction ? (e: AccessibilityActionEvent) => onAction(e.nativeEvent.actionName) : undefined}
       android_ripple={{ color: p.fill }}
-      style={({ pressed }) => [styles.row, { backgroundColor: selected || current ? p.accentSoft : p.background }, pressed && !selecting && { backgroundColor: p.fill }]}
+      style={({ pressed }) => [styles.row, { backgroundColor: tint ?? (selected || current ? p.accentSoft : p.background) }, pressed && !selecting && !tint && { backgroundColor: p.fill }]}
     >
       <View style={styles.lead}>
         {/* Compact rows have no avatar column: the check takes the dot's place, so nothing shifts when selection starts. */}

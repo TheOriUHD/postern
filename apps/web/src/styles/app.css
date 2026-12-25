@@ -431,7 +431,7 @@
 }
 
 .mb-head:hover > .nav-count,
-.mb-head:hover > .health,
+.mb-head:hover > span.health,
 .mb-head:has(> .nav-more.is-open) > .nav-count {
   visibility: hidden;
 }
@@ -521,6 +521,35 @@
 
 .health-warn {
   color: var(--warn);
+}
+
+button.health-btn {
+  position: relative;
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+button.health-warn {
+  background: none;
+  padding: 4px;
+  border-radius: var(--radius-sm);
+}
+
+button.health-warn:hover {
+  background: var(--hover);
+}
+
+button.health-warn svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* A finger-sized target around the small mark. */
+button.health-btn::after {
+  content: "";
+  position: absolute;
+  inset: -8px -4px;
 }
 
 .health-ring {
@@ -4516,4 +4545,127 @@ mark.hl {
   background: var(--raised);
   color: var(--ink-2);
   box-shadow: var(--shadow-pop, 0 4px 16px rgb(0 0 0 / 0.18));
+}
+
+/* ── Conversation colors ("threadColor"): the whole row is tinted, set by a rule or by hand. ──
+ * --tint and --tint-strong are tuned per color so every text stays at 4.5:1 or better, with the
+ * grey texts darkened (lightened in the dark theme) on tinted rows. The open row keeps the solid
+ * accent and shows its color as a band on the right. */
+@media not (forced-colors: active) {
+  .row[data-color] {
+    --tint: 20%;
+    --tint-strong: 30%;
+  }
+  .row[data-color="1"] {
+    --tint: 24%;
+    --tint-strong: 34%;
+  }
+  .row[data-color="2"] {
+    --tint: 30%;
+    --tint-strong: 42%;
+  }
+  .row[data-color="3"] {
+    --tint: 22%;
+    --tint-strong: 32%;
+  }
+  .row[data-color="6"] {
+    --tint: 26%;
+    --tint-strong: 36%;
+  }
+  :root[data-theme="dark"] .row[data-color] {
+    --tint: 28%;
+    --tint-strong: 38%;
+  }
+  :root[data-theme="dark"] .row[data-color="0"] {
+    --tint: 24%;
+    --tint-strong: 34%;
+  }
+  :root[data-theme="dark"] .row[data-color="1"],
+  :root[data-theme="dark"] .row[data-color="3"] {
+    --tint: 22%;
+    --tint-strong: 31%;
+  }
+  :root[data-theme="dark"] .row[data-color="2"] {
+    --tint: 20%;
+    --tint-strong: 28%;
+  }
+  .row[data-color]:not(.is-active) {
+    --muted: #474a53;
+    --faint: #474a53;
+    --danger: #a82a2a;
+    background: color-mix(in oklab, var(--row-color) var(--tint), var(--surface));
+  }
+  :root[data-theme="dark"] .row[data-color]:not(.is-active) {
+    --muted: #c5c7ce;
+    --faint: #c5c7ce;
+    --danger: #ffaaa8;
+  }
+  .row[data-color]:not(.is-active):hover {
+    background: color-mix(in oklab, var(--row-color) var(--tint-strong), var(--surface));
+  }
+  .row[data-color].is-selected:not(.is-active) {
+    background: color-mix(in oklab, var(--row-color) var(--tint-strong), var(--surface));
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+  .row[data-color].is-active {
+    box-shadow: inset -6px 0 0 var(--row-color);
+  }
+}
+
+.color-dot {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--row-color);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+}
+
+.color-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.color-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--hit);
+  padding: 0 10px 0 8px;
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.color-option.is-on {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+.color-option:has(input:focus-visible) {
+  outline: 2px solid var(--focus-color);
+  outline-offset: 1px;
+}
+
+/* The mailbox mark in the sidebar opens a short explanation. */
+.health-pop {
+  max-width: 280px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.health-pop strong {
+  overflow-wrap: anywhere;
+}
+
+.health-pop .btn {
+  align-self: flex-start;
 }

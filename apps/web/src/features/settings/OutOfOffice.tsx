@@ -7,7 +7,7 @@ import { useDateFormat, useSorted } from "../../app/hooks";
 import { useEngine, useMC } from "../../app/session";
 import { Spinner, Switch } from "../../components/ui";
 import { errorText } from "../../lib/errors";
-import { t } from "../../lib/i18n";
+import { currentLanguage, t } from "../../lib/i18n";
 import { canGrant, startGrant } from "../mailboxes/grants";
 import { Empty, HubOffline, LoadError, Page, savedToast, Section, useIsHubOfflineError, useLoad } from "./common";
 import {
@@ -27,7 +27,7 @@ import {
 
 /** The Hub's 400 says "end: The end must be after the start": show the part after the field. */
 function hubMessage(e: unknown): string {
-  if (e instanceof ApiError && e.status === 400) return e.message.replace(/^[a-zA-Z.]+:\s*/, "");
+  if (e instanceof ApiError && e.status === 400 && currentLanguage() === "en") return e.message.replace(/^[a-zA-Z.]+:\s*/, "");
   return errorText(e);
 }
 

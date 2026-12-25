@@ -35,7 +35,7 @@ import { Link, NavLink } from "react-router";
 import { useCollection, useConnection, useEngineStatus, useShortcutKeys, useSingleton, useSorted } from "../../app/hooks";
 import { useSession } from "../../app/session";
 import { setSpace, ui, useMailRoute, viewPath, writeLS, type AnyView } from "../../app/ui";
-import { Avatar, cx, IconButton, Logo, Menu, MenuContent, MenuItem, MenuLabel, MenuSep, MenuTrigger, Tip } from "../../components/ui";
+import { Avatar, cx, IconButton, Logo, Menu, MenuContent, MenuItem, MenuLabel, MenuSep, MenuTrigger, Popover, Tip } from "../../components/ui";
 import { hubStatusText } from "../../lib/hubStatus";
 import { formatCount, plural, t } from "../../lib/i18n";
 import { openCompose } from "../compose/store";
@@ -105,15 +105,12 @@ function RuleQueueLink({ onClick }: { onClick: () => void }) {
   );
 }
 
-function MailboxHealth({ mb }: { mb: Mailbox }) {
-  if (mb.status === "auth_error")
-    return (
-      <Tip label={mb.statusMessage || t("{email} needs you to sign in again.", { email: mb.email })} side="right">
-        <Link to={`/settings/mailboxes?reconnect=${encodeURIComponent(mb.id)}`} className="health health-error no-drag">
-          <CircleAlert aria-hidden /> {t("Reconnect")}
-        </Link>
-      </Tip>
-    );
+/**
+ * The mark next to a mailbox that needs attention. Clicking or tapping it says what is wrong in
+ * plain words and what to do, so nothing has to be guessed from an icon (or found by hovering).
+ */
+function MailboxHealth({ mb, onNavigate }: { mb: Mailbox; onNavigate: () => void }) {
+  const [open, setOpen] = useState(false);
   if (mb.status === "backfilling" || mb.status === "connecting") {
     const pct = Math.round((mb.backfill?.progress ?? 0) * 100);
     return (
@@ -125,17 +122,41 @@ function MailboxHealth({ mb }: { mb: Mailbox }) {
       </span>
     );
   }
-  if (mb.status === "degraded")
-    return (
-      // statusMessage is a full sentence from the Hub: shown as it is.
-      <Tip label={<span className="tooltip-text">{mb.statusMessage || t("Having trouble getting new mail.")}</span>} side="right">
-        <Link to="/settings/mailboxes" className="health health-warn no-drag" aria-label={mb.statusMessage || t("Having trouble getting new mail.")}>
-          <TriangleAlert aria-hidden />
-        </Link>
-      </Tip>
-    );
   if (mb.status === "paused") return <span className="health">{t("Paused")}</span>;
-  return null;
+  if (mb.status !== "auth_error" && mb.status !== "degraded") return null;
+  const auth = mb.status === "auth_error";
+  // statusMessage is a full sentence from the Hub: shown as it is.
+  const problem = mb.statusMessage || (auth ? t("{email} needs you to sign in again.", { email: mb.email }) : t("Having trouble getting new mail."));
+  const go = () => {
+    setOpen(false);
+    onNavigate();
+  };
+  return (
+    <Popover
+      open={open}
+      onOpenChange={setOpen}
+      side="right"
+      className="health-pop"
+      trigger={
+        auth ? (
+          <button type="button" className="health health-error health-btn no-drag" title={problem}>
+            <CircleAlert aria-hidden /> {t("Reconnect")}
+          </button>
+        ) : (
+          <button type="button" className="health health-warn health-btn no-drag" title={problem} aria-label={t("Problem with {email}", { email: mb.email })}>
+            <TriangleAlert aria-hidden />
+          </button>
+        )
+      }
+    >
+      <strong>{mb.email}</strong>
+      <span>{problem}</span>
+      <span className="hint">{auth ? t("New mail only arrives again once you have signed in.") : t("The mailbox page shows more.")}</span>
+      <Link to={auth ? `/settings/mailboxes?reconnect=${encodeURIComponent(mb.id)}` : "/settings/mailboxes"} className="btn btn-sm btn-primary" onClick={go}>
+        {auth ? t("Sign in again") : t("Open mailbox")}
+      </Link>
+    </Popover>
+  );
 }
 
 const ROLE_ICON: Partial<Record<Folder["role"], ReactNode>> = {
@@ -179,7 +200,7 @@ const MailboxSection = memo(function MailboxSection({ mb, folders, inboxUnread, 
           <span className="mb-tab" />
           <span className="mb-email">{mb.email}</span>
         </Link>
-        <MailboxHealth mb={mb} />
+        <MailboxHealth mb={mb} onNavigate={onNavigate} />
         {inboxUnread > 0 && mb.status === "live" && <CountBadge count={{ kind: "unread", n: inboxUnread }} />}
       </MailboxRow>
       {open && (

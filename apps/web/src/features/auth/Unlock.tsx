@@ -3,6 +3,7 @@ import { Lock } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { desktop } from "../../app/client";
 import { useMC, useSession } from "../../app/session";
+import { errorText } from "../../lib/errors";
 import { ui } from "../../app/ui";
 import { openExternal } from "../../app/client";
 import { usePlusStatus } from "../plus/PlusAccount";
@@ -99,7 +100,7 @@ export function UnlockGate() {
   const unlockViaEngine = async () => {
     if (desktop?.unlockAccount) {
       const r = await desktop.unlockAccount(pw);
-      if (!r.ok) throw new Error(r.code === "wrong_password" || r.status === 403 ? t("That password doesn't unlock your data.") : r.message);
+      if (!r.ok) throw new Error(r.code === "wrong_password" || r.status === 403 ? t("That password doesn't unlock your data.") : errorText(r.message));
       return;
     }
     await mc.api.request("POST", "/engine/unlock", { body: { password: pw } });
@@ -129,7 +130,7 @@ export function UnlockGate() {
       mc.sync.markUnlocked();
     } catch (e) {
       if (e instanceof WrongKeyError || (e instanceof ApiError && e.status === 403)) setError(wrongPassword());
-      else if (e instanceof ApiError) setError(e.isNetwork ? t("Couldn't reach your Hub. Check your connection and try again.") : e.message);
+      else if (e instanceof ApiError) setError(e.isNetwork ? t("Couldn't reach your Hub. Check your connection and try again.") : errorText(e));
       else setError(e instanceof Error && e.message && !/key|decrypt|cipher/i.test(e.message) ? e.message : wrongPassword());
     } finally {
       setBusy(false);

@@ -101,6 +101,11 @@ export function overlayFor(cmd: Command, store: EntityStore): Overlay | null {
         else if (cmd.dueAt !== undefined) next.flagDueAt = cmd.dueAt;
         return next;
       });
+    case "thread.color":
+      return T(cmd.threadIds, (t) => {
+        const { color: _old, ...rest } = t;
+        return cmd.color === null ? rest : { ...rest, color: cmd.color };
+      });
     case "thread.archive":
       return T(cmd.threadIds, (t) => {
         const archive = foldersByRole(store, t.mailboxIds, "archive");
@@ -372,6 +377,11 @@ export function inverseOf(cmd: Command, store: EntityStore): CommandInput[] | nu
       }
       const changed = threads(cmd.threadIds).filter((t) => t.flagged !== cmd.flagged);
       return nonEmpty([{ type: "thread.flag", threadIds: ids(changed), flagged: !cmd.flagged }]);
+    }
+    case "thread.color": {
+      // Each conversation gets back exactly the color it had (or none).
+      const changed = threads(cmd.threadIds).filter((t) => (t.color ?? null) !== cmd.color);
+      return [...groupBy(changed, (t) => String(t.color ?? ""))].map(([, group]) => ({ type: "thread.color" as const, threadIds: ids(group), color: group[0]!.color ?? null }));
     }
     case "thread.archive":
       return nonEmpty([{ type: "thread.moveToInbox", threadIds: ids(threads(cmd.threadIds).filter((t) => t.inInbox)) }]);
@@ -783,6 +793,8 @@ export class Commands {
   /** Flag with a colour and/or a due date (Hubs with "listPower"); `dueAt: null` takes the due date away. */
   flagWith = (threadIds: ID[], opts: { color?: FlagColor; dueAt?: ISODate | null }) =>
     this.outbox.enqueue({ type: "thread.flag", threadIds, flagged: true, ...(opts.color !== undefined ? { color: opts.color } : {}), ...(opts.dueAt !== undefined ? { dueAt: opts.dueAt } : {}) });
+  /** Row color in the mail list (Hubs with "threadColor"); null takes it off. */
+  color = (threadIds: ID[], color: FlagColor | null) => this.outbox.enqueue({ type: "thread.color", threadIds, color });
   archive = (threadIds: ID[]) => this.outbox.enqueue({ type: "thread.archive", threadIds });
   moveToInbox = (threadIds: ID[]) => this.outbox.enqueue({ type: "thread.moveToInbox", threadIds });
   trash = (threadIds: ID[]) => this.outbox.enqueue({ type: "thread.trash", threadIds });

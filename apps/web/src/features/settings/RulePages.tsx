@@ -10,7 +10,7 @@ import { useEngine, useMC } from "../../app/session";
 import { canGrant, startGrant } from "../mailboxes/grants";
 import { useConfirm } from "../../components/confirm";
 import { cx, Dialog, Segmented, Spinner, Switch } from "../../components/ui";
-import { errorText } from "../../lib/errors";
+import { errorText, serverSentence } from "../../lib/errors";
 import { formatCount, inSentence, N_, plural, t } from "../../lib/i18n";
 import { Empty, HubOffline, LoadError, Page, Row, savedToast, Section, useIsHubOfflineError, useLoad, useReloadWhenHubBack, type Load } from "./common";
 import { activitySummary, activityTriggerLabel, isNotImplemented, notRunLabel, notRunOnFolder, OUTCOME_LABEL, parseFieldError, runResultText, undoFailure } from "./ruleModel";
@@ -523,7 +523,7 @@ function QueueRow({ o, onChanged, onRecipients, confirm }: { o: RuleOutboundItem
         </ol>
         {(o.errorClass || o.error) && open && (
           <div className={cx("rp-detail", o.status === "needs_attention" && "tone-error")}>
-            {o.errorClass ? t(ERROR_LABEL[o.errorClass]) : null} {o.error && o.error !== (o.errorClass ? t(ERROR_LABEL[o.errorClass]) : "") ? o.error : null}
+            {o.errorClass ? t(ERROR_LABEL[o.errorClass]) : null} {o.error && o.error !== (o.errorClass ? t(ERROR_LABEL[o.errorClass]) : "") ? serverSentence(o.error) : null}
           </div>
         )}
         {o.errorClass === "auth" && open && (
@@ -855,7 +855,7 @@ function ChannelCard({ kind, channels, onSaved }: { kind: AlertChannelKind; chan
     try {
       const r = await mc.api.alerts.test(kind);
       if (r.ok) toast(t("Test sent to {name}. Check that it arrived.", { name: CHANNEL_NAME[kind] }));
-      else toast.error(t("The test didn't arrive. {reason}", { reason: r.error ?? "" }));
+      else toast.error(t("The test didn't arrive. {reason}", { reason: serverSentence(r.error) ?? "" }));
     } catch (e) {
       toast.error(t("The test didn't arrive. {reason}", { reason: errorText(e) }));
     } finally {

@@ -72,6 +72,7 @@ export function validateRuleFields(r: Partial<Rule>): string | null {
   const steps = r.steps ?? [];
   if (steps.length > 10) return "steps: Use at most 10 steps";
   const a = r.actions ?? {};
+  if (a.color !== undefined && !(Number.isInteger(a.color) && a.color >= 0 && a.color <= 6)) return "actions.color: Pick a color";
   let terminals = a.archive || a.trash || a.spam || a.moveToFolderId ? 1 : 0;
   for (let i = 0; i < steps.length; i++) {
     const st = steps[i]!;
@@ -173,6 +174,7 @@ function legacyActions(r: Pick<Rule, "actions">, folderName: (id: ID) => string)
   const out: Array<{ action: RuleActivityAction; summary: string }> = [];
   if (a.markRead) out.push({ action: "markRead", summary: "Mark as read" });
   if (a.flag) out.push({ action: "flag", summary: "Star" });
+  if (a.color !== undefined) out.push({ action: "color" as RuleActivityAction, summary: `Color ${["red", "orange", "yellow", "green", "blue", "purple", "gray"][a.color]}` });
   for (const _ of a.addTagIds ?? []) out.push({ action: "addTag", summary: "Add a tag" });
   if (a.category) out.push({ action: "category", summary: `Put in ${a.category}` });
   if (a.notify) out.push({ action: "notify", summary: a.notify === "always" ? "Always notify" : "Never notify" });
@@ -476,7 +478,7 @@ export class FakeRules {
           outcome = "skipped";
           detail = "Arrived during quiet hours";
         }
-        const reversible = outcome === "done" && ["archive", "markRead", "flag", "addTag", "move", "trash", "capture"].includes(a.action);
+        const reversible = outcome === "done" && ["archive", "markRead", "flag", "color", "addTag", "move", "trash", "capture"].includes(a.action as string);
         entries.push({
           id: `rac_${(1e9 - i * 10 - k).toString(36)}`,
           ruleId: r.id,

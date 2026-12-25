@@ -4,6 +4,7 @@ import {
   RULE_SENDING_STEPS,
   RULE_TERMINAL_STEPS,
   QUICK_STEP_ICONS,
+  type FlagColor,
   type ID,
   type QuickStepIcon,
   type QuickStepOptions,
@@ -19,7 +20,8 @@ import {
   type RuleStepType,
   type RuleTestRequest,
 } from "@postern/protocol";
-import { readable } from "../../lib/errors";
+import { FLAG_COLOR_NAMES } from "../../lib/colorNames";
+import { readable, serverSentence } from "../../lib/errors";
 import { currentLanguage, getLocale, N_, plural, t } from "../../lib/i18n";
 
 /**
@@ -39,6 +41,7 @@ export type LegacyAction =
   | { type: "archive" }
   | { type: "markRead" }
   | { type: "flag" }
+  | { type: "color"; color: FlagColor }
   | { type: "trash" }
   | { type: "spam" }
   | { type: "addTag"; tagId: ID }
@@ -81,7 +84,7 @@ export interface RuleDraft {
   quickStep: QuickStepOptions;
 }
 
-const LEGACY_TYPES: readonly LegacyType[] = ["archive", "markRead", "flag", "trash", "spam", "addTag", "move", "category", "notify"];
+const LEGACY_TYPES: readonly LegacyType[] = ["archive", "markRead", "flag", "color", "trash", "spam", "addTag", "move", "category", "notify"];
 export const isLegacy = (a: ThenAction): a is LegacyAction => (LEGACY_TYPES as readonly string[]).includes(a.type);
 export const isStep = (a: ThenAction): a is RuleStep => !isLegacy(a);
 
@@ -127,6 +130,7 @@ function legacyItems(a: RuleActions): ThenItem[] {
   if (a.spam) out.push({ type: "spam" });
   if (a.markRead) out.push({ type: "markRead" });
   if (a.flag) out.push({ type: "flag" });
+  if (a.color !== undefined && a.color !== null) out.push({ type: "color", color: a.color });
   for (const tagId of a.addTagIds ?? []) out.push({ type: "addTag", tagId });
   if (a.category) out.push({ type: "category", category: a.category });
   if (a.notify) out.push({ type: "notify", notify: a.notify });
@@ -143,6 +147,9 @@ export function actionsFromDraft(d: Pick<RuleDraft, "then">): RuleActions {
         break;
       case "move":
         if (x.folderId) a.moveToFolderId = x.folderId;
+        break;
+      case "color":
+        a.color = x.color;
         break;
       case "category":
         a.category = x.category;
@@ -306,6 +313,7 @@ export const THEN_TYPES: readonly ThenType[] = [
   "markUnread",
   "flag",
   "unflag",
+  "color",
   "addTag",
   "category",
   "notify",
@@ -324,6 +332,8 @@ export function defaultAction(type: ThenType, ctx: { tagId?: ID; folderId?: ID }
       return { type, folderId: ctx.folderId ?? "" };
     case "category":
       return { type, category: "notifications" };
+    case "color":
+      return { type, color: 0 };
     case "notify":
       return { type, notify: "always" };
     case "redirect":
@@ -527,7 +537,7 @@ export function parseFieldError(e: unknown): { path: string; message: string } |
   if (!(e instanceof ApiError) || e.status !== 400) return null;
   const m = /^([a-zA-Z]+(?:\.[a-zA-Z0-9_]+)*):\s*(.+)$/s.exec(e.message.trim());
   if (!m) return null;
-  return { path: m[1]!, message: readable(m[2]) ?? t("Check this field.") };
+  return { path: m[1]!, message: serverSentence(m[2]) ?? t("Check this field.") };
 }
 
 /**
@@ -723,6 +733,7 @@ const THEN_LABEL: Record<ThenType, string> = {
   markUnread: N_("Mark as unread"),
   flag: N_("Star"),
   unflag: N_("Remove star"),
+  color: N_("Color the mail"),
   addTag: N_("Tag"),
   category: N_("Inbox tab"),
   notify: N_("Notify me"),
@@ -745,6 +756,7 @@ const THEN_HINT: Partial<Record<ThenType, string>> = {
   notifyMessage: N_("A notification with your own text."),
   notify: N_("Always or never notify for this mail."),
   category: N_("Put it in an Inbox tab."),
+  color: N_("Color its row in the mail list."),
 };
 export const thenHint = (type: ThenType): string | undefined => (THEN_HINT[type] ? t(THEN_HINT[type]) : undefined);
 
@@ -836,6 +848,11 @@ export function activitySummary(summary: string): string {
     ["Add tag ", (tag) => t("Add tag {tag}", { tag })],
     ["Set category ", (category) => t("Set category {category}", { category })],
   ];
+  const color = /^Color (\w+)$/.exec(summary);
+  if (color) {
+    const name = FLAG_COLOR_NAMES.find((n) => n.toLowerCase() === color[1]);
+    if (name) return t("Color the mail: {color}", { color: t(name) });
+  }
   for (const [prefix, say] of withTail) if (summary.startsWith(prefix)) return say(summary.slice(prefix.length));
   return t(FIXED_SUMMARIES[summary as keyof typeof FIXED_SUMMARIES] ?? summary);
 }

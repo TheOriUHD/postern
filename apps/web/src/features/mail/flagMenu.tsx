@@ -9,12 +9,12 @@ import { useHasCapability } from "../../app/hooks";
 import { useMC } from "../../app/session";
 import { ui } from "../../app/ui";
 import { MenuItem, MenuSep, MenuSub, MenuSubContent, MenuSubTrigger } from "../../components/ui";
+import { FLAG_COLOR_NAMES } from "../../lib/colorNames";
 import { getLocale, N_, t } from "../../lib/i18n";
 import type { ThreadActions } from "./actions";
 import { rowSummary } from "./rows";
 
-/** Flag colour names in FlagColor order (Apple Mail's). */
-export const FLAG_COLOR_NAMES = [N_("Red"), N_("Orange"), N_("Yellow"), N_("Green"), N_("Blue"), N_("Purple"), N_("Gray")] as const;
+export { FLAG_COLOR_NAMES };
 
 /** Due-date presets at 17:00: today (while it's still before then), tomorrow, Friday of this week, Friday of next week. */
 export function duePresets(now: Date = new Date()): Array<{ id: "today" | "tomorrow" | "thisWeek" | "nextWeek"; label: string; date: Date }> {

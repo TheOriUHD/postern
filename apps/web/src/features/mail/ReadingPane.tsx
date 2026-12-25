@@ -57,6 +57,7 @@ import { useThreadActions } from "./actions";
 import { AttachmentList } from "./Attachments";
 import { refocusMail } from "./focus";
 import { InviteCard } from "./InviteCard";
+import { ColorSubmenu } from "./colorMenu";
 import { FlagSubmenu } from "./flagMenu";
 import { tagChipStyle } from "./ThreadRow";
 import { QuickStepsToolbar } from "./QuickSteps";
@@ -793,6 +794,7 @@ function ThreadToolbar({ thread }: { thread: ThreadSummary }) {
             {t("Mark as unread")}
           </MenuItem>
           <FlagSubmenu ids={ids} actions={actions} />
+          <ColorSubmenu ids={ids} actions={actions} />
           <MenuItem icon={<Pin />} right={k.pin ? <Keys keys={k.pin} /> : undefined} onSelect={() => actions.pin(ids)}>
             {thread.pinned ? t("Unpin") : t("Pin to the top of the Inbox")}
           </MenuItem>

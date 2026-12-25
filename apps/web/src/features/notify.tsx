@@ -8,7 +8,7 @@ import { useCollection, useSingleton } from "../app/hooks";
 import { useMC } from "../app/session";
 import { isLocalView, ShellHosted, toggleSidebar, ui, useMailRoute } from "../app/ui";
 import { Dialog } from "../components/ui";
-import { errorText, readable } from "../lib/errors";
+import { errorText, serverSentence } from "../lib/errors";
 import { formatCount, N_, t } from "../lib/i18n";
 import { notificationSound, notificationTag, notifyChannel, windowTitle } from "../lib/notifyRules";
 import { playSound } from "../lib/sounds";
@@ -22,6 +22,7 @@ const VERB: Record<string, string> = {
   "thread.trash": N_("move that to Trash"),
   "thread.markRead": N_("change the read status"),
   "thread.flag": N_("star that"),
+  "thread.color": N_("color that"),
   "thread.move": N_("move that"),
   "thread.snooze": N_("snooze that"),
   "thread.followUp": N_("set the follow-up"),
@@ -193,7 +194,7 @@ export function useAppNotifications(byId: Map<string, () => void>, enabled = tru
   useEffect(() => {
     if (!enabled) return;
     return mc.outbox.events.on("failed", ({ command, error }) => {
-      const reason = readable(error.message) ?? t("Try again in a moment.");
+      const reason = serverSentence(error.message) ?? t("Try again in a moment.");
       toast.error(t("Couldn't {verb}, so it was put back. {reason}", { verb: t(VERB[command.type] ?? N_("save that change")), reason }));
     });
   }, [mc, enabled]);
@@ -213,7 +214,7 @@ export function useAppNotifications(byId: Map<string, () => void>, enabled = tru
           toast(t("Sent"), { description: o.subject || undefined, duration: 2500, id: `sent-${o.id}` });
         } else if (o.status === "failed") {
           toast.error(o.subject ? t("Couldn't send “{subject}”", { subject: o.subject }) : t("Couldn't send your message"), {
-            description: readable(o.error) ?? t("It's still in your drafts. Open it to check the addresses and send again."),
+            description: serverSentence(o.error) ?? t("It's still in your drafts. Open it to check the addresses and send again."),
             action: {
               label: t("Edit"),
               onClick: () => {

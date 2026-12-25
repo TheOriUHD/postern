@@ -1,3 +1,4 @@
+import { serverSentence } from "../../lib/errors";
 import type { CalendarInvite, InviteActionResult, InviteConflicts } from "@postern/protocol";
 import { getLocale, N_, plural, t } from "../../lib/i18n";
 import { fromLocalInput, toLocalInput } from "../settings/outOfOfficeModel";
@@ -82,7 +83,7 @@ export function conflictLine(c: InviteConflicts | null, hour12?: boolean): { ton
   if (!c) return null;
   if (c.calendar === "unsupported") return null;
   if (c.calendar === "not_connected") return { tone: "connect", text: t("Connect your calendar to see conflicts.") };
-  if (c.error) return { tone: "error", text: t("Your calendar couldn't be read. {reason}", { reason: c.error }) };
+  if (c.error) return { tone: "error", text: t("Your calendar couldn't be read. {reason}", { reason: serverSentence(c.error) ?? "" }).trim() };
   if (!c.conflicts.length) return { tone: "free", text: t("No conflicts") };
   const list = c.conflicts.map((x) => `${x.summary || t("Busy")} ${timeRange(x.start, x.end, x.allDay, hour12)}`).join(", ");
   return { tone: "busy", text: t("Conflicts with: {events}", { events: list }) };

@@ -140,7 +140,10 @@ const WRITE_BEHIND = [/^\/settings$/, /^\/identities/, /^\/spaces/, /^\/tags/, /
 /** The demo has no List-Id: a subscription is its sender, as on the Hub for lists without one. */
 const subscriptionKey = (m: Message) => "from:" + m.from.email.toLowerCase();
 
-const HUB_OWNED_COMMANDS = new Set<Command["type"]>(["thread.snooze", "thread.pin", "thread.mute", "thread.notifyReplies", "thread.followUp", "sender.vip", "sender.block", "sender.allowImages", "sender.screen"]);
+/** The words the Hub writes into the activity log for a row color. */
+const COLOR_WORDS = ["red", "orange", "yellow", "green", "blue", "purple", "gray"] as const;
+
+const HUB_OWNED_COMMANDS = new Set<Command["type"]>(["thread.snooze", "thread.pin", "thread.mute", "thread.notifyReplies", "thread.followUp", "thread.color", "sender.vip", "sender.block", "sender.allowImages", "sender.screen"]);
 
 class HttpError extends Error {
   constructor(
@@ -325,6 +328,7 @@ export class FakeHub {
         "attachmentList",
         "viewMarkAllRead",
         "listPower",
+        "threadColor",
         "sendAndArchive",
         "readReceipts",
         "templateAttachments",
@@ -1079,6 +1083,7 @@ export class FakeHub {
       if (s.flagged && meta.flagColor !== undefined) s.flagColor = meta.flagColor;
       if (s.flagged && meta.flagDueAt) s.flagDueAt = meta.flagDueAt;
     }
+    if (meta.color !== undefined && this.hub.capabilities.includes("threadColor")) s.color = meta.color;
     const sent = msgs.filter((m) => !m.isDraft && m.folderIds.some((f) => this.folders.get(f)?.role === "sent"));
     const mine = sent.reduce<Message | undefined>((a, m) => (!a || m.date >= a.date ? m : a), undefined);
     if (mine && !this.older) {
@@ -1728,6 +1733,13 @@ export class FakeHub {
           else delete m.snoozedUntil;
         });
         if (!cmd.until) forThreads(cmd.threadIds, (m) => ({ ...m, folderIds: this.moveToInboxFolders(m) }));
+        touched = cmd.threadIds;
+        break;
+      case "thread.color":
+        metaPatch(cmd.threadIds, (m) => {
+          if (cmd.color === null) delete m.color;
+          else m.color = cmd.color;
+        });
         touched = cmd.threadIds;
         break;
       case "thread.pin":
@@ -2456,6 +2468,7 @@ export class FakeHub {
     const summaries: Array<{ action: RuleActivity["action"]; summary: string }> = [];
     if (a.markRead) cmds.push({ type: "thread.markRead", read: true }), summaries.push({ action: "markRead", summary: "Mark as read" });
     if (a.flag) cmds.push({ type: "thread.flag", flagged: true }), summaries.push({ action: "flag", summary: "Flag" });
+    if (a.color !== undefined) cmds.push({ type: "thread.color", color: a.color }), summaries.push({ action: "color" as RuleActivity["action"], summary: `Color ${COLOR_WORDS[a.color]}` });
     for (const tagId of a.addTagIds ?? []) cmds.push({ type: "thread.tag", tagId, add: true }), summaries.push({ action: "addTag", summary: `Add tag ${this.tags.get(tagId)?.name ?? tagId}` });
     for (const st of rule.steps ?? []) {
       if (st.type === "markUnread") cmds.push({ type: "thread.markRead", read: false }), summaries.push({ action: "markUnread", summary: "Mark as unread" });

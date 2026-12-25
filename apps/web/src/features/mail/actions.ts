@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useCollection, useHasCapability, useSettings } from "../../app/hooks";
 import { useMC } from "../../app/session";
 import { clearSelection, ui, useMailRoute } from "../../app/ui";
+import { FLAG_COLOR_NAMES } from "../../lib/colorNames";
 import { errorText } from "../../lib/errors";
 import { N_, plural, t } from "../../lib/i18n";
 import { dropUndo, pushUndo } from "../../lib/undo";
@@ -261,6 +262,23 @@ export function useThreadActions() {
         if (!threadIds.length) return;
         const h = mc.commands.flagWith(threadIds, opts);
         done(label, [h]);
+      },
+      /** Tint conversations in the list ("threadColor"); null takes the color off. */
+      colorWith: (ids: ID[], color: FlagColor | null) => {
+        const threadIds = splitRows(mc.store, ids).threadIds;
+        if (!threadIds.length) return;
+        const h = mc.commands.color(threadIds, color);
+        // Message lists (conversations off): their rows are read again from the Hub, show it at once.
+        const rows = ui.get().listIds.filter((k) => {
+          const r = mc.store.get("messageRow", k);
+          return r && threadIds.includes(r.id);
+        });
+        if (rows.length)
+          patchRows(rows, (row) => {
+            const { color: _old, ...rest } = row;
+            return color === null ? rest : { ...rest, color };
+          });
+        done(color === null ? t("Color removed") : t("Colored {color}", { color: t(FLAG_COLOR_NAMES[color]!) }), [h]);
       },
       pin: (raw: ID[], pinned?: boolean) => {
         const ids = splitRows(mc.store, raw).threadIds;

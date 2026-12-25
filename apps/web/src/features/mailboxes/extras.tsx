@@ -7,7 +7,7 @@ import { useCollection, useHasCapability } from "../../app/hooks";
 import { useEngine, useMC } from "../../app/session";
 import { startGrant } from "./grants";
 import { Dialog, Spinner } from "../../components/ui";
-import { errorText } from "../../lib/errors";
+import { errorText, serverSentence } from "../../lib/errors";
 import { getLocale, N_, plural, t } from "../../lib/i18n";
 
 /**
@@ -80,7 +80,7 @@ export function MoreAccess({ mb }: { mb: Mailbox }) {
                 <div className="more-access-desc">
                   {plural(mb.contacts.count, "{n} contact", "{n} contacts")}
                   {mb.contacts.syncedAt ? ` · ${t("synced {when}", { when: formatRelative(mb.contacts.syncedAt, { locale: getLocale() }) })}` : ""}
-                  {mb.contacts.error ? ` · ${mb.contacts.error}` : ""}
+                  {mb.contacts.error ? ` · ${serverSentence(mb.contacts.error) ?? t("Contacts couldn't be synced.")}` : ""}
                 </div>
               )}
             </div>

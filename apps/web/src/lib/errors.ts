@@ -1,5 +1,5 @@
 import { ApiError, isHubUnreachableError } from "@postern/core";
-import { t } from "./i18n";
+import { currentLanguage, t } from "./i18n";
 
 /**
  * One place that turns an error into words for a person: what happened and what to do next.
@@ -33,10 +33,11 @@ export function errorText(e: unknown, fallback?: string): string {
     }
     if (e.status === 429) return t("Too many tries. Wait a minute, then try again.");
     if (e.status >= 500 || e.code === "internal") return t("Something went wrong on your Hub. Try again in a moment.");
-    return readable(e.message) ?? generic;
+    return serverSentence(e.message) ?? generic;
   }
+  // Errors made in this app carry text that is already in the person's language.
   if (e instanceof Error) return readable(e.message) ?? generic;
-  return typeof e === "string" ? (readable(e) ?? generic) : generic;
+  return typeof e === "string" ? (serverSentence(e) ?? generic) : generic;
 }
 
 const TECHNICAL = /failed to fetch|load failed|networkerror|request failed|^http \d|^\w*error\b|^typeerror|unexpected token|is not a function|undefined|null\b|[{}<>]|\b[45]\d\d\b|^\w+_\w+$|i\/o timeout|econn|dial tcp|^imap:|^smtp:/i;
@@ -47,6 +48,28 @@ export function readable(message: string | null | undefined): string | null {
   if (!m || m.length > 220 || TECHNICAL.test(m)) return null;
   const s = m.charAt(0).toUpperCase() + m.slice(1);
   return /[.!?…]$/.test(s) ? s : `${s}.`;
+}
+
+let hubTranslates = false;
+
+/** Whether the Hub writes in the person's language (capability "localizedText"). */
+export function setHubTranslates(on: boolean): void {
+  hubTranslates = on;
+}
+
+/**
+ * Words that came from the Hub or a mail provider. A Hub that doesn't translate writes English, so
+ * another language shows them only when the app has a translation; otherwise null, and the caller
+ * says it in its own words.
+ */
+export function serverSentence(message: string | null | undefined): string | null {
+  const m = readable(message);
+  if (!m || currentLanguage() === "en") return m;
+  for (const key of [(message ?? "").trim(), m]) {
+    const translated = t(key);
+    if (translated !== key) return translated;
+  }
+  return hubTranslates ? m : null;
 }
 
 /** True when a lazy-loaded part of the app could not be fetched (usually: the app was updated). */

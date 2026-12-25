@@ -13,6 +13,7 @@ import { PairingApprovals } from "../features/notify";
 import { AppCommands } from "../features/palette/CommandPalette";
 import { SettingsLayout } from "../features/settings/SettingsLayout";
 import { errorText, readable } from "../lib/errors";
+import { setHubTranslates } from "../lib/errors";
 import { plural, saveLanguage, setLanguage, t } from "../lib/i18n";
 import { useApplyAppearance } from "../lib/theme";
 import { desktop, type Boot } from "./client";
@@ -214,6 +215,8 @@ function Authed({ children }: { children: ReactNode }) {
 }
 
 function Appearance() {
+  const hub = useSingleton("hub");
+  useEffect(() => setHubTranslates(!!hub?.capabilities.includes("localizedText")), [hub]);
   const s = useSettings();
   // Until the account's settings are loaded, keep the look that was set before first paint.
   const loaded = !!useSingleton("user");

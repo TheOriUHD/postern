@@ -2,8 +2,9 @@ import type { ID, Rule, RuleCondition, RuleConditionKind, RuleSettings, RuleTest
 import { ArrowDown, ArrowUp, ChevronDown, CircleAlert, FlaskConical, Plus, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { useDateFormat, useSorted } from "../../app/hooks";
+import { useDateFormat, useHasCapability, useSorted } from "../../app/hooks";
 import { isMac } from "../../lib/shortcuts";
+import { ColorChoice } from "../mail/colorMenu";
 import { QUICK_STEP_ICON, QUICK_STEP_ICON_LABEL } from "../mail/quickStepIcons";
 import { useMC } from "../../app/session";
 import { cx, Dialog, Menu, MenuContent, MenuItem, MenuLabel, MenuSep, MenuTrigger, Segmented, Spinner, Switch } from "../../components/ui";
@@ -59,7 +60,7 @@ import {
 
 const ADD_GROUPS: Array<{ label: string; types: ThenType[] }> = [
   { label: N_("Move or remove"), types: ["archive", "move", "copy", "spam", "delete", "capture"] },
-  { label: N_("Mark"), types: ["markRead", "markUnread", "flag", "unflag", "addTag", "category"] },
+  { label: N_("Mark"), types: ["markRead", "markUnread", "flag", "unflag", "color", "addTag", "category"] },
   { label: N_("Tell me or another service"), types: ["notify", "notifyMessage", "webhook"] },
   { label: N_("Send mail"), types: ["redirect", "forward", "reply"] },
 ];
@@ -371,6 +372,9 @@ function ThenRow({
         </select>
       );
       break;
+    case "color":
+      extra = <ColorChoice label={t("Color")} value={a.color} onChange={(color) => onChange({ ...a, color })} />;
+      break;
     case "notify":
       controls = (
         <select className="select select-sm rb-grow" aria-label={t("Notify me")} value={a.notify} onChange={(e) => onChange({ ...a, notify: e.target.value as "always" | "never" })}>
@@ -490,6 +494,7 @@ function ThenRow({
 
 function AddStepMenu({ draft, onAdd }: { draft: RuleDraft; onAdd: (type: ThenType) => void }) {
   const terminal = terminalItem(draft);
+  const colors = useHasCapability("threadColor");
   return (
     <Menu>
       <MenuTrigger asChild>
@@ -499,7 +504,7 @@ function AddStepMenu({ draft, onAdd }: { draft: RuleDraft; onAdd: (type: ThenTyp
       </MenuTrigger>
       <MenuContent className="rb-menu">
         {ADD_GROUPS.map((g, gi) => {
-          const types = g.types.filter((ty) => cannotAdd(draft, ty) !== "already");
+          const types = g.types.filter((ty) => cannotAdd(draft, ty) !== "already" && (ty !== "color" || colors));
           if (!types.length) return null;
           return (
             <div key={g.label}>
