@@ -13,6 +13,7 @@ import (
 
 	"postern/hub/internal/mail/mailapi"
 	"postern/hub/internal/mail/mailmime"
+	"postern/hub/internal/mail/phish"
 	"postern/hub/internal/provider"
 	"postern/hub/internal/store"
 )
@@ -538,6 +539,8 @@ type msgRow struct {
 	// Loaded separately.
 	FolderIDs []string
 	TagIDs    []string
+	// mark is loaded where the message is shown to a client (addMarks).
+	mark *markRow
 	// CopyMailboxes: mailboxes of every copy merged into this
 	// representative by dedupe (nil for plain rows).
 	CopyMailboxes []string
@@ -599,6 +602,30 @@ func (m *msgRow) effectiveCategory() string {
 }
 
 func (m *msgRow) from() mailapi.Address { return mailapi.Address{Name: m.FromName, Email: m.FromEmail} }
+
+// risk is how likely a received message is fake: the Hub's checks, an AI
+// model's answer and the user's word, the last two from its mark (nil = none).
+func (m *msgRow) risk(mk *markRow) string {
+	if m.Outgoing || m.Draft {
+		return ""
+	}
+	if mk == nil {
+		return phish.Risk(m.Warnings)
+	}
+	return phish.Verdict(m.Warnings, mk.AICheck, mk.MarkedSafe)
+}
+
+// addMarks loads the marks msgRow.api needs.
+func (s *Service) addMarks(ctx context.Context, q querier, userID string, msgs []*msgRow) error {
+	marks, err := s.loadMarks(ctx, q, userID, markKeysOf(msgs))
+	if err != nil {
+		return err
+	}
+	for _, m := range msgs {
+		m.mark = marks[markKey(m)]
+	}
+	return nil
+}
 
 func (m *msgRow) ref() provider.MessageRef {
 	return provider.MessageRef{RemoteID: m.RemoteID, FolderRemoteID: m.FolderRemoteID}
@@ -799,6 +826,12 @@ func (m *msgRow) api(atts []mailapi.Attachment) mailapi.Message {
 	if out.Date == "" {
 		out.Date = m.ReceivedAt
 	}
+	if !m.Outgoing && !m.Draft {
+		out.Risk, out.SenderDomain = m.risk(m.mark), phish.SenderDomain(out.From)
+		if m.mark != nil {
+			out.AICheck, out.MarkedSafe = m.mark.AICheck, m.mark.MarkedSafe
+		}
+	}
 	if m.Invite != nil {
 		inv := *m.Invite
 		if m.InviteStatus != "" {
@@ -827,7 +860,7 @@ const threadCols = `t.id, t.subject, t.snippet, t.participants, t.last_from, t.m
 	t.draft_count, t.last_message_at, t.sort_key, t.mailbox_ids, t.folder_ids, t.tag_ids, t.flagged,
 	t.has_attachments, t.in_inbox, t.pinned, t.muted, t.snoozed_until, t.follow_up_at, t.category, t.is_vip, t.screened, t.bumped_at,
 	t.in_sent, t.in_trash, t.in_spam, t.in_archive, t.in_all, t.follow_up_set_at, t.notify_replies,
-	t.flag_color, t.flag_due_at, t.size, t.sent_at, t.sent_message_id, t.sent_snippet, t.thread_color`
+	t.flag_color, t.flag_due_at, t.size, t.sent_at, t.sent_message_id, t.sent_snippet, t.thread_color, t.risk`
 
 func scanThread(sc scanner) (*threadRow, error) {
 	var t threadRow
@@ -838,7 +871,7 @@ func scanThread(sc scanner) (*threadRow, error) {
 		&t.LastMessageAt, &t.SortKey, &mbx, &fld, &tags, &t.Flagged, &t.HasAttachments, &t.InInbox, &t.Pinned,
 		&t.Muted, &snoozed, &follow, &t.Category, &t.IsVIP, &t.Screened, &bumped,
 		&t.InSent, &t.InTrash, &t.InSpam, &t.InArchive, &t.InAll, &followSet, &t.NotifyReplies, &flagColor, &flagDue, &t.Size,
-		&t.SentAt, &t.SentMessageID, &t.SentSnippet, &color)
+		&t.SentAt, &t.SentMessageID, &t.SentSnippet, &color, &t.Risk)
 	t.BumpedAt, t.FollowUpSetAt = strOrEmpty(bumped), strOrEmpty(followSet)
 	if err != nil {
 		return nil, err

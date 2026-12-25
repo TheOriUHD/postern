@@ -180,6 +180,9 @@ const (
 type aiClientConfig struct {
 	provider, model, baseURL, key string
 	maxTokens                     int // 0: aiMaxTokens
+	// newParams: the endpoint refused max_tokens or temperature, as OpenAI's
+	// reasoning models do.
+	newParams bool
 }
 
 func (c *aiClientConfig) tokens() int {
@@ -270,6 +273,12 @@ func (s *Service) complete(ctx context.Context, c *aiClientConfig, system, user 
 				{"role": "user", "content": user},
 			},
 		}
+		if c.newParams {
+			m := body.(map[string]any)
+			delete(m, "max_tokens")
+			delete(m, "temperature")
+			m["max_completion_tokens"] = 4*c.tokens() + 2000 // thinking counts too
+		}
 	}
 	b, err := json.Marshal(body)
 	if err != nil {
@@ -298,6 +307,10 @@ func (s *Service) complete(ctx context.Context, c *aiClientConfig, system, user 
 		return "", httpx.E(http.StatusUnprocessableEntity, httpx.CodeAuthFailed, "The AI provider rejected the API key")
 	case res.StatusCode == http.StatusTooManyRequests:
 		return "", httpx.E(http.StatusTooManyRequests, httpx.CodeRateLimited, "The AI provider is rate limiting requests; try again shortly")
+	case res.StatusCode == http.StatusBadRequest && c.provider != ProviderAnthropic && !c.newParams:
+		again := *c
+		again.newParams = true
+		return s.complete(ctx, &again, system, user)
 	case res.StatusCode < 200 || res.StatusCode > 299:
 		s.log.Warn("ai provider error", "provider", c.provider, "status", res.StatusCode)
 		return "", httpx.Errorf(http.StatusBadGateway, httpx.CodeProviderError, "The AI provider returned an error (HTTP %d)", res.StatusCode)

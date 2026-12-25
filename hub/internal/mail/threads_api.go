@@ -527,6 +527,9 @@ func (s *Service) ThreadDetail(ctx context.Context, userID, threadID string) (ma
 	if err != nil {
 		return out, err
 	}
+	if err := s.addMarks(ctx, s.d.Store.R, userID, reps); err != nil {
+		return out, err
+	}
 	out.Thread = t.ThreadSummary
 	out.Messages = make([]mailapi.Message, 0, len(reps))
 	for _, m := range reps {
@@ -594,6 +597,9 @@ func (s *Service) Message(ctx context.Context, userID, messageID string) (mailap
 	}
 	atts, err := s.loadAttachments(ctx, s.d.Store.R, []string{m.ID})
 	if err != nil {
+		return mailapi.Message{}, err
+	}
+	if err := s.addMarks(ctx, s.d.Store.R, userID, []*msgRow{m}); err != nil {
 		return mailapi.Message{}, err
 	}
 	list := []mailapi.Message{m.api(atts[m.ID])}

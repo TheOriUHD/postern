@@ -557,7 +557,7 @@ func (s *Service) applyCommand(ctx context.Context, tx *store.Tx, userID string,
 		}
 		return nil, s.applyToMessages(ctx, tx, userID, c.ID, filter(msgs, notDraft), kind, opParams{TagID: c.TagID})
 
-	case "thread.snooze", "thread.pin", "thread.mute", "thread.followUp", "thread.notifyReplies", "thread.color":
+	case "thread.snooze", "thread.pin", "thread.mute", "thread.followUp", "thread.notifyReplies", "thread.color", "thread.markSafe":
 		msgs, err := s.threadMessages(ctx, tx, userID, c.ThreadIDs)
 		if err != nil {
 			return nil, err
@@ -790,6 +790,12 @@ func threadMarkUpdate(c mailapi.Command, msgs []*msgRow) (markUpdate, error) {
 			return u, err
 		}
 		u.notifyReplies = &on
+	case "thread.markSafe":
+		safe, err := needBool(c.Safe, "safe")
+		if err != nil {
+			return u, err
+		}
+		u.markedSafe = &safe
 	case "thread.color":
 		v := -1
 		if !c.Color.Set {
@@ -819,7 +825,7 @@ func threadMarkUpdate(c mailapi.Command, msgs []*msgRow) (markUpdate, error) {
 func (u markUpdate) api() mailapi.MarkUpdate {
 	return mailapi.MarkUpdate{MessageIDHeaders: u.keys, Pinned: u.pinned, Muted: u.muted, Screened: u.screened, NotifyReplies: u.notifyReplies,
 		SnoozedUntil: u.snoozed, FollowUpAt: u.follow, FlagColor: optIntOf(u.flagColor), FlagDueAt: optStringOf(u.flagDue), Color: optIntOf(u.color),
-		ReceiptState: u.receipt, NudgeDismissed: u.nudgeDismissed}
+		ReceiptState: u.receipt, NudgeDismissed: u.nudgeDismissed, AICheck: u.aiCheck, MarkedSafe: u.markedSafe}
 }
 
 // touchThreadsIfMissing emits threads whose state didn't change so the
@@ -897,7 +903,7 @@ func (s *Service) afterSenderCommand(ctx context.Context, tx *store.Tx, userID s
 // isControlCommand reports commands whose state the Hub owns (marks, senders).
 func isControlCommand(t string) bool {
 	switch t {
-	case "thread.snooze", "thread.pin", "thread.mute", "thread.followUp", "thread.notifyReplies", "thread.color",
+	case "thread.snooze", "thread.pin", "thread.mute", "thread.followUp", "thread.notifyReplies", "thread.color", "thread.markSafe",
 		"sender.vip", "sender.block", "sender.allowImages", "sender.screen":
 		return true
 	}
@@ -910,7 +916,7 @@ func isControlCommand(t string) bool {
 func (s *Service) execControlCommand(ctx context.Context, userID string, c mailapi.Command) mailapi.CommandResult {
 	var data any
 	if c.Type == "thread.snooze" || c.Type == "thread.pin" || c.Type == "thread.mute" || c.Type == "thread.followUp" || c.Type == "thread.notifyReplies" ||
-		c.Type == "thread.color" || c.Type == "thread.flag" {
+		c.Type == "thread.color" || c.Type == "thread.markSafe" || c.Type == "thread.flag" {
 		var u markUpdate
 		err := s.d.Store.Tx(ctx, func(tx *store.Tx) error {
 			msgs, err := s.threadMessages(ctx, tx, userID, c.ThreadIDs)

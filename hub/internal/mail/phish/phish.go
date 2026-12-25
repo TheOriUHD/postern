@@ -66,7 +66,8 @@ func Check(in Input) []mailapi.SecurityWarning {
 	if w, ok := displayNameSpoof(in.From.Name, fromEmail, fromDomain); ok {
 		out = append(out, w)
 	}
-	if w, ok := lookalike(fromDomain, in.KnownDomains, in.MyDomains); ok {
+	w, similar := lookalike(fromDomain, in.KnownDomains, in.MyDomains)
+	if similar {
 		out = append(out, w)
 	}
 	if w, ok := authFailed(in.Headers); ok {
@@ -75,9 +76,13 @@ func Check(in Input) []mailapi.SecurityWarning {
 	if w, ok := replyToMismatch(fromEmail, fromDomain, in.ReplyTo, in.Headers, in.KnownDomains, in.MyDomains); ok {
 		out = append(out, w)
 	}
-	if w, ok := linkMismatch(in.Links); ok {
+	if w, ok := impersonatesBrand(in.From.Name, fromEmail, fromDomain, in.KnownDomains, in.MyDomains); ok && !similar {
 		out = append(out, w)
 	}
+	if w, ok := madeUpDomain(fromDomain, in.FirstTime, in.KnownDomains, in.MyDomains); ok {
+		out = append(out, w)
+	}
+	out = append(out, CheckLinks(in.Links)...)
 	if w, ok := impersonation(in.From.Name, fromEmail, in.ContactEmail); ok {
 		out = append(out, w)
 	}

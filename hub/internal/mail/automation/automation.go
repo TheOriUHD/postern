@@ -81,6 +81,7 @@ type Service struct {
 	// jobs is the worker of webhooks, rule notifications and alert channel
 	// deliveries (jobs.go); hookClient is its guarded HTTP client.
 	jobs       jobState
+	screen     screenState // AI screening of new mail (screen.go)
 	jobHooks   JobHooks
 	hookMu     sync.Mutex
 	hookPol    hookPolicy
@@ -118,6 +119,7 @@ func New(d *deps.Deps, core mailapi.Core) (*Service, error) {
 		pendingCh:         make(chan struct{}, 1),
 		rm:                newRuleMailState(),
 		jobs:              newJobState(),
+		screen:            newScreenState(),
 	}
 	s.RaiseAlert = s.RecordAlert
 	s.SetHookPolicy(d.Config != nil && d.Config.RulesAllowLAN, dev)
@@ -162,6 +164,7 @@ func (s *Service) Routes(srv *api.Server) {
 		srv.Handle("POST /api/v1/ai/summarize", api.Authed, s.handleSummarize)
 		srv.Handle("POST /api/v1/ai/draft", api.Authed, s.handleAIDraft)
 		srv.Handle("POST /api/v1/ai/translate", api.Authed, s.handleTranslate)
+		srv.Handle("POST /api/v1/ai/check", api.Authed, s.handleAICheck)
 		return
 	}
 	srv.Handle("GET /api/v1/rules", api.Authed, s.handleListRules)
@@ -197,6 +200,7 @@ func (s *Service) Routes(srv *api.Server) {
 	srv.Handle("POST /api/v1/ai/summarize", api.Authed, s.handleSummarize)
 	srv.Handle("POST /api/v1/ai/draft", api.Authed, s.handleAIDraft)
 	srv.Handle("POST /api/v1/ai/translate", api.Authed, s.handleTranslate)
+	srv.Handle("POST /api/v1/ai/check", api.Authed, s.handleAICheck)
 
 	srv.AddBootstrap("rules", func(ctx context.Context, p *hubcore.Principal) (any, error) {
 		return s.listRules(ctx, p.UserID)
@@ -209,7 +213,11 @@ func (s *Service) Routes(srv *api.Server) {
 // and the sweep for rules with an age in their query (age.go).
 func (s *Service) Run(ctx context.Context) error {
 	var wg sync.WaitGroup
-	wg.Add(4)
+	wg.Add(5)
+	go func() {
+		defer wg.Done()
+		s.runScreenLoop(ctx)
+	}()
 	go func() {
 		defer wg.Done()
 		s.runRuleMailLoop(ctx)

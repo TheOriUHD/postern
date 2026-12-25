@@ -319,13 +319,9 @@ func (s *Service) storeBodyParts(ctx context.Context, userID, msgID string, raw 
 		}
 	}
 	hasLink := len(links) > 0 || strings.Contains(text, "http://") || strings.Contains(text, "https://")
-	warnings := filterWarnings(m.Warnings, "link_mismatch")
+	warnings := withoutLinkWarnings(m.Warnings)
 	if !m.Outgoing {
-		for _, wn := range phish.Check(phish.Input{From: m.from(), Links: links}) {
-			if wn.Kind == "link_mismatch" {
-				warnings = append(warnings, localWarnings(s.userLang(ctx, userID), []mailapi.SecurityWarning{wn})...)
-			}
-		}
+		warnings = append(warnings, localWarnings(s.userLang(ctx, userID), phish.CheckLinks(links))...)
 	}
 	snippet := m.Snippet
 	if snippet == "" {
@@ -403,7 +399,7 @@ func (s *Service) storeBodyParts(ctx context.Context, userID, msgID string, raw 
 			b2i(hasLink), b2i(invite != nil), inv, m.AttachmentNames, snippet, jsonString(nonNil(warnings)), b2i(hasAtt), msgID); err != nil {
 			return err
 		}
-		summaryInputs := snippet != m.Snippet || hasAtt != m.HasAttachments
+		summaryInputs := snippet != m.Snippet || hasAtt != m.HasAttachments || phish.Risk(warnings) != phish.Risk(m.Warnings)
 		m.Snippet = snippet
 		if err := s.indexMessage(tx, m, text, attText); err != nil {
 			return err
@@ -497,10 +493,10 @@ func attKey(part int, filename, contentType string, inline bool) string {
 	return fmt.Sprintf("%d\x00%s\x00%s\x00%t", part, filename, contentType, inline)
 }
 
-func filterWarnings(in []mailapi.SecurityWarning, drop string) []mailapi.SecurityWarning {
+func withoutLinkWarnings(in []mailapi.SecurityWarning) []mailapi.SecurityWarning {
 	out := make([]mailapi.SecurityWarning, 0, len(in))
 	for _, w := range in {
-		if w.Kind != drop {
+		if !phish.IsLinkKind(w.Kind) {
 			out = append(out, w)
 		}
 	}

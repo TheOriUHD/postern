@@ -136,6 +136,14 @@ type SecurityWarning struct {
 	Message string `json:"message"`
 }
 
+// AICheck is protocol AiCheck.
+type AICheck struct {
+	Verdict   string `json:"verdict"` // legit | suspicious | dangerous
+	Score     int    `json:"score"`
+	Reason    string `json:"reason"`
+	CheckedAt string `json:"checkedAt"`
+}
+
 // InviteAttendee is an attendee of a CalendarInvite.
 type InviteAttendee struct {
 	Name   string `json:"name,omitempty"`
@@ -199,8 +207,13 @@ type Message struct {
 	References      []string          `json:"references"`
 	ListUnsubscribe *ListUnsubscribe  `json:"listUnsubscribe,omitempty"`
 	Warnings        []SecurityWarning `json:"warnings"`
-	Invite          *CalendarInvite   `json:"invite,omitempty"`
-	BodyState       string            `json:"bodyState"` // available | fetchable | unavailable
+	// Risk ("suspicious", "dangerous"), what an AI model said, and the user's own word.
+	Risk         string          `json:"risk,omitempty"`
+	SenderDomain string          `json:"senderDomain,omitempty"`
+	AICheck      *AICheck        `json:"aiCheck,omitempty"`
+	MarkedSafe   bool            `json:"markedSafe,omitempty"`
+	Invite       *CalendarInvite `json:"invite,omitempty"`
+	BodyState    string          `json:"bodyState"` // available | fetchable | unavailable
 	// Brand: the sender's BIMI logo, only on mail that passed DMARC.
 	Brand *Brand `json:"brand,omitempty"`
 	// Reactions to this message (reaction mails in the conversation and,
@@ -262,7 +275,9 @@ type ThreadSummary struct {
 	SentSnippet   string `json:"sentSnippet,omitempty"`
 	// FlagColor 0–6 while flagged (capability "listPower"); FlagDueAt the flag's due date.
 	// Color (0–6) tints the conversation in the mail list (capability "threadColor").
-	Color     *int   `json:"color,omitempty"`
+	Color *int `json:"color,omitempty"`
+	// Risk is the highest risk of the conversation's messages (capability "scamCheck").
+	Risk      string `json:"risk,omitempty"`
 	FlagColor *int   `json:"flagColor,omitempty"`
 	FlagDueAt string `json:"flagDueAt,omitempty"`
 	// Size is the bytes of all messages (of this message in message lists).
@@ -470,6 +485,7 @@ type Command struct {
 	Read       *bool    `json:"read,omitempty"`
 	Flagged    *bool    `json:"flagged,omitempty"`
 	Spam       *bool    `json:"spam,omitempty"`
+	Safe       *bool    `json:"safe,omitempty"` // thread.markSafe
 	Add        *bool    `json:"add,omitempty"`
 	Pinned     *bool    `json:"pinned,omitempty"`
 	Muted      *bool    `json:"muted,omitempty"`

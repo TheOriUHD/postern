@@ -54,8 +54,11 @@ type Mark struct {
 	// ReceiptState: the answer to the message's read-receipt request ("sent" or "declined").
 	ReceiptState string `json:"receiptState,omitempty"`
 	// NudgeDismissed: the "no reply yet" suggestion for the conversation this message ends was dismissed.
-	NudgeDismissed bool   `json:"nudgeDismissed,omitempty"`
-	UpdatedAt      string `json:"updatedAt"`
+	NudgeDismissed bool `json:"nudgeDismissed,omitempty"`
+	// AICheck and MarkedSafe: Message.aiCheck and Message.markedSafe.
+	AICheck    *AICheck `json:"aiCheck,omitempty"`
+	MarkedSafe bool     `json:"markedSafe,omitempty"`
+	UpdatedAt  string   `json:"updatedAt"`
 }
 
 // MarkUpdate mirrors protocol MarkUpdate. Nil pointer = unchanged. For
@@ -76,7 +79,23 @@ type MarkUpdate struct {
 	// ReceiptState ("", "sent", "declined") and NudgeDismissed: nil = unchanged.
 	ReceiptState   *string `json:"receiptState,omitempty"`
 	NudgeDismissed *bool   `json:"nudgeDismissed,omitempty"`
+	// AICheck: absent = unchanged, null clears.
+	AICheck    OptAICheck `json:"aiCheck,omitzero"`
+	MarkedSafe *bool      `json:"markedSafe,omitempty"`
 }
+
+// OptAICheck is an optional AICheck: Set with a nil V clears it.
+type OptAICheck struct {
+	Set bool
+	V   *AICheck
+}
+
+func (o *OptAICheck) UnmarshalJSON(b []byte) error {
+	o.Set, o.V = true, nil
+	return json.Unmarshal(b, &o.V)
+}
+
+func (o OptAICheck) MarshalJSON() ([]byte, error) { return json.Marshal(o.V) }
 
 // Sender mirrors protocol Sender.
 type Sender struct {

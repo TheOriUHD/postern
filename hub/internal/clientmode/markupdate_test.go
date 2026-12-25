@@ -16,7 +16,8 @@ func TestMarkUpdateKeepsEveryField(t *testing.T) {
 	at := "2026-12-26T08:00:00.000Z"
 	full := mailapi.MarkUpdate{MessageIDHeaders: []string{"a@x"}, Pinned: &yes, Muted: &yes, Screened: &yes, NotifyReplies: &yes,
 		SnoozedUntil: &at, FollowUpAt: &at, FlagColor: mailapi.IntOpt(&blue), FlagDueAt: mailapi.StringOpt(&at), Color: mailapi.IntOpt(&blue),
-		ReceiptState: &state, NudgeDismissed: &yes}
+		ReceiptState: &state, NudgeDismissed: &yes,
+		AICheck: mailapi.OptAICheck{Set: true, V: &mailapi.AICheck{Verdict: "suspicious", Score: 60, Reason: "x", CheckedAt: at}}, MarkedSafe: &yes}
 	m := markUpdateJSON(full)
 	typ := reflect.TypeOf(full)
 	for i := 0; i < typ.NumField(); i++ {

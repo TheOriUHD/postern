@@ -269,6 +269,11 @@ func (s *Service) Run(ctx context.Context) error {
 		defer wg.Done()
 		s.reindexLoop(ctx) // attachment text of older mail (reindex.go)
 	}()
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		s.recheckLoop(ctx) // fake-mail checks on recent mail (scamcheck.go)
+	}()
 
 	s.mu.Lock()
 	s.runCtx = ctx

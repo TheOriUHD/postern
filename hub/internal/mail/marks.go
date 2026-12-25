@@ -12,6 +12,7 @@ import (
 
 	"postern/hub/internal/httpx"
 	"postern/hub/internal/mail/mailapi"
+	"postern/hub/internal/mail/phish"
 	"postern/hub/internal/store"
 )
 
@@ -38,13 +39,15 @@ type markRow struct {
 	// NudgeDismissed hides the "no reply yet" suggestion of the conversation this message ends.
 	ReceiptState   string
 	NudgeDismissed bool
+	AICheck        *mailapi.AICheck
+	MarkedSafe     bool
 	UpdatedAt      string
 }
 
 func (m *markRow) empty() bool {
 	return !m.Pinned && !m.Muted && !m.Screened && !m.NotifyReplies && m.SnoozedUntil == "" && m.FollowUpAt == "" &&
 		m.FlagColor == nil && m.FlagDueAt == "" && m.Color == nil &&
-		m.ReceiptState == "" && !m.NudgeDismissed
+		m.ReceiptState == "" && !m.NudgeDismissed && m.AICheck == nil && !m.MarkedSafe
 }
 
 func (m *markRow) same(o *markRow) bool {
@@ -52,7 +55,40 @@ func (m *markRow) same(o *markRow) bool {
 		m.SnoozedUntil == o.SnoozedUntil &&
 		m.FollowUpAt == o.FollowUpAt && m.FollowUpSetAt == o.FollowUpSetAt && m.FlagDueAt == o.FlagDueAt &&
 		m.ReceiptState == o.ReceiptState && m.NudgeDismissed == o.NudgeDismissed &&
+		m.MarkedSafe == o.MarkedSafe && sameAICheck(m.AICheck, o.AICheck) &&
 		sameInt(m.FlagColor, o.FlagColor) && sameInt(m.Color, o.Color)
+}
+
+func sameAICheck(a, b *mailapi.AICheck) bool {
+	return (a == nil) == (b == nil) && (a == nil || *a == *b)
+}
+
+// validAICheck cleans an AI answer from the Hub or a device; nil when it says nothing.
+func validAICheck(c *mailapi.AICheck) *mailapi.AICheck {
+	if c == nil || c.Verdict != "legit" && c.Verdict != phish.RiskSuspicious && c.Verdict != phish.RiskDangerous {
+		return nil
+	}
+	out := *c
+	out.Score = min(max(out.Score, 0), 100)
+	if r := []rune(strings.TrimSpace(out.Reason)); len(r) > 400 {
+		out.Reason = string(r[:400]) + "…"
+	}
+	out.CheckedAt = normTime(out.CheckedAt)
+	return &out
+}
+
+func aiCheckColumn(c *mailapi.AICheck) string {
+	if c == nil {
+		return ""
+	}
+	return jsonString(c)
+}
+
+func parseAICheck(s string) *mailapi.AICheck {
+	if s == "" {
+		return nil
+	}
+	return validAICheck(parseJSON[*mailapi.AICheck](s))
 }
 
 func sameInt(a, b *int) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
@@ -61,7 +97,8 @@ func (m *markRow) api() mailapi.Mark {
 	return mailapi.Mark{ID: MarkID(m.Key), MessageIDHeader: m.Key, Pinned: m.Pinned, Muted: m.Muted, Screened: m.Screened,
 		NotifyReplies: m.NotifyReplies,
 		SnoozedUntil:  m.SnoozedUntil, FollowUpAt: m.FollowUpAt, FollowUpSetAt: m.FollowUpSetAt, UpdatedAt: m.UpdatedAt,
-		FlagColor: m.FlagColor, FlagDueAt: m.FlagDueAt, Color: m.Color, ReceiptState: m.ReceiptState, NudgeDismissed: m.NudgeDismissed}
+		FlagColor: m.FlagColor, FlagDueAt: m.FlagDueAt, Color: m.Color, ReceiptState: m.ReceiptState, NudgeDismissed: m.NudgeDismissed,
+		AICheck: m.AICheck, MarkedSafe: m.MarkedSafe}
 }
 
 func markFromAPI(mk mailapi.Mark) *markRow {
@@ -69,7 +106,8 @@ func markFromAPI(mk mailapi.Mark) *markRow {
 		NotifyReplies: mk.NotifyReplies,
 		SnoozedUntil:  normTime(mk.SnoozedUntil), FollowUpAt: normTime(mk.FollowUpAt), FollowUpSetAt: normTime(mk.FollowUpSetAt),
 		UpdatedAt: mk.UpdatedAt, FlagDueAt: normTime(mk.FlagDueAt),
-		ReceiptState: validReceiptState(mk.ReceiptState), NudgeDismissed: mk.NudgeDismissed}
+		ReceiptState: validReceiptState(mk.ReceiptState), NudgeDismissed: mk.NudgeDismissed,
+		AICheck: validAICheck(mk.AICheck), MarkedSafe: mk.MarkedSafe}
 	if mk.FlagColor != nil && *mk.FlagColor >= 0 && *mk.FlagColor <= 6 {
 		c := *mk.FlagColor
 		r.FlagColor = &c
@@ -104,14 +142,15 @@ func normTime(v string) string {
 	return store.FormatTime(t)
 }
 
-const markCols = `message_id_header, pinned, muted, screened, snoozed_until, follow_up_at, follow_up_set_at, updated_at, notify_replies, flag_color, flag_due_at, receipt_state, nudge_dismissed, thread_color`
+const markCols = `message_id_header, pinned, muted, screened, snoozed_until, follow_up_at, follow_up_set_at, updated_at, notify_replies, flag_color, flag_due_at, receipt_state, nudge_dismissed, thread_color, ai_check, marked_safe`
 
 func scanMark(sc scanner) (*markRow, error) {
 	var m markRow
 	var snoozed, follow, followSet, flagDue sql.NullString
 	var flagColor, color sql.NullInt64
+	var aiCheck string
 	if err := sc.Scan(&m.Key, &m.Pinned, &m.Muted, &m.Screened, &snoozed, &follow, &followSet, &m.UpdatedAt, &m.NotifyReplies,
-		&flagColor, &flagDue, &m.ReceiptState, &m.NudgeDismissed, &color); err != nil {
+		&flagColor, &flagDue, &m.ReceiptState, &m.NudgeDismissed, &color, &aiCheck, &m.MarkedSafe); err != nil {
 		return nil, err
 	}
 	if flagColor.Valid {
@@ -122,7 +161,7 @@ func scanMark(sc scanner) (*markRow, error) {
 		c := int(color.Int64)
 		m.Color = &c
 	}
-	m.FlagDueAt = strOrEmpty(flagDue)
+	m.FlagDueAt, m.AICheck = strOrEmpty(flagDue), parseAICheck(aiCheck)
 	m.SnoozedUntil, m.FollowUpAt, m.FollowUpSetAt = strOrEmpty(snoozed), strOrEmpty(follow), strOrEmpty(followSet)
 	return &m, nil
 }
@@ -194,16 +233,16 @@ func (s *Service) writeMark(ctx context.Context, tx *store.Tx, userID string, m 
 		return nil
 	}
 	if _, err := tx.Exec(`INSERT INTO mail_marks(user_id, message_id_header, id, pinned, muted, screened, snoozed_until, follow_up_at,
-		follow_up_set_at, updated_at, notify_replies, flag_color, flag_due_at, receipt_state, nudge_dismissed, thread_color) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+		follow_up_set_at, updated_at, notify_replies, flag_color, flag_due_at, receipt_state, nudge_dismissed, thread_color, ai_check, marked_safe) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 		ON CONFLICT(user_id, message_id_header) DO UPDATE SET pinned = excluded.pinned, muted = excluded.muted,
 		screened = excluded.screened, snoozed_until = excluded.snoozed_until, follow_up_at = excluded.follow_up_at,
 		follow_up_set_at = excluded.follow_up_set_at, updated_at = excluded.updated_at, notify_replies = excluded.notify_replies,
 		flag_color = excluded.flag_color, flag_due_at = excluded.flag_due_at,
 		receipt_state = excluded.receipt_state, nudge_dismissed = excluded.nudge_dismissed,
-		thread_color = excluded.thread_color`,
+		thread_color = excluded.thread_color, ai_check = excluded.ai_check, marked_safe = excluded.marked_safe`,
 		userID, m.Key, MarkID(m.Key), b2i(m.Pinned), b2i(m.Muted), b2i(m.Screened), nullStr(m.SnoozedUntil),
 		nullStr(m.FollowUpAt), nullStr(m.FollowUpSetAt), m.UpdatedAt, b2i(m.NotifyReplies), nullInt(m.FlagColor), nullStr(m.FlagDueAt),
-		m.ReceiptState, b2i(m.NudgeDismissed), nullInt(m.Color)); err != nil {
+		m.ReceiptState, b2i(m.NudgeDismissed), nullInt(m.Color), aiCheckColumn(m.AICheck), b2i(m.MarkedSafe)); err != nil {
 		return err
 	}
 	if !s.client() {
@@ -235,11 +274,16 @@ type markUpdate struct {
 	// receipt ("", "sent", "declined") and nudgeDismissed: nil = unchanged.
 	receipt        *string
 	nudgeDismissed *bool
+	aiCheck        mailapi.OptAICheck
+	markedSafe     *bool
 }
 
 func validateMarkUpdate(u mailapi.MarkUpdate) (markUpdate, error) {
 	out := markUpdate{pinned: u.Pinned, muted: u.Muted, screened: u.Screened, notifyReplies: u.NotifyReplies,
-		nudgeDismissed: u.NudgeDismissed}
+		nudgeDismissed: u.NudgeDismissed, markedSafe: u.MarkedSafe}
+	if u.AICheck.Set {
+		out.aiCheck = mailapi.OptAICheck{Set: true, V: validAICheck(u.AICheck.V)}
+	}
 	if u.ReceiptState != nil {
 		v := *u.ReceiptState
 		if v != "" && validReceiptState(v) == "" {
@@ -371,6 +415,12 @@ func (s *Service) applyMarkUpdates(ctx context.Context, tx *store.Tx, userID str
 			if u.nudgeDismissed != nil {
 				m.NudgeDismissed = *u.nudgeDismissed
 			}
+			if u.aiCheck.Set {
+				m.AICheck = u.aiCheck.V
+			}
+			if u.markedSafe != nil {
+				m.MarkedSafe = *u.markedSafe
+			}
 			if u.follow != nil {
 				m.FollowUpAt = *u.follow
 				m.FollowUpSetAt = ""
@@ -495,8 +545,37 @@ func (s *Service) touchMarkThreads(ctx context.Context, tx *store.Tx, userID str
 	if err != nil || len(tids) == 0 {
 		return err
 	}
-	_, err = s.touchThreads(ctx, tx, userID, tids, nil)
+	risky, err := s.riskyMessages(ctx, tx, userID, keys)
+	if err != nil {
+		return err
+	}
+	_, err = s.touchThreads(ctx, tx, userID, tids, risky)
 	return err
+}
+
+// riskyMessages returns the messages of changed marks whose warnings depend
+// on the mark (an AI answer, "This is safe" set or taken back): clients that
+// have them open must learn the new state, not only the conversation's.
+func (s *Service) riskyMessages(ctx context.Context, q querier, userID string, keys []string) ([]string, error) {
+	keys = uniq(keys)
+	if len(keys) > 400 {
+		return nil, nil // a first sync: nothing is open yet
+	}
+	msgs, err := s.loadMessagesLite(ctx, q, `m.user_id = ? AND m.mark_key IN (`+placeholders(len(keys))+`) AND m.deleting = 0`,
+		append([]any{userID}, anyArgs(keys)...)...)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.addMarks(ctx, q, userID, msgs); err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, m := range msgs {
+		if m.risk(nil) != "" || m.mark != nil && (m.mark.AICheck != nil || m.mark.MarkedSafe) {
+			out = append(out, m.ID)
+		}
+	}
+	return out, nil
 }
 
 // markKeysOf returns the mark keys of messages.
@@ -532,10 +611,14 @@ type markAgg struct {
 	flagColorAt, flagDue string
 	color                *int
 	colorAt              string
+	risk                 string
 }
 
 func aggregateMarks(msgs []*msgRow, marks map[string]*markRow) markAgg {
 	var a markAgg
+	for _, m := range msgs {
+		a.risk = phish.Worse(a.risk, m.risk(marks[markKey(m)]))
+	}
 	for _, k := range markKeysOf(msgs) {
 		m := marks[k]
 		if m == nil {
@@ -579,18 +662,20 @@ func (s *Service) hListMarks(w http.ResponseWriter, r *http.Request) error {
 // rawMarkUpdate decodes MarkUpdate keeping the difference between an
 // absent field (unchanged) and null (clear).
 type rawMarkUpdate struct {
-	MessageIDHeaders []string          `json:"messageIdHeaders"`
-	Pinned           *bool             `json:"pinned"`
-	Muted            *bool             `json:"muted"`
-	Screened         *bool             `json:"screened"`
-	NotifyReplies    *bool             `json:"notifyReplies"`
-	SnoozedUntil     json.RawMessage   `json:"snoozedUntil"`
-	FollowUpAt       json.RawMessage   `json:"followUpAt"`
-	FlagColor        mailapi.OptInt    `json:"flagColor"`
-	FlagDueAt        mailapi.OptString `json:"flagDueAt"`
-	Color            mailapi.OptInt    `json:"color"`
-	ReceiptState     *string           `json:"receiptState"`
-	NudgeDismissed   *bool             `json:"nudgeDismissed"`
+	MessageIDHeaders []string           `json:"messageIdHeaders"`
+	Pinned           *bool              `json:"pinned"`
+	Muted            *bool              `json:"muted"`
+	Screened         *bool              `json:"screened"`
+	NotifyReplies    *bool              `json:"notifyReplies"`
+	SnoozedUntil     json.RawMessage    `json:"snoozedUntil"`
+	FollowUpAt       json.RawMessage    `json:"followUpAt"`
+	FlagColor        mailapi.OptInt     `json:"flagColor"`
+	FlagDueAt        mailapi.OptString  `json:"flagDueAt"`
+	Color            mailapi.OptInt     `json:"color"`
+	ReceiptState     *string            `json:"receiptState"`
+	NudgeDismissed   *bool              `json:"nudgeDismissed"`
+	AICheck          mailapi.OptAICheck `json:"aiCheck"`
+	MarkedSafe       *bool              `json:"markedSafe"`
 }
 
 func optTimeField(raw json.RawMessage, name string) (*string, error) {
@@ -626,7 +711,7 @@ func (s *Service) hPostMarks(w http.ResponseWriter, r *http.Request) error {
 	for _, ru := range req.Updates {
 		mu := mailapi.MarkUpdate{MessageIDHeaders: ru.MessageIDHeaders, Pinned: ru.Pinned, Muted: ru.Muted, Screened: ru.Screened,
 			NotifyReplies: ru.NotifyReplies, FlagColor: ru.FlagColor, FlagDueAt: ru.FlagDueAt, Color: ru.Color,
-			ReceiptState: ru.ReceiptState, NudgeDismissed: ru.NudgeDismissed}
+			ReceiptState: ru.ReceiptState, NudgeDismissed: ru.NudgeDismissed, AICheck: ru.AICheck, MarkedSafe: ru.MarkedSafe}
 		var err error
 		if mu.SnoozedUntil, err = optTimeField(ru.SnoozedUntil, "snoozedUntil"); err != nil {
 			return err

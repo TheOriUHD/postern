@@ -313,6 +313,9 @@ func (s *Service) processNewMail(ctx context.Context, w *worker, msgIDs []string
 		outcomes = map[string]mailapi.RuleOutcome{}
 	}
 	s.notifyNewMail(ctx, w.userID, msgIDs, outcomes)
+	if s.automation != nil {
+		s.automation.ScreenNewMail(ctx, w.userID, msgIDs)
+	}
 }
 
 // archiveMutedTx keeps new mail of muted conversations out of the inbox: a

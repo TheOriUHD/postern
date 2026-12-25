@@ -7,6 +7,7 @@ import (
 
 	"postern/hub/internal/httpx"
 	"postern/hub/internal/mail/mailapi"
+	"postern/hub/internal/mail/phish"
 )
 
 // List power (batch 2G, capability "listPower"): GET /threads takes sort,
@@ -343,22 +344,28 @@ const messageListCols = `m.id, m.thread_id, m.subject, m.snippet, m.from_name, m
 	m.received_at, m.mailbox_id, m.in_inbox,
 	(SELECT json_group_array(mf.folder_id) FROM mail_message_folders mf WHERE mf.message_id = m.id),
 	t.tag_ids, t.pinned, t.muted, t.snoozed_until, t.follow_up_at, t.category, t.is_vip, t.screened, t.notify_replies,
-	t.flag_color, t.flag_due_at, t.thread_color`
+	t.flag_color, t.flag_due_at, t.thread_color,
+	m.warnings, m.outgoing, m.draft, COALESCE((SELECT mk.ai_check FROM mail_marks mk WHERE mk.user_id = m.user_id AND mk.message_id_header = m.mark_key), ''),
+	COALESCE((SELECT mk.marked_safe FROM mail_marks mk WHERE mk.user_id = m.user_id AND mk.message_id_header = m.mark_key), 0)`
 
 // scanMessageRow reads a row of messageListCols as a ThreadSummary of one
 // message: id is the conversation, messageId the message; the conversation's
 // tags, pin, mute, snooze and follow-up are carried along.
 func scanMessageRow(sc scanner) (mailapi.ThreadSummary, error) {
 	var t mailapi.ThreadSummary
-	var fromName, fromEmail, mailbox, folders, tags string
-	var seen, flagged bool
+	var fromName, fromEmail, mailbox, folders, tags, warnings, aiCheck string
+	var seen, flagged, outgoing, draft, safe bool
 	var snoozed, follow, flagDue sql.NullString
 	var flagColor, color sql.NullInt64
 	err := sc.Scan(&t.MessageID, &t.ID, &t.Subject, &t.Snippet, &fromName, &fromEmail, &seen, &flagged, &t.HasAttachments, &t.Size,
 		&t.LastMessageAt, &mailbox, &t.InInbox, &folders, &tags, &t.Pinned, &t.Muted, &snoozed, &follow, &t.Category, &t.IsVIP,
-		&t.Screened, &t.NotifyReplies, &flagColor, &flagDue, &color)
+		&t.Screened, &t.NotifyReplies, &flagColor, &flagDue, &color,
+		&warnings, &outgoing, &draft, &aiCheck, &safe)
 	if err != nil {
 		return t, err
+	}
+	if !outgoing && !draft {
+		t.Risk = phish.Verdict(parseJSON[[]mailapi.SecurityWarning](warnings), parseAICheck(aiCheck), safe)
 	}
 	from := mailapi.Address{Name: fromName, Email: fromEmail}
 	t.Participants, t.LastFrom = []mailapi.Address{from}, from

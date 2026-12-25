@@ -117,6 +117,9 @@ export type Capability =
    *  dueAt; the commands view.empty and message.archive / moveToInbox / move / spam exist. */
   | "listPower"
   | "threadColor"
+  | "scamCheck"
+  | "aiScreening"
+  | "listColumns"
   /** Errors, mailbox status and setup help come in the account's language (Accept-Language before sign-in). */
   | "localizedText"
   /** Search depth (batch 2H): `body:` and `has:pdf|document|spreadsheet|presentation|image`
@@ -572,6 +575,17 @@ export type LongSwipeAction = SwipeAction | "same";
 export type ListSort = "date" | "from" | "subject" | "size";
 export type ListOrder = "desc" | "asc";
 
+/** "rows": sender, subject and preview stacked. "columns": one line per conversation in a table
+ *  with a header, like a classic mail program (capability "listColumns"). Apps show rows on phones
+ *  and wherever the list is too narrow for a table. */
+export type ListLayout = "rows" | "columns";
+/** Columns of the table, in the order shown. The unread dot always comes first and isn't listed. */
+export type ListColumn = "flag" | "attachment" | "from" | "subject" | "tags" | "date" | "mailbox" | "size";
+
+/** What AI screening does with new mail from people you don't know: nothing, rate it, or rate it
+ *  and move what it calls dangerous to Spam (capability "aiScreening"; needs an AI provider). */
+export type AiScreening = "off" | "rate" | "spam";
+
 /** Times the snooze menu offers: "Tomorrow", "Next week" and "In a month" use `morning`,
  *  "This evening" uses `evening`, "This weekend" is `weekend` at `weekendTime`. */
 export interface SnoozeTimes {
@@ -610,6 +624,7 @@ export interface AccountSettings {
   language: string; // "system" or BCP 47
   timeFormat: "system" | "12h" | "24h";
   aiEnabled: boolean;
+  aiScreening: AiScreening;
   /** Whether the Hub keeps a full copy of your mail. "auto": only while you use the web app
    *  (last 7 days); otherwise the Hub just watches your inboxes. "always": keep it. */
   hubMailCopy: "auto" | "always";
@@ -628,6 +643,8 @@ export interface AccountSettings {
   /** List order. Pinned conversations stay on top of the Inbox in every order. */
   sortBy: ListSort;
   sortOrder: ListOrder;
+  listLayout: ListLayout;
+  listColumns: ListColumn[];
   /** "Today / Yesterday / This week…" headers in lists sorted by date. */
   dateGroups: boolean;
   /** Lines of preview text under the subject (0 = none). */
@@ -683,6 +700,7 @@ export const DEFAULT_ACCOUNT_SETTINGS: AccountSettings = {
   language: "system",
   timeFormat: "system",
   aiEnabled: false,
+  aiScreening: "off",
   hubMailCopy: "auto",
   timeZone: "",
   stripLinkTracking: true,
@@ -691,6 +709,8 @@ export const DEFAULT_ACCOUNT_SETTINGS: AccountSettings = {
   phishingReportAddress: "",
   sortBy: "date",
   sortOrder: "desc",
+  listLayout: "rows",
+  listColumns: ["flag", "attachment", "from", "subject", "tags", "date", "mailbox"],
   dateGroups: true,
   previewLines: 2,
   showAvatars: true,
@@ -1169,6 +1189,8 @@ export interface ThreadSummary {
   sentSnippet?: string;
   /** Row colour in the mail list, set by a rule or by hand ("threadColor"). Independent of the flag; same palette. */
   color?: FlagColor;
+  /** The highest `risk` of the conversation's messages. */
+  risk?: RiskLevel;
   /** Flag colour (present while flagged, on servers with "listPower"). */
   flagColor?: FlagColor;
   /** Due date of the flag, if one was set. */
@@ -1204,8 +1226,30 @@ export interface SecurityWarning {
     | "first_time_sender"
     /** The sender uses the name of one of your contacts, from an address that contact never used. */
     | "impersonation"
-    | "reply_to_mismatch";
+    | "reply_to_mismatch"
+    /** The sender name or address uses a well-known company's name, but the address isn't that company's. */
+    | "brand_impersonation"
+    /** The sender's domain looks made up (random letters and digits). */
+    | "suspicious_domain"
+    /** A link leads to an address that imitates a well-known company or hides where it goes. */
+    | "suspicious_link";
   message: string;
+}
+
+/** How likely a received message is fake, from the Hub's own checks and, when switched on, AI
+ *  (capability "scamCheck"). Absent = nothing found, or you marked it safe. That is no promise
+ *  that a message is genuine, so apps never show a "safe" badge for it. */
+export type RiskLevel = "suspicious" | "dangerous";
+
+/** What an AI model thinks of a message. It only ever adds to the Hub's checks: "legit" never
+ *  takes a warning away, since a message can be written to talk a model round. */
+export interface AiCheck {
+  verdict: "legit" | "suspicious" | "dangerous";
+  /** 0 (genuine) to 100 (certainly fake). */
+  score: number;
+  /** One sentence, in the account's language. */
+  reason: string;
+  checkedAt: ISODate;
 }
 
 export interface CalendarInvite {
@@ -1288,6 +1332,14 @@ export interface Message {
   references: string[];
   listUnsubscribe?: { url?: string; mailto?: string; oneClick: boolean };
   warnings: SecurityWarning[];
+  /** Received mail, capability "scamCheck". */
+  risk?: RiskLevel;
+  /** The part of the sender's address that says who owns it ("evil.top" in
+   *  "dhl.paket.evil.top"): emphasise it wherever the full address is shown. */
+  senderDomain?: string;
+  aiCheck?: AiCheck;
+  /** You said this message is safe; `risk` stays absent. */
+  markedSafe?: boolean;
   invite?: CalendarInvite;
   bodyState: "available" | "fetchable" | "unavailable";
   /** The sender's brand logo (BIMI), present only when this message passed DMARC for the From
@@ -1642,6 +1694,9 @@ export type Command =
   | { id: string; type: "thread.flag"; threadIds: ID[]; flagged: boolean; color?: FlagColor; dueAt?: ISODate | null }
   /** Row colour in the mail list (capability "threadColor"); null takes it off. */
   | { id: string; type: "thread.color"; threadIds: ID[]; color: FlagColor | null }
+  /** "This is safe" on a message marked as risky (capability "scamCheck"): takes `risk` off the
+   *  conversation's messages; safe: false brings it back (Undo). */
+  | { id: string; type: "thread.markSafe"; threadIds: ID[]; safe: boolean }
   | { id: string; type: "thread.archive"; threadIds: ID[] }
   | { id: string; type: "thread.moveToInbox"; threadIds: ID[] }
   | { id: string; type: "thread.trash"; threadIds: ID[] }
@@ -2519,6 +2574,8 @@ export interface ThreadCleanupRequest {
  *  GET /api/v1/ai/config → AiConfig
  *  POST /api/v1/ai/summarize {threadId, content?} → {summary: string}
  *  POST /api/v1/ai/draft {threadId, instructions?, content?} → {html: string}
+ *  POST /api/v1/ai/check {messageId, content?} → AiCheck ("Check with AI", capability
+ *  "aiScreening"): also stored on the message for all devices
  *  `content` (thread text) is sent by device engines in direct mode; the Hub then doesn't
  *  need the thread itself. */
 /** POST /api/v1/ai/translate → AiTranslation: the translated plain text of one message, quoted
@@ -2664,6 +2721,9 @@ export interface Mark {
   /** Flag colour chosen in Postern (providers without keywords keep it only here). */
   flagColor?: FlagColor;
   flagDueAt?: ISODate;
+  /** Message.aiCheck and Message.markedSafe, shared between the Hub and devices. */
+  aiCheck?: AiCheck;
+  markedSafe?: boolean;
   /** ThreadSummary.color. */
   color?: FlagColor;
   /** Answer to the message's read-receipt request; syncs it across devices. */
@@ -2688,6 +2748,9 @@ export interface MarkUpdate {
   /** "" takes an answer back. The Hub sets it when a receipt request is answered. */
   receiptState?: "" | "sent" | "declined";
   nudgeDismissed?: boolean;
+  /** null takes the AI check away. Set by the Hub. */
+  aiCheck?: AiCheck | null;
+  markedSafe?: boolean;
 }
 
 /** Per-sender decisions (contact statistics stay local to each engine). */
@@ -3244,6 +3307,7 @@ export const ENDPOINTS: readonly EndpointSpec[] = [
   { method: "POST", path: "/api/v1/ai/summarize", access: "authed", owner: "mail" },
   { method: "POST", path: "/api/v1/ai/draft", access: "authed", owner: "mail" },
   { method: "POST", path: "/api/v1/ai/translate", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/ai/check", access: "authed", owner: "mail" },
 ] as const;
 
 /**

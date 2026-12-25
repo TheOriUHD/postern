@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/mail"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -52,6 +53,8 @@ type AccountSettings struct {
 	Language              string            `json:"language"`
 	TimeFormat            string            `json:"timeFormat"`
 	AIEnabled             bool              `json:"aiEnabled"`
+	// AIScreening: "off", "rate" or "spam" (automation/screen.go).
+	AIScreening string `json:"aiScreening"`
 	// HubMailCopy: "auto" keeps a full copy of the user's mail on the Hub only
 	// while they use the web app; "always" keeps it (DIRECT-MODE.md §7).
 	HubMailCopy string `json:"hubMailCopy"`
@@ -74,8 +77,11 @@ type AccountSettings struct {
 	// Nudges: "No reply yet" suggestions for sent mail (GET /nudges).
 	Nudges bool `json:"nudges"`
 	// List power (capability "listPower").
-	SortBy       string      `json:"sortBy"`
-	SortOrder    string      `json:"sortOrder"`
+	SortBy    string `json:"sortBy"`
+	SortOrder string `json:"sortOrder"`
+	// ListLayout ("rows", "columns") and the columns shown, in order (capability "listColumns").
+	ListLayout   string      `json:"listLayout"`
+	ListColumns  []string    `json:"listColumns"`
 	DateGroups   bool        `json:"dateGroups"`
 	PreviewLines int         `json:"previewLines"`
 	ShowAvatars  bool        `json:"showAvatars"`
@@ -138,6 +144,7 @@ func DefaultAccountSettings() AccountSettings {
 		Language:              "system",
 		TimeFormat:            "system",
 		AIEnabled:             false,
+		AIScreening:           "off",
 		HubMailCopy:           "auto",
 		TimeZone:              "",
 		StripLinkTracking:     true,
@@ -149,6 +156,8 @@ func DefaultAccountSettings() AccountSettings {
 		Nudges:                 true,
 		SortBy:                 "date",
 		SortOrder:              "desc",
+		ListLayout:             "rows",
+		ListColumns:            []string{"flag", "attachment", "from", "subject", "tags", "date", "mailbox"},
 		DateGroups:             true,
 		PreviewLines:           2,
 		ShowAvatars:            true,
@@ -278,6 +287,29 @@ func quietHours(current QuietHours) validator {
 	}
 }
 
+// listColumns accepts a list of known columns; repeated and unknown ones
+// (from a newer app) are dropped, and the subject is always shown.
+func listColumns(raw json.RawMessage) (json.RawMessage, error) {
+	var in []string
+	if err := json.Unmarshal(raw, &in); err != nil || in == nil {
+		return nil, fmt.Errorf("must be a list of columns")
+	}
+	out, subject := []string{}, false
+	for _, c := range in {
+		switch c {
+		case "flag", "attachment", "from", "subject", "tags", "date", "mailbox", "size":
+			if !slices.Contains(out, c) {
+				out = append(out, c)
+				subject = subject || c == "subject"
+			}
+		}
+	}
+	if !subject {
+		out = append(out, "subject")
+	}
+	return json.Marshal(out)
+}
+
 // timeZone accepts "" or an IANA zone name the Hub knows ("Europe/Berlin").
 func timeZone(raw json.RawMessage) (json.RawMessage, error) {
 	var s string
@@ -328,6 +360,8 @@ func accountValidators(cur AccountSettings) map[string]validator {
 		"shortcuts":              enumOf("default", "outlook", "off"),
 		"sortBy":                 enumOf("date", "from", "subject", "size"),
 		"sortOrder":              enumOf("desc", "asc"),
+		"listLayout":             enumOf("rows", "columns"),
+		"listColumns":            listColumns,
 		"dateGroups":             boolean,
 		"previewLines":           intOneOf(0, 1, 2, 3),
 		"showAvatars":            boolean,
@@ -342,6 +376,7 @@ func accountValidators(cur AccountSettings) map[string]validator {
 		"language":               matching(reLanguage, `"system" or a BCP 47 language tag`),
 		"timeFormat":             enumOf("system", "12h", "24h"),
 		"aiEnabled":              boolean,
+		"aiScreening":            enumOf("off", "rate", "spam"),
 		"hubMailCopy":            enumOf("auto", "always"),
 		"timeZone":               timeZone,
 		"stripLinkTracking":      boolean,
