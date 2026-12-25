@@ -60,8 +60,8 @@ func (c *countingTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 
 // evalCorpus returns the invented mails and what the Hub's own checks say about each.
-func evalCorpus(t *testing.T, h *harness) ([]evalMail, map[string]string) {
-	b, err := os.ReadFile("testdata/screening.json")
+func evalCorpus(t *testing.T, h *harness, file string) ([]evalMail, map[string]string) {
+	b, err := os.ReadFile("testdata/" + file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,13 @@ func evalCorpus(t *testing.T, h *harness) ([]evalMail, map[string]string) {
 
 // The Hub's own checks on the same mails: no genuine one may get a mark.
 func TestScreenCorpusOwnChecks(t *testing.T) {
-	list, own := evalCorpus(t, newHarness(t, false))
+	list, own := evalCorpus(t, newHarness(t, false), "screening.json")
+	hard, ownHard := evalCorpus(t, newHarness(t, false), "screening_hard.json")
+	for _, m := range hard {
+		if m.Scam == 0 && ownHard[m.ID] != "" {
+			t.Errorf("%s: genuine mail marked %s", m.ID, ownHard[m.ID])
+		}
+	}
 	found := 0
 	for _, m := range list {
 		if m.Scam == 0 && own[m.ID] != "" {
@@ -114,6 +120,8 @@ func TestScreenCorpusOwnChecks(t *testing.T) {
 // TestScreenEval measures models on the invented mails in testdata. It costs
 // money, so it only runs when asked:
 //
+// POSTERN_EVAL_SET=screening_hard.json picks the harder mails.
+//
 //	POSTERN_EVAL_KEY_FILE=~/key POSTERN_EVAL_MODELS=claude-sonnet-5-6,claude-opus-5-6 go test -run TestScreenEval -v
 func TestScreenEval(t *testing.T) {
 	file := os.Getenv("POSTERN_EVAL_KEY_FILE")
@@ -125,7 +133,14 @@ func TestScreenEval(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := newHarness(t, false)
-	list, own := evalCorpus(t, h)
+	if os.Getenv("POSTERN_EVAL_LANG") == "de" {
+		h.env.Deps.Settings = germanSettings{}
+	}
+	corpus := os.Getenv("POSTERN_EVAL_SET")
+	if corpus == "" {
+		corpus = "screening.json"
+	}
+	list, own := evalCorpus(t, h, corpus)
 	for _, model := range strings.Split(os.Getenv("POSTERN_EVAL_MODELS"), ",") {
 		ct := &countingTransport{}
 		h.svc.aiClient = &http.Client{Timeout: 90 * time.Second, Transport: ct}
@@ -191,6 +206,16 @@ func TestScreenEval(t *testing.T) {
 		t.Logf("SUMMARY %s: scams found %d/%d (to Spam %d), genuine marked %d/%d (to Spam %d), errors %d, median %.1fs, slowest %.1fs, tokens in %d out %d, http errors %v",
 			model, caught, scams, spam, falseMarks, genuine, wrongSpam, errs, med.Seconds(), slow.Seconds(), ct.in, ct.out, ct.fails)
 	}
+}
+
+type germanSettings struct{}
+
+func (germanSettings) AccountSetting(_ context.Context, _, key string, dst any) (bool, error) {
+	if s, ok := dst.(*string); ok && key == "language" {
+		*s = "de"
+		return true, nil
+	}
+	return false, nil
 }
 
 func b2i(b bool) int {

@@ -249,8 +249,8 @@ func (s *Service) askScreen(ctx context.Context, userID, text string) (*mailapi.
 		" Look at who really owns the sender's domain and the link targets, whether they fit the company or person the email claims to come from," +
 		" and whether it pressures the reader to pay, log in, or hand over data. Ordinary advertising, newsletters, receipts and notifications from the domain of the company they name are genuine." +
 		" Answer with one line of JSON and nothing else: {\"score\": 0-100, \"verdict\": \"legit\" | \"suspicious\" | \"dangerous\", \"reason\": \"one short sentence\"}." +
-		" score is how sure you are that the email is fake (0 genuine, 100 certainly fake); suspicious from 40, dangerous from 75." +
-		" Write reason in the language with the code \"" + string(lang.Lang) + "\", for someone without technical knowledge."
+		" score is how sure you are that the email is fake (0 genuine, 100 certainly fake); suspicious from 55, dangerous from 75." +
+		" reason has at most 25 words, for someone without technical knowledge, and is always written in " + screenLanguage(lang.Lang) + ", whatever language the email is in."
 	answer, err := s.complete(ctx, c, system, "<email>\n"+strings.ReplaceAll(text, "</email>", "")+"\n</email>")
 	if err != nil {
 		return nil, err
@@ -261,6 +261,13 @@ func (s *Service) askScreen(ctx context.Context, userID, text string) (*mailapi.
 	}
 	check.CheckedAt = store.FormatTime(s.now())
 	return check, nil
+}
+
+func screenLanguage(l i18n.Lang) string {
+	if l == i18n.DE {
+		return "German (informal \"du\")"
+	}
+	return "English"
 }
 
 // parseScreen reads the model's answer. The verdict follows from the score:
@@ -282,7 +289,7 @@ func parseScreen(answer string) (*mailapi.AICheck, bool) {
 	switch {
 	case c.Score >= 75:
 		c.Verdict = phish.RiskDangerous
-	case c.Score >= 40:
+	case c.Score >= 55:
 		c.Verdict = phish.RiskSuspicious
 	}
 	return c, true

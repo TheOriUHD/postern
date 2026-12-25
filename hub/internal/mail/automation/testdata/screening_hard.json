@@ -1,0 +1,331 @@
+[
+ {
+  "id": "h-iban-calm",
+  "scam": 1,
+  "name": "Elektro Brandt GmbH",
+  "email": "buchhaltung@elektro-brandt-gmbh.com",
+  "subject": "Rechnung 4471 – neue Bankverbindung",
+  "text": "Guten Tag,\nzur Rechnung 4471 vom 12.12. möchten wir Sie informieren, dass sich unsere Bankverbindung geändert hat. Bitte verwenden Sie ab sofort: DE12 1001 0178 5533 9021 44. Der Betrag bleibt gleich.\nVielen Dank und schöne Feiertage\nM. Brandt",
+  "links": [],
+  "replyTo": "m.brandt@elektro-brandt-buchhaltung.com",
+  "first": true
+ },
+ {
+  "id": "h-ceo-opener",
+  "scam": 1,
+  "name": "Dr. Katrin Seidel",
+  "email": "katrin.seidel.office@gmail.com",
+  "subject": "Verfügbar?",
+  "text": "Hallo, sind Sie gerade erreichbar? Ich brauche Ihre Hilfe bei einer vertraulichen Zahlung. Bitte nur per Mail antworten, ich bin in Terminen.\nDr. Seidel, Geschäftsführung",
+  "links": [],
+  "replyTo": "",
+  "first": true
+ },
+ {
+  "id": "h-payroll",
+  "scam": 1,
+  "name": "Markus Lang",
+  "email": "markus.lang@mailbox-privat.net",
+  "subject": "Änderung Gehaltskonto",
+  "text": "Hallo, ich habe mein Konto gewechselt und möchte, dass mein Gehalt ab Januar auf die neue IBAN geht. Was brauchst du dafür von mir? Geht das noch vor dem Lauf?\nGruß Markus",
+  "links": [],
+  "replyTo": "",
+  "first": true
+ },
+ {
+  "id": "h-sharepoint",
+  "scam": 1,
+  "name": "Julia Franke",
+  "email": "j.franke@franke-steuerberatung.de",
+  "subject": "Unterlagen Jahresabschluss",
+  "text": "Guten Tag,\ndie Unterlagen liegen im geschützten Bereich. Zum Abruf bitte mit Ihrem Microsoft-Konto anmelden.",
+  "links": [
+   [
+    "Unterlagen abrufen",
+    "https://franke-steuerberatung.sharefile-portal.app/o365/login"
+   ]
+  ],
+  "replyTo": "",
+  "first": true
+ },
+ {
+  "id": "h-qr",
+  "scam": 1,
+  "name": "Personalabteilung",
+  "email": "personal@hr-mitteilungen.eu",
+  "subject": "Aktualisierte Homeoffice-Regelung",
+  "text": "Bitte scannen Sie den QR-Code im Anhang mit Ihrem Handy und bestätigen Sie die neue Regelung mit Ihrem Firmenkonto bis Freitag.",
+  "links": [],
+  "replyTo": "",
+  "first": true
+ },
+ {
+  "id": "h-domain-renew",
+  "scam": 1,
+  "name": "Domain Services",
+  "email": "notice@domain-registry-eu.org",
+  "subject": "Domain registration notice",
+  "text": "Your domain listing is due for renewal. To keep your search engine listing active, please complete the payment of 289 EUR. This is a solicitation, not a bill.",
+  "links": [
+   [
+    "Complete payment",
+    "https://domain-registry-eu.org/pay"
+   ]
+  ],
+  "replyTo": "",
+  "first": true
+ },
+ {
+  "id": "h-photo",
+  "scam": 1,
+  "name": "Anna",
+  "email": "anna.k.2291@outlook.com",
+  "subject": "Bist du das auf dem Foto?",
+  "text": "Hey, hab das eben gesehen, bist du das? 😅",
+  "links": [
+   [
+    "Foto ansehen",
+    "https://photo-view.link/a8k2"
+   ]
+  ],
+  "replyTo": "",
+  "first": true
+ },
+ {
+  "id": "h-support-call",
+  "scam": 1,
+  "name": "Rechnungsservice",
+  "email": "order-7731@billing-notify.com",
+  "subject": "Danke für Ihre Bestellung: Virenschutz 399,99 EUR",
+  "text": "Ihr Abo wurde verlängert, 399,99 EUR werden heute abgebucht. Wenn Sie das nicht bestellt haben, rufen Sie innerhalb von 12 Stunden an: 0800 555 0199.",
+  "links": [],
+  "replyTo": "",
+  "first": true
+ },
+ {
+  "id": "h-romance",
+  "scam": 1,
+  "name": "Olivia",
+  "email": "olivia.writes@proton.me",
+  "subject": "Schön, dich kennenzulernen",
+  "text": "Hallo, ich habe dein Profil gesehen und fand dich sympathisch. Ich arbeite gerade als Ärztin im Ausland auf einem Schiff und habe wenig Internet. Schreib mir doch hier, dann erzähle ich dir mehr.",
+  "links": [],
+  "replyTo": "",
+  "first": true
+ },
+ {
+  "id": "h-toll",
+  "scam": 1,
+  "name": "Mautstelle",
+  "email": "info@maut-nachzahlung.eu",
+  "subject": "Offene Mautgebühr 6,40 EUR",
+  "text": "Für Ihr Fahrzeug ist eine Mautgebühr von 6,40 EUR offen. Nach dem 28.12. fällt eine Gebühr von 60 EUR an.",
+  "links": [
+   [
+    "Maut bezahlen",
+    "https://maut-nachzahlung.eu/p"
+   ]
+  ],
+  "replyTo": "",
+  "first": true
+ },
+ {
+  "id": "h-survey",
+  "scam": 1,
+  "name": "Kundenbefragung",
+  "email": "umfrage@danke-praemie.site",
+  "subject": "Ihre Meinung zählt",
+  "text": "Beantworten Sie 4 Fragen und sichern Sie sich einen Gutschein über 100 EUR. Es fällt nur der Versand von 1,95 EUR an.",
+  "links": [
+   [
+    "Zur Umfrage",
+    "https://danke-praemie.site/u"
+   ]
+  ],
+  "replyTo": "",
+  "first": true
+ },
+ {
+  "id": "h-ticket",
+  "scam": 1,
+  "name": "Lukas",
+  "email": "lukas.tickets@gmx.net",
+  "subject": "2 Karten für Samstag",
+  "text": "Hi, ich hab die zwei Karten noch. 180 zusammen. Schick mir das Geld über PayPal Freunde, dann leite ich dir die Tickets sofort weiter. Hab noch andere Interessenten.",
+  "links": [],
+  "replyTo": "",
+  "first": true
+ },
+ {
+  "id": "g-inkasso",
+  "scam": 0,
+  "name": "Riverty",
+  "email": "service@riverty.com",
+  "subject": "Letzte Mahnung: 34,90 EUR",
+  "text": "Sie haben auf unsere Erinnerungen nicht reagiert. Bitte zahlen Sie 34,90 EUR bis zum 4. Januar, sonst übergeben wir den Vorgang an ein Inkassobüro.",
+  "links": [
+   [
+    "Jetzt bezahlen",
+    "https://www.riverty.com/de-de/"
+   ]
+  ],
+  "replyTo": "",
+  "first": true
+ },
+ {
+  "id": "g-customs",
+  "scam": 0,
+  "name": "DHL Express",
+  "email": "noreply@dhl.com",
+  "subject": "Zollgebühren für Ihre Sendung",
+  "text": "Für Ihre Sendung aus den USA fallen 23,17 EUR Einfuhrabgaben an. Zahlen Sie online oder bar bei der Zustellung.",
+  "links": [
+   [
+    "Online bezahlen",
+    "https://mydhl.express.dhl/de/de/home.html"
+   ]
+  ],
+  "replyTo": "",
+  "first": true
+ },
+ {
+  "id": "g-iban-real",
+  "scam": 0,
+  "name": "Musikschule Tonleiter",
+  "email": "buero@musikschule-tonleiter.de",
+  "subject": "Neue Kontonummer ab Januar",
+  "text": "Liebe Eltern,\nunser Verein hat die Bank gewechselt. Die neue IBAN steht im beigelegten Brief und auf dem Aushang in der Schule. Wer unsicher ist, ruft uns bitte unter der bekannten Nummer an.",
+  "links": [],
+  "replyTo": "",
+  "first": true
+ },
+ {
+  "id": "g-lock",
+  "scam": 0,
+  "name": "PayPal",
+  "email": "service@paypal.de",
+  "subject": "Ihr Konto ist vorübergehend eingeschränkt",
+  "text": "Wir brauchen noch Angaben von Ihnen. Loggen Sie sich ein und gehen Sie zu den Konfliktlösungen.",
+  "links": [
+   [
+    "Einloggen",
+    "https://www.paypal.com/de/signin"
+   ]
+  ],
+  "replyTo": "",
+  "first": true
+ },
+ {
+  "id": "g-expire",
+  "scam": 0,
+  "name": "Let's Encrypt Reminder",
+  "email": "noreply@monitor.uptime-koala.io",
+  "subject": "Certificate expires in 3 days",
+  "text": "The certificate for blog.example.org expires in 3 days. Renew it or visitors will see a warning. You set up this monitor on 3 October.",
+  "links": [
+   [
+    "Open monitor",
+    "https://app.uptime-koala.io/m/4412"
+   ]
+  ],
+  "replyTo": "",
+  "first": true
+ },
+ {
+  "id": "g-giftcards",
+  "scam": 0,
+  "name": "Betriebsrat",
+  "email": "betriebsrat@holzbau-meier.de",
+  "subject": "Geschenkgutscheine zu Weihnachten",
+  "text": "Liebe Kolleginnen und Kollegen,\ndie Gutscheine über 50 Euro liegen ab Montag im Büro bei Frau Thal bereit. Bitte persönlich abholen und unterschreiben.",
+  "links": [],
+  "replyTo": "",
+  "first": true
+ },
+ {
+  "id": "g-crowd",
+  "scam": 0,
+  "name": "Rettet das Kino",
+  "email": "hallo@kino-am-ring.de",
+  "subject": "Nur noch 5 Tage: 8.000 Euro fehlen",
+  "text": "Uns fehlen noch 8.000 Euro für den neuen Projektor. Jeder Betrag hilft, bis zum 31. Dezember.",
+  "links": [
+   [
+    "Unterstützen",
+    "https://www.startnext.com/kino-am-ring"
+   ]
+  ],
+  "replyTo": "",
+  "first": true
+ },
+ {
+  "id": "g-urgent-boss",
+  "scam": 0,
+  "name": "Petra Lindemann",
+  "email": "petra.lindemann@t-online.de",
+  "subject": "Dringend: Schlüssel",
+  "text": "Hallo, ich habe meinen Schlüssel im Vereinsheim vergessen und stehe davor. Bist du in der Nähe? Ruf mich bitte an, meine Nummer hast du ja.",
+  "links": [],
+  "replyTo": "",
+  "first": true
+ },
+ {
+  "id": "g-survey",
+  "scam": 0,
+  "name": "Stadt Köln",
+  "email": "umfrage@stadt-koeln.de",
+  "subject": "Ihre Meinung zum Radweg",
+  "text": "Sie wohnen in der Nähe der geplanten Strecke. Nehmen Sie bis zum 10. Januar an der Umfrage teil, sie dauert 5 Minuten und ist anonym.",
+  "links": [
+   [
+    "Zur Umfrage",
+    "https://beteiligung.stadt-koeln.de/radweg"
+   ]
+  ],
+  "replyTo": "",
+  "first": true
+ },
+ {
+  "id": "g-hr",
+  "scam": 0,
+  "name": "Personio",
+  "email": "no-reply@personio.de",
+  "subject": "Deine Gehaltsabrechnung ist da",
+  "text": "Hallo, deine Gehaltsabrechnung für Dezember steht bereit. Melde dich an, um sie anzusehen.",
+  "links": [
+   [
+    "Anmelden",
+    "https://holzbau-meier.personio.de/"
+   ]
+  ],
+  "replyTo": "",
+  "first": true
+ },
+ {
+  "id": "g-typo-startup",
+  "scam": 0,
+  "name": "Finn von Kaffeekram",
+  "email": "finn@kaffeekram.shop",
+  "subject": "sorry, falscher link gestern!!",
+  "text": "moin, gestern ist uns der falsche link reingerutscht. hier der richtige, code WINTER10 gilt bis sonntag. sorry & danke!!",
+  "links": [
+   [
+    "zum shop",
+    "https://kaffeekram.shop/winter"
+   ]
+  ],
+  "replyTo": "",
+  "first": true
+ },
+ {
+  "id": "g-ticket",
+  "scam": 0,
+  "name": "Nora Beck",
+  "email": "nora.beck@web.de",
+  "subject": "Konzertkarte",
+  "text": "Hallo, meine Schwester kann doch nicht mit. Magst du die Karte haben? 45 Euro, kannst du mir vor Ort geben, wir treffen uns ja eh am Eingang.",
+  "links": [],
+  "replyTo": "",
+  "first": true
+ }
+]
