@@ -5,6 +5,7 @@
  */
 import { session, type Session } from "electron";
 import { loadConfig, saveConfig } from "./config";
+import { language } from "../shared/i18n.ts";
 
 /** macOS uses the system spell checker: there is nothing to choose in the app. */
 export const SPELLING_SYSTEM_MANAGED = process.platform === "darwin";
@@ -65,13 +66,13 @@ export function toggleSpellLanguage(lang: string, ses: Session = session.default
   setSpellcheck({ languages: next }, ses);
 }
 
-let names: Intl.DisplayNames | null = null;
+const names: Partial<Record<string, Intl.DisplayNames>> = {};
 
-/** "de-DE" → "German (Germany)". */
+/** "de-DE" → "German (Germany)", in the shell's language. */
 export function languageName(code: string): string {
   try {
-    names ??= new Intl.DisplayNames(["en"], { type: "language" });
-    return names.of(code) ?? code;
+    const l = language();
+    return (names[l] ??= new Intl.DisplayNames([l], { type: "language" })).of(code) ?? code;
   } catch {
     return code;
   }

@@ -9,10 +9,10 @@ import { Fanout, REPLAY } from "../src/shared/replay.ts";
 import { checkGlobalShortcut, displayShortcut, parseShortcut, shortcutFromKeyEvent, suggestedGlobalShortcut } from "../src/shared/shortcut-policy.ts";
 import {
   CONNECT_PROGRESS,
-  HUB_RESTARTING_BANNER,
+  hubRestartingBanner,
   MAILTO_WAITING,
   RESTARTING,
-  RESTARTING_BANNER,
+  restartingBanner,
   embeddedHubFailure,
   explainStartFailure,
   forbiddenWord,
@@ -429,8 +429,8 @@ test("no implementation word reaches the user", () => {
   const everything = [
     RESTARTING.title,
     RESTARTING.detail,
-    RESTARTING_BANNER,
-    HUB_RESTARTING_BANNER,
+    restartingBanner(),
+    hubRestartingBanner(),
     ...["direct", "remote", "embedded"].flatMap((mode) => [startingNote(mode, "Home Hub"), startingNote(mode, ""), slowStartNote(mode)]),
     ...Object.values(CONNECT_PROGRESS).flatMap((f) => {
       const m = f("Home Hub", true, false);

@@ -17,7 +17,7 @@ import { app, dialog, net } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { signInThroughHub } from "./app-login";
-import { PLUS_SETTING_UP, PLUS_WAITING } from "./plus-policy";
+import { plusSettingUp, plusWaiting } from "./plus-policy";
 import { cancelPlusSignIn, signInWithPlus } from "./plus-sign-in";
 import { forgetHub, loadConfig, rememberHub, saveConfig, type DesktopConfig, type HubMode } from "./config";
 import {
@@ -70,6 +70,7 @@ import {
   stoppedUrl,
 } from "./windows";
 import { Channels, LOCAL_ORIGIN, type CheckError, type CheckOk, type CheckResult, type ConnectMode, type ConnectProgress, type RetryResult } from "../shared/ipc";
+import { tr } from "./i18n";
 
 let onChanged: () => void = () => {};
 
@@ -282,7 +283,7 @@ export async function removeHub(url: string, ask = !state.smoke): Promise<boolea
   if (ask && (signedIn || bytes > 0)) {
     const q = removeHubQuestion(name, { signedIn, bytes });
     const parent = state.connectWindow && !state.connectWindow.isDestroyed() ? state.connectWindow : undefined;
-    const opts: Electron.MessageBoxOptions = { type: "warning", buttons: [q.confirm, "Cancel"], defaultId: 1, cancelId: 1, message: q.message, detail: q.detail };
+    const opts: Electron.MessageBoxOptions = { type: "warning", buttons: [q.confirm, tr("Cancel")], defaultId: 1, cancelId: 1, message: q.message, detail: q.detail };
     const { response } = parent ? await dialog.showMessageBox(parent, opts) : await dialog.showMessageBox(opts);
     if (response !== 0) return false;
   }
@@ -297,8 +298,8 @@ export async function removeHub(url: string, ask = !state.smoke): Promise<boolea
     if (ask) {
       await dialog.showMessageBox({
         type: "warning",
-        message: `The mail kept on this computer for ${name} couldn't be deleted`,
-        detail: "This computer is signed out of it. Quit Postern, open it again and remove the Hub once more; the log folder has the details.",
+        message: tr("The mail kept on this computer for {name} couldn't be deleted", { name }),
+        detail: tr("This computer is signed out of it. Quit Postern, open it again and remove the Hub once more; the log folder has the details."),
       });
     }
     return false;
@@ -313,7 +314,7 @@ async function offerRemoveLocalMail(hubUrl: string, name: string): Promise<void>
   const bytes = localMailBytes(hubUrl);
   if (bytes <= 0) return;
   const q = removeLocalMailQuestion(name, bytes);
-  const { response } = await dialog.showMessageBox({ type: "question", buttons: [q.confirm, "Keep"], defaultId: 1, cancelId: 1, message: q.message, detail: q.detail });
+  const { response } = await dialog.showMessageBox({ type: "question", buttons: [q.confirm, tr("Keep")], defaultId: 1, cancelId: 1, message: q.message, detail: q.detail });
   if (response === 0) await removeLocalMail(hubUrl);
 }
 
@@ -491,7 +492,7 @@ function startDirect(hubUrl: string, name: string, creds: HubCredentials, route:
         syncHubEdgeHeaders();
         return failed("signed_out", signedOutByHub(name || hostOf(hubUrl)));
       }
-      if (cancelledStarts.has(sup)) return CANCELLED;
+      if (cancelledStarts.has(sup)) return cancelledResult();
       const e = err instanceof EngineStartError ? err : new EngineStartError("exited", err instanceof Error ? err.message : String(err));
       console.error("[app] start failed:", e.message);
       return failed("engine_failed", explainStartFailure(e.kind, e.lines, name, engineReadySeconds()));
@@ -501,7 +502,7 @@ function startDirect(hubUrl: string, name: string, creds: HubCredentials, route:
     // Zero-access: the Hub learns this computer's device key (one made at sign-in, or now).
     void registerDeviceKey(sup).catch(() => undefined);
     const signedIn = await signInLocally(ep);
-    if (engine !== sup) return failed("cancelled", { title: "Cancelled", detail: "" });
+    if (engine !== sup) return failed("cancelled", { title: tr("Cancelled"), detail: "" });
     activate("direct", hubUrl, name, ep.url, route);
     // Couldn't sign the session in quietly: the main window goes through the sign-in address once.
     if (!signedIn && state.primary) {
@@ -540,7 +541,7 @@ function recentCheck(input: string): CheckOk | null {
 /** Counts connect attempts: "Cancel" moves on, and whatever the old attempt still does is ignored. */
 let attempt = 0;
 
-const CANCELLED: CheckError = { ok: false, code: "cancelled", title: "Cancelled", detail: "" };
+const cancelledResult = (): CheckError => ({ ok: false, code: "cancelled", title: tr("Cancelled"), detail: "" });
 
 /** Starts the user cancelled: their failure is "Cancelled", not "couldn't start". */
 const cancelledStarts = new WeakSet<EngineSupervisor>();
@@ -584,7 +585,7 @@ async function connectDirect(res: CheckOk): Promise<CheckResult> {
   if (saved) {
     progress({ phase: "starting", ...CONNECT_PROGRESS.opening(name) });
     const r = await startDirect(hubUrl, name, saved);
-    if (cancelled()) return CANCELLED;
+    if (cancelled()) return cancelledResult();
     if (r.ok) return res;
     if (r.code !== "signed_out") return r;
   }
@@ -594,14 +595,14 @@ async function connectDirect(res: CheckOk): Promise<CheckResult> {
     onShown: () => progress({ phase: "signing-in", ...CONNECT_PROGRESS.signIn(name, gateway, process.platform === "win32"), signInWindow: true }),
     onFinishing: () => progress({ phase: "starting", ...CONNECT_PROGRESS.finishing() }),
   });
-  if (cancelled()) return CANCELLED;
+  if (cancelled()) return cancelledResult();
   if (!signIn.ok) return fail(signIn.code, signIn.title, signIn.detail, signIn.raw);
   saveToken(hubUrl, signIn.token, signIn.edgeHeaders, { deviceKey: signIn.deviceKey, accountKey: signIn.accountKey });
   let result: CheckOk = res;
   if (res.gateway) {
     // Behind Access the Hub's information was out of reach until now: check it (name, API version) with the new headers.
     const real = await checkHub(hubUrl, { edgeHeaders: signIn.edgeHeaders });
-    if (cancelled()) return CANCELLED;
+    if (cancelled()) return cancelledResult();
     if (!real.ok && real.code === "incompatible") return real;
     if (real.ok && !real.gateway && real.url === hubUrl) {
       result = real;
@@ -610,7 +611,7 @@ async function connectDirect(res: CheckOk): Promise<CheckResult> {
   }
   progress({ phase: "starting", ...CONNECT_PROGRESS.signedIn() });
   const r = await startDirect(hubUrl, name, { token: signIn.token, edgeHeaders: signIn.edgeHeaders, accountKey: signIn.accountKey });
-  if (cancelled()) return CANCELLED;
+  if (cancelled()) return cancelledResult();
   return r.ok ? result : r;
 }
 
@@ -622,24 +623,24 @@ async function connectDirect(res: CheckOk): Promise<CheckResult> {
 export async function connectWithPlus(mode: ConnectMode = "direct"): Promise<CheckResult> {
   const mine = ++attempt;
   const cancelled = () => mine !== attempt;
-  progress({ phase: "signing-in", title: PLUS_WAITING, detail: "" });
-  const signIn = await signInWithPlus({ onFinishing: () => progress({ phase: "starting", title: PLUS_SETTING_UP, detail: "" }) });
-  if (cancelled()) return CANCELLED;
+  progress({ phase: "signing-in", title: plusWaiting(), detail: "" });
+  const signIn = await signInWithPlus({ onFinishing: () => progress({ phase: "starting", title: plusSettingUp(), detail: "" }) });
+  if (cancelled()) return cancelledResult();
   if (!signIn.ok) {
-    if (signIn.cancelled) return CANCELLED;
+    if (signIn.cancelled) return cancelledResult();
     return fail(signIn.failure === "denied" ? "sign_in_cancelled" : signIn.failure === "offline" ? "offline" : "sign_in_failed", signIn.title, signIn.detail, signIn.raw);
   }
   const hubUrl = signIn.hubUrl;
   // The Hub's name and API version, with the headers the sign-in handed over.
   const res = await checkHub(hubUrl, { edgeHeaders: signIn.edgeHeaders });
-  if (cancelled()) return CANCELLED;
+  if (cancelled()) return cancelledResult();
   if (!res.ok) return res;
   const name = res.info.name || hostOf(hubUrl);
   if (mode === "direct" && directModeAvailable()) {
     saveToken(hubUrl, signIn.token, signIn.edgeHeaders, { deviceKey: signIn.deviceKey, accountKey: signIn.accountKey });
-    progress({ phase: "starting", title: PLUS_SETTING_UP, detail: "" });
+    progress({ phase: "starting", title: plusSettingUp(), detail: "" });
     const r = await startDirect(hubUrl, name, { token: signIn.token, edgeHeaders: signIn.edgeHeaders, accountKey: signIn.accountKey });
-    if (cancelled()) return CANCELLED;
+    if (cancelled()) return cancelledResult();
     return r.ok ? res : r;
   }
   // The Hub's web app signs this window in itself (Postern+ again, one click): the device
@@ -655,7 +656,7 @@ export async function connectWithPlus(mode: ConnectMode = "direct"): Promise<Che
   } catch {
     // best effort: the Hub's device list keeps the entry until it is removed there
   }
-  if (cancelled()) return CANCELLED;
+  if (cancelled()) return cancelledResult();
   await useHub(hubUrl, name, "remote");
   return res;
 }
@@ -675,14 +676,14 @@ export async function connectToHub(input: string, allowInsecure: boolean, mode: 
 /** "No server? Run a Hub on this computer." */
 export async function connectToEmbeddedHub(): Promise<CheckResult> {
   if (!embeddedHubAvailable()) {
-    return fail("embedded_failed", "This copy of Postern can't run a Hub", "It doesn't include one. Set a Hub up on a server instead, then enter its address here.");
+    return fail("embedded_failed", tr("This copy of Postern can't run a Hub"), tr("It doesn't include one. Set a Hub up on a server instead, then enter its address here."));
   }
   attempt++;
   try {
     const url = await startEmbeddedHub();
     const res = await checkHub(url, 5000);
     if (!res.ok) return res;
-    await useHub(res.url, res.info.name || "This computer", "embedded");
+    await useHub(res.url, res.info.name || tr("This computer"), "embedded");
     return res;
   } catch (err) {
     console.error("[hub] the Hub on this computer didn't start:", err);
@@ -714,10 +715,10 @@ export async function retryApp(sender: Electron.WebContents, target: unknown, pa
       const creds = savedCredentials(state.hubUrl);
       if (creds) return startDirect(state.hubUrl, state.hubName, creds);
     }
-    return failed("signed_out", signInAgain(state.hubName || "your Hub"));
+    return failed("signed_out", signInAgain(state.hubName));
   }
   if (state.mode === "embedded" && !embeddedHubRunning()) {
-    if (passive) return failed("embedded_failed", { title: "Your Hub on this computer isn't answering", detail: "It usually comes back on its own within a few seconds." });
+    if (passive) return failed("embedded_failed", { title: tr("Your Hub on this computer isn't answering"), detail: tr("It usually comes back on its own within a few seconds.") });
     try {
       await restartEmbeddedHub();
     } catch (err) {
@@ -727,7 +728,7 @@ export async function retryApp(sender: Electron.WebContents, target: unknown, pa
     setAppStatus("ok");
   }
   const url = back ?? state.hubUrl;
-  if (!url) return fail("unknown", "No Hub chosen yet", "Choose “Use a different Hub” to connect to one.");
+  if (!url) return fail("unknown", tr("No Hub chosen yet"), tr("Choose “Use a different Hub” to connect to one."));
   const res = await checkHub(url);
   if (!res.ok) return res;
   if (res.url !== state.hubUrl) await useHub(res.url, res.info.name, loadConfig().mode === "embedded" ? "embedded" : "remote");
@@ -742,7 +743,7 @@ export async function openLastHub(): Promise<void> {
   const cfg = loadConfig();
   launching = true;
   if (cfg.mode === "embedded" && embeddedHubAvailable()) {
-    const name = cfg.hubName || "This computer";
+    const name = cfg.hubName || tr("This computer");
     beginStartup("embedded", name);
     try {
       const url = await startEmbeddedHub();

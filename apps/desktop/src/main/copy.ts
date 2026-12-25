@@ -1,6 +1,7 @@
 /**
  * Everything the main process says to the user about starting, stopping and
- * signing out, in one place and without Electron imports (unit-tested with
+ * signing out, in one place and without Electron imports
+ * (German: shared/i18n.ts) (unit-tested with
  * `node --test`, including a check that no implementation word leaks out).
  *
  * House words: "Postern", "your Hub" (only when the Hub is really involved),
@@ -8,6 +9,8 @@
  * (status codes, addresses, log lines) goes in `raw` and is shown behind
  * "Details" only.
  */
+
+import { formatSize, tr } from "../shared/i18n.ts";
 
 export interface Message {
   title: string;
@@ -33,36 +36,44 @@ export function forbiddenWord(text: string): string | null {
 
 /** The line under the spinner once starting takes more than a moment. */
 export function startingNote(mode: StartMode, hubName: string): string {
-  if (mode === "remote") return hubName ? `Connecting to ${hubName}…` : "Connecting to your Hub…";
-  if (mode === "embedded") return "Starting your Hub on this computer…";
-  return "Starting Postern…";
+  if (mode === "remote") return hubName ? tr("Connecting to {hub}…", { hub: hubName }) : tr("Connecting to your Hub…");
+  if (mode === "embedded") return tr("Starting your Hub on this computer…");
+  return tr("Starting Postern…");
 }
 
 export function slowStartNote(mode: StartMode): string {
-  if (mode === "remote") return "Your Hub is taking a while to answer…";
-  return "This is taking longer than usual…";
+  if (mode === "remote") return tr("Your Hub is taking a while to answer…");
+  return tr("This is taking longer than usual…");
 }
 
+/** Getters: the language can change while the app runs. */
 export const RESTARTING: Message = {
-  title: "Postern is restarting…",
-  detail: "This only takes a moment. Nothing you wrote is lost.",
+  get title() {
+    return tr("Postern is restarting…");
+  },
+  get detail() {
+    return tr("This only takes a moment. Nothing you wrote is lost.");
+  },
 };
 
 /** The strip shown over a window while Postern restarts behind it. */
-export const RESTARTING_BANNER = "Postern is restarting…";
-export const HUB_RESTARTING_BANNER = "Your Hub on this computer is restarting…";
+export const restartingBanner = (): string => tr("Postern is restarting…");
+export const hubRestartingBanner = (): string => tr("Your Hub on this computer is restarting…");
 
 export const CONNECT_PROGRESS = {
-  opening: (name: string): Message => ({ title: `Opening ${name}…`, detail: "Getting your mail on this computer ready." }),
-  signInOpening: (name: string): Message => ({ title: `Sign in to ${name}`, detail: "Opening the sign-in window…" }),
+  opening: (name: string): Message => ({ title: tr("Opening {name}…", { name }), detail: tr("Getting your mail on this computer ready.") }),
+  signInOpening: (name: string): Message => ({ title: tr("Sign in to {name}", { name }), detail: tr("Opening the sign-in window…") }),
   signIn: (name: string, gateway: boolean, passkeys: boolean): Message => ({
-    title: `Sign in to ${name}`,
-    detail:
-      (gateway ? "Use the sign-in window. Confirm your email for Cloudflare Access first, then sign in to your Hub as usual." : "Use the sign-in window. Your password or single sign-on works as usual.") +
-      (passkeys ? " Passkeys work here too." : " If a passkey prompt doesn't appear in that window, sign in with your password or single sign-on instead."),
+    title: tr("Sign in to {name}", { name }),
+    detail: [
+      gateway
+        ? tr("Use the sign-in window. Confirm your email for Cloudflare Access first, then sign in to your Hub as usual.")
+        : tr("Use the sign-in window. Your password or single sign-on works as usual."),
+      passkeys ? tr("Passkeys work here too.") : tr("If a passkey prompt doesn't appear in that window, sign in with your password or single sign-on instead."),
+    ].join(" "),
   }),
-  finishing: (): Message => ({ title: "Finishing sign-in…", detail: "Just a moment." }),
-  signedIn: (): Message => ({ title: "Signed in", detail: "Getting your mail on this computer ready…" }),
+  finishing: (): Message => ({ title: tr("Finishing sign-in…"), detail: tr("Just a moment.") }),
+  signedIn: (): Message => ({ title: tr("Signed in"), detail: tr("Getting your mail on this computer ready…") }),
 } as const;
 
 // ── start-up failures ───────────────────────────────────────────────────
@@ -74,52 +85,52 @@ interface Pattern {
   message: (hub: string) => Omit<Message, "raw">;
 }
 
-const hubOr = (hub: string) => hub || "your Hub";
-
 /** Known reasons, matched against what the app's background process printed last. First match wins. */
 const PATTERNS: Pattern[] = [
   {
     re: /no space left on device|disk (is )?full|SQLITE_FULL|database or disk is full/i,
     message: () => ({
-      title: "This computer's disk is full",
-      detail: "Postern needs free space for the mail it keeps on this computer. Free up some space, then try again.",
+      title: tr("This computer's disk is full"),
+      detail: tr("Postern needs free space for the mail it keeps on this computer. Free up some space, then try again."),
     }),
   },
   {
     re: /database disk image is malformed|file is not a database|SQLITE_CORRUPT|SQLITE_NOTADB/i,
     message: () => ({
-      title: "The mail kept on this computer is damaged",
-      detail:
+      title: tr("The mail kept on this computer is damaged"),
+      detail: tr(
         "Postern can't open its copy of your mail. Your mail itself is safe with your mail provider. Choose “Use a different Hub”, remove this Hub from the list and connect again to download a fresh copy.",
+      ),
     }),
   },
   {
     re: /address already in use|another mail engine is running|database is locked|SQLITE_BUSY|resource temporarily unavailable|EADDRINUSE/i,
     message: () => ({
-      title: "Postern couldn't start",
-      detail: "Another copy of Postern may still be running on this computer. Quit it (or restart this computer), then try again.",
+      title: tr("Postern couldn't start"),
+      detail: tr("Another copy of Postern may still be running on this computer. Quit it (or restart this computer), then try again."),
     }),
   },
   {
     re: /x509|certificate|tls: /i,
     message: (hub) => ({
-      title: `${hubOr(hub)} couldn't be checked`.replace(/^your Hub/, "Your Hub"),
-      detail: "Its certificate isn't trusted on this computer (self-signed, expired or for another name). Postern never skips that check.",
+      title: hub ? tr("{hub} couldn't be checked", { hub }) : tr("Your Hub couldn't be checked"),
+      detail: tr("Its certificate isn't trusted on this computer (self-signed, expired or for another name). Postern never skips that check."),
     }),
   },
   {
     re: /cannot reach the Hub|no such host|dial tcp|connection refused|i\/o timeout|network is unreachable|context deadline exceeded|\bEOF\b|server misbehaving|TLS handshake timeout/i,
     message: (hub) => ({
-      title: `Postern couldn't reach ${hubOr(hub)}`,
-      detail:
+      title: hub ? tr("Postern couldn't reach {hub}", { hub }) : tr("Postern couldn't reach your Hub"),
+      detail: tr(
         "The first start on this computer needs your Hub. Check that you're online — and on your VPN or Tailscale, if your Hub needs it — then try again.",
+      ),
     }),
   },
   {
     re: /permission denied|operation not permitted|EACCES|EPERM|read-only file system/i,
     message: () => ({
-      title: "Postern can't use its folder on this computer",
-      detail: "It isn't allowed to read or write the files it keeps there. The log folder has the exact file and reason.",
+      title: tr("Postern can't use its folder on this computer"),
+      detail: tr("It isn't allowed to read or write the files it keeps there. The log folder has the exact file and reason."),
     }),
   },
 ];
@@ -157,18 +168,18 @@ export function explainStartFailure(kind: StartFailureKind, lines: readonly stri
 
   if (kind === "unavailable") {
     return withRaw({
-      title: "This copy of Postern can't keep mail on this computer",
-      detail: "Choose “Don't keep mail on this computer” to use your Hub's web app instead.",
+      title: tr("This copy of Postern can't keep mail on this computer"),
+      detail: tr("Choose “Don't keep mail on this computer” to use your Hub's web app instead."),
     });
   }
   if (kind === "spawn") {
     if (SPAWN_MISSING.test(text)) {
-      return withRaw({ title: "Postern is incomplete", detail: "A part of the app is missing. Install Postern again." });
+      return withRaw({ title: tr("Postern is incomplete"), detail: tr("A part of the app is missing. Install Postern again.") });
     }
     if (SPAWN_BLOCKED.test(text)) {
       return withRaw({
-        title: "This computer blocked Postern",
-        detail: "A part of the app wasn't allowed to run. Install Postern again; on a Mac, open it once from the Applications folder and allow it.",
+        title: tr("This computer blocked Postern"),
+        detail: tr("A part of the app wasn't allowed to run. Install Postern again; on a Mac, open it once from the Applications folder and allow it."),
       });
     }
   }
@@ -177,29 +188,28 @@ export function explainStartFailure(kind: StartFailureKind, lines: readonly stri
   }
   if (kind === "timeout") {
     return withRaw({
-      title: "Postern is taking too long to start",
-      detail: `It wasn't ready after ${seconds} seconds. Try again; if this keeps happening, the log folder has the details.`,
+      title: tr("Postern is taking too long to start"),
+      detail: tr("It wasn't ready after {seconds} seconds. Try again; if this keeps happening, the log folder has the details.", { seconds }),
     });
   }
   if (kind === "gave-up") {
     return withRaw({
-      title: "Postern keeps stopping",
-      detail: "It stopped several times in a row, so it won't try again on its own. Try again; if this keeps happening, the log folder has the details.",
+      title: tr("Postern keeps stopping"),
+      detail: tr("It stopped several times in a row, so it won't try again on its own. Try again; if this keeps happening, the log folder has the details."),
     });
   }
   return withRaw({
-    title: "Postern couldn't start",
-    detail: "Something stopped it while it was starting. Try again; if this keeps happening, the log folder has the details.",
+    title: tr("Postern couldn't start"),
+    detail: tr("Something stopped it while it was starting. Try again; if this keeps happening, the log folder has the details."),
   });
 }
 
 export function embeddedHubFailure(lines: readonly string[]): Message {
   const m = explainStartFailure("exited", lines);
-  // The same reasons apply; only the subject differs.
-  if (m.title === "Postern couldn't start" && !/Another copy/.test(m.detail)) {
-    return { ...m, title: "The Hub on this computer didn't start", detail: "Try again; if this keeps happening, the log folder has the details." };
-  }
-  return m;
+  // The same reasons apply; only the subject differs. A title of its own when no known reason
+  // (other than "something is still running") says more.
+  if (m.title !== tr("Postern couldn't start") || m.detail === tr("Another copy of Postern may still be running on this computer. Quit it (or restart this computer), then try again.")) return m;
+  return { ...m, title: tr("The Hub on this computer didn't start"), detail: tr("Try again; if this keeps happening, the log folder has the details.") };
 }
 
 // ── signed out ──────────────────────────────────────────────────────────
@@ -207,64 +217,52 @@ export function embeddedHubFailure(lines: readonly string[]): Message {
 /** The Hub ended this computer's session (revoked from another device, or an expired sign-in). */
 export function signedOutByHub(name: string): Message {
   return {
-    title: `You were signed out of ${name}`,
-    detail: "Your Hub ended this computer's session, so the mail kept on this computer was removed. Sign in again to get it back.",
+    title: tr("You were signed out of {name}", { name }),
+    detail: tr("Your Hub ended this computer's session, so the mail kept on this computer was removed. Sign in again to get it back."),
   };
 }
 
 /** The user chose Sign out. */
 export function signedOutByUser(name: string): Message {
-  return { title: `Signed out of ${name}`, detail: "The mail kept on this computer was removed. Sign in again whenever you like." };
+  return { title: tr("Signed out of {name}", { name }), detail: tr("The mail kept on this computer was removed. Sign in again whenever you like.") };
 }
 
 export function signInAgain(name: string): Message {
-  return { title: `Sign in to ${name}`, detail: "This computer isn't signed in anymore." };
+  return { title: name ? tr("Sign in to {name}", { name }) : tr("Sign in to your Hub"), detail: tr("This computer isn't signed in anymore.") };
 }
 
 export function savedSignInUnreadable(name: string): Message {
   return {
-    title: "Your saved sign-in couldn't be read",
-    detail: `This computer's key storage didn't let Postern open it (this can happen after an update, or if you chose “Deny”). Sign in to ${name} again.`,
+    title: tr("Your saved sign-in couldn't be read"),
+    detail: tr("This computer's key storage didn't let Postern open it (this can happen after an update, or if you chose “Deny”). Sign in to {name} again.", { name }),
   };
 }
 
 export const MAILTO_WAITING = (to: string): Message => ({
-  title: to ? `Sign in to write to ${to}` : "Sign in to write your message",
-  detail: "Postern opens a new message as soon as you're connected.",
+  title: to ? tr("Sign in to write to {to}", { to }) : tr("Sign in to write your message"),
+  detail: tr("Postern opens a new message as soon as you're connected."),
 });
 
 // ── removing data ───────────────────────────────────────────────────────
 
-export function formatBytes(n: number): string {
-  if (!Number.isFinite(n) || n <= 0) return "0 KB";
-  const units = ["KB", "MB", "GB", "TB"];
-  let v = n / 1024;
-  let i = 0;
-  while (v >= 1000 && i < units.length - 1) {
-    v /= 1024;
-    i++;
-  }
-  return `${v >= 100 || i === 0 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
-}
+export const formatBytes = formatSize;
 
 export function removeHubQuestion(name: string, o: { signedIn: boolean; bytes: number }): { message: string; detail: string; confirm: string } {
-  const what: string[] = [];
-  if (o.signedIn) what.push(`signs this computer out of ${name}`);
-  if (o.bytes > 0) what.push(`deletes the mail kept on this computer for it (${formatBytes(o.bytes)})`);
-  const does = what.length ? `This ${what.join(" and ")}.` : "";
+  const size = formatBytes(o.bytes);
+  const detail: string[] = [];
+  if (o.signedIn && o.bytes > 0) detail.push(tr("This signs this computer out of {name} and deletes the mail kept on this computer for it ({size}).", { name, size }));
+  else if (o.signedIn) detail.push(tr("This signs this computer out of {name}.", { name }));
+  else if (o.bytes > 0) detail.push(tr("This deletes the mail kept on this computer for it ({size}).", { size }));
   // The copy also holds what this computer hasn't handed to the Hub yet (changes and mail sent while offline).
-  const unsent = o.bytes > 0 ? " Anything not yet sent from this computer, such as messages written while offline, is lost." : "";
-  return {
-    message: `Remove ${name} from this computer?`,
-    detail: `${does}${unsent} Your mail stays with your mail provider and on your other devices.`.trim(),
-    confirm: "Remove",
-  };
+  if (o.bytes > 0) detail.push(tr("Anything not yet sent from this computer, such as messages written while offline, is lost."));
+  detail.push(tr("Your mail stays with your mail provider and on your other devices."));
+  return { message: tr("Remove {name} from this computer?", { name }), detail: detail.join(" "), confirm: tr("Remove") };
 }
 
 export function removeLocalMailQuestion(name: string, bytes: number): { message: string; detail: string; confirm: string } {
   return {
-    message: "Remove the mail kept on this computer?",
-    detail: `You're now using ${name} without keeping mail on this computer. The copy from before (${formatBytes(bytes)}) is still here. Anything in it not yet sent from this computer, such as messages written while offline, is lost. Your mail stays with your mail provider either way.`,
-    confirm: "Remove Copy",
+    message: tr("Remove the mail kept on this computer?"),
+    detail: tr("You're now using {name} without keeping mail on this computer. The copy from before ({size}) is still here. Anything in it not yet sent from this computer, such as messages written while offline, is lost. Your mail stays with your mail provider either way.", { name, size: formatBytes(bytes) }),
+    confirm: tr("Remove Copy"),
   };
 }

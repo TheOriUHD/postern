@@ -12,11 +12,36 @@ import type {
   RetryResult,
   StartupState,
 } from "../shared/ipc";
+import { language, setLanguageSource, translate, type ShellLanguage } from "../shared/i18n.ts";
+
+const ATTRIBUTES = ["title", "aria-label", "placeholder", "alt"];
+
+/** Puts the page's own HTML into the language in use (the English in the file is the key). */
+function translatePage(): void {
+  if (language() === "en") return;
+  document.documentElement.lang = language();
+  const english = (s: string) => s.replace(/\s+/g, " ").trim();
+  const walker = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const text = node.textContent ?? "";
+    const key = english(text);
+    if (!key || node.parentElement?.closest("script, style")) continue;
+    node.textContent = text.replace(/^(\s*)[\s\S]*?(\s*)$/, (_all, before: string, after: string) => `${before}${translate(key)}${after}`);
+  }
+  for (const name of ATTRIBUTES) {
+    for (const el of document.querySelectorAll(`[${name}]`)) {
+      const value = english(el.getAttribute(name) ?? "");
+      if (value) el.setAttribute(name, translate(value));
+    }
+  }
+}
 
 /** API the preload exposes to the app's own pages as window.mcLocal. */
 export interface LocalApi {
   /** Known before the first paint (the page lays itself out for it). */
   platform: string;
+  /** The language to draw the page in (main/i18n.ts). */
+  lang: ShellLanguage;
   state(): Promise<LocalState>;
   check(url: string): Promise<CheckResult>;
   use(url: string, allowInsecure: boolean, mode: ConnectMode): Promise<CheckResult>;
@@ -52,6 +77,9 @@ declare global {
     mcLocal: LocalApi;
   }
 }
+
+setLanguageSource(() => window.mcLocal.lang);
+translatePage();
 
 export function $(id: string): HTMLElement {
   const el = document.getElementById(id);

@@ -20,6 +20,7 @@ import { appOpen, state } from "./state";
 import { syncTray, trayAvailable } from "./tray";
 import { checkForUpdatesInteractive, setUpdatePrefs, updateStatus } from "./updater";
 import { openConnectWindow } from "./windows";
+import { tr } from "./i18n";
 
 const platform = process.platform as ShortcutPlatform;
 
@@ -59,7 +60,7 @@ export function applyQuickCompose(): void {
   }
   quick.registered = ok;
   if (!ok) {
-    quick.error = "Another app is already using this shortcut. Choose another one.";
+    quick.error = tr("Another app is already using this shortcut. Choose another one.");
     console.warn(`[shortcut] ${verdict.accelerator} is taken by another app`);
   }
 }
@@ -119,8 +120,8 @@ export function noteStillRunning(): void {
   saveConfig();
   if (!Notification.isSupported()) return;
   const n = new Notification({
-    title: "Postern is still running",
-    body: "It keeps watching for new mail. Open it from its icon near the clock; to change this, see Desktop App Options.",
+    title: tr("Postern is still running"),
+    body: tr("It keeps watching for new mail. Open it from its icon near the clock; to change this, see Desktop App Options."),
     silent: true,
     icon: appIcon(),
   });
@@ -245,11 +246,11 @@ export async function optionsAction(action: unknown): Promise<DesktopOptions> {
       const parent = state.optionsWindow && !state.optionsWindow.isDestroyed() ? state.optionsWindow : null;
       const opts: Electron.MessageBoxOptions = {
         type: "question",
-        buttons: ["Remove", "Cancel"],
+        buttons: [tr("Remove"), tr("Cancel")],
         defaultId: 1,
         cancelId: 1,
-        message: `Remove the mail kept on this computer for ${entry.name}?`,
-        detail: `This frees ${formatBytes(entry.bytes)}. Anything not yet sent from this computer, such as messages written while offline, is lost. Your mail stays with your mail provider and on your other devices; Postern downloads it again if you connect to ${entry.name} this way later.`,
+        message: tr("Remove the mail kept on this computer for {name}?", { name: entry.name }),
+        detail: tr("This frees {size}. Anything not yet sent from this computer, such as messages written while offline, is lost. Your mail stays with your mail provider and on your other devices; Postern downloads it again if you connect to {name} this way later.", { size: formatBytes(entry.bytes), name: entry.name }),
       };
       const response = state.smoke ? 0 : (parent ? await dialog.showMessageBox(parent, opts) : await dialog.showMessageBox(opts)).response;
       if (response === 0) await removeLocalMail(url);

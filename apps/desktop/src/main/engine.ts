@@ -39,6 +39,7 @@ import {
 import { CHILD_STDIO, holdStdin, stopChild } from "./child-stop";
 import { embeddedHubAvailable, embeddedHubBinary } from "./embedded-hub";
 import { busyPortPlan, portToRemember } from "./shell-policy";
+import { language } from "../shared/i18n.ts";
 
 export interface EngineCommand {
   cmd: string;
@@ -327,6 +328,7 @@ export class EngineSupervisor {
             Authorization: `Bearer ${ep.token}`,
             Accept: "application/json",
             "X-MC-Client": "desktop",
+            "Accept-Language": language(),
             ...(payload ? { "Content-Type": "application/json", "Content-Length": String(payload.length) } : {}),
           },
         },

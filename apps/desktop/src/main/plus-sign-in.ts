@@ -26,6 +26,8 @@ import {
 } from "./plus-policy";
 import { state } from "./state";
 import { newDeviceKey, publicKeyParam } from "./zero-access";
+import { loadConfig } from "./config";
+import { tr } from "./i18n";
 
 export type PlusSignInResult =
   | (Extract<SignInResult, { ok: true }> & { hubUrl: string })
@@ -82,7 +84,7 @@ export function signInWithPlus(hooks: PlusSignInHooks = {}): Promise<PlusSignInR
     codeChallenge: pkce.challenge,
     state: pkce.state,
     publicKey: publicKeyParam(deviceKey),
-    lang: plusLangFor([...app.getPreferredSystemLanguages(), app.getLocale()]),
+    lang: loadConfig().prefs.language ?? plusLangFor([...app.getPreferredSystemLanguages(), app.getLocale()]),
   });
 
   return new Promise<PlusSignInResult>((resolve) => {
@@ -123,7 +125,7 @@ export function signInWithPlus(hooks: PlusSignInHooks = {}): Promise<PlusSignInR
     registerPosternLinks();
     if (state.smoke) return; // tests deliver the callback themselves
     shell.openExternal(url).catch((err: unknown) => {
-      settle(failed("other", "Your browser couldn't be opened. Check that a default browser is set, then try again.", err instanceof Error ? err.message : String(err)));
+      settle(failed("other", tr("Your browser couldn't be opened. Check that a default browser is set, then try again."), err instanceof Error ? err.message : String(err)));
     });
   });
 }

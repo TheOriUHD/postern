@@ -91,7 +91,7 @@ export function setBadge(count: number): void {
     app.dock?.setBadge(count > 0 ? badgeLabel(count) : "");
   } else if (isWin) {
     for (const win of state.hubWindows) {
-      if (!win.isDestroyed()) win.setOverlayIcon(count > 0 ? overlay(count) : null, count > 0 ? `${count} unread` : "");
+      if (!win.isDestroyed()) win.setOverlayIcon(count > 0 ? overlay(count) : null, count > 0 ? tr("{n} unread", { n: count }) : "");
     }
   } else {
     app.setBadgeCount(count); // Unity launcher API; ignored where unsupported
@@ -101,7 +101,7 @@ export function setBadge(count: number): void {
 
 /** Applies the current unread overlay to a newly opened window (Windows). */
 export function applyBadgeTo(win: Electron.BrowserWindow): void {
-  if (isWin && state.unread > 0 && !win.isDestroyed()) win.setOverlayIcon(overlay(state.unread), `${state.unread} unread`);
+  if (isWin && state.unread > 0 && !win.isDestroyed()) win.setOverlayIcon(overlay(state.unread), tr("{n} unread", { n: state.unread }));
 }
 
 export function refreshTray(): void {

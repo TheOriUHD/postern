@@ -27,6 +27,7 @@ import { appOpen, DOCS_URL, state } from "./state";
 import { tokensPersist } from "./token-store";
 import { setBadge } from "./tray";
 import { applyTheme, markStatusHandled, openConnectWindow, openOptionsWindow, showPrimary } from "./windows";
+import { shellLanguage, tr } from "./i18n";
 
 type AnyEvent = IpcMainEvent | IpcMainInvokeEvent;
 
@@ -128,6 +129,11 @@ export function registerIpc(actions: BridgeActions): void {
     e.returnValue = ctx;
   });
 
+  // ── the app's own pages: which language to draw in ──
+  ipcMain.on(Channels.language, (e) => {
+    e.returnValue = shellLanguage();
+  });
+
   // ── app pages and the app's own pages: is the title bar inset, is the window in full screen (K-017) ──
   ipcMain.on(Channels.frame, (e) => {
     e.returnValue = frameForSender(e.sender, !!e.senderFrame && e.senderFrame.parent === null);
@@ -150,6 +156,16 @@ export function registerIpc(actions: BridgeActions): void {
     actions.onMenuChanged();
     return ok;
   });
+  // The account's language setting, as the web app shows it: menus, dialogs and the app's own pages follow.
+  onHub(Channels.setLanguage, (_e, lang) => {
+    if (lang !== "de" && lang !== "en") return;
+    const cfg = loadConfig();
+    if (cfg.prefs.language === lang) return;
+    cfg.prefs.language = lang;
+    saveConfig();
+    state.optionsWindow?.webContents.reload();
+    actions.onMenuChanged();
+  });
   handleHub(Channels.getHubUrl, () => state.hubUrl ?? "");
   onHub(Channels.setTheme, (_e, theme) => {
     const choice = themeChoice(theme);
@@ -163,7 +179,7 @@ export function registerIpc(actions: BridgeActions): void {
     applyTheme();
   });
   handleHub(Channels.openAttachment, (e, url, filename) =>
-    typeof url === "string" ? openAttachment(e.sender, url, typeof filename === "string" ? filename : undefined) : { ok: false, error: "This file can't be opened from here." },
+    typeof url === "string" ? openAttachment(e.sender, url, typeof filename === "string" ? filename : undefined) : { ok: false, error: tr("This file can't be opened from here.") },
   );
   onHub(Channels.openDesktopOptions, () => openOptionsWindow());
   onHub(Channels.setMenuCommands, (e, list) => {

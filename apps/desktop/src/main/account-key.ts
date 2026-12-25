@@ -15,6 +15,7 @@ import type { UnlockAccountResult } from "../shared/ipc";
 import type { EngineSupervisor } from "./engine";
 import { loadAccountKey, loadDeviceKey, saveAccountKey, saveDeviceKey } from "./token-store";
 import { newDeviceKey, sealAccountKey, usableAccountKey } from "./zero-access";
+import { tr } from "./i18n";
 
 function errorOf(body: unknown): { code?: string; message?: string } {
   const e = (body as { error?: { code?: unknown; message?: unknown } } | null)?.error;
@@ -23,20 +24,20 @@ function errorOf(body: unknown): { code?: string; message?: string } {
 
 /** Unlocks with the encryption password through the engine and keeps the account key it returns. */
 export async function unlockAccount(engine: EngineSupervisor | null, password: unknown): Promise<UnlockAccountResult> {
-  if (!engine?.current) return { ok: false, code: "unavailable", message: "Postern isn't running on this computer right now. Try again in a moment." };
-  if (typeof password !== "string" || !password) return { ok: false, code: "wrong_password", message: "Enter your password." };
+  if (!engine?.current) return { ok: false, code: "unavailable", message: tr("Postern isn't running on this computer right now. Try again in a moment.") };
+  if (typeof password !== "string" || !password) return { ok: false, code: "wrong_password", message: tr("Enter your password.") };
   let r;
   try {
     // Argon2 on this computer: give it time.
     r = await engine.localRequest("POST", "/api/v1/engine/unlock", { password }, 120_000);
   } catch (err) {
     console.warn("[direct] unlock through the engine:", err instanceof Error ? err.message : err);
-    return { ok: false, code: "unavailable", message: "Postern on this computer didn't answer. Try again." };
+    return { ok: false, code: "unavailable", message: tr("Postern on this computer didn't answer. Try again.") };
   }
   if (r.status < 200 || r.status > 299) {
     const e = errorOf(r.body);
-    if (r.status === 403) return { ok: false, code: "wrong_password", message: e.message || "That password doesn't unlock your data.", status: r.status };
-    return { ok: false, code: e.code || "unlock_failed", message: e.message || "Your data couldn't be unlocked. Try again.", status: r.status };
+    if (r.status === 403) return { ok: false, code: "wrong_password", message: e.message || tr("That password doesn't unlock your data."), status: r.status };
+    return { ok: false, code: e.code || "unlock_failed", message: e.message || tr("Your data couldn't be unlocked. Try again."), status: r.status };
   }
   const k = usableAccountKey((r.body as { accountKey?: unknown } | null)?.accountKey);
   if (k) {

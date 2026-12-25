@@ -2,6 +2,7 @@
  * Pure helpers (no Electron imports) so they can be unit-tested with
  * `node --test` directly from the TypeScript source.
  */
+import { tr } from "../shared/i18n.ts";
 
 export type NormalizeResult =
   | { ok: true; url: string; insecure: boolean; local: boolean }
@@ -39,8 +40,8 @@ export function isTailscale(hostname: string): boolean {
  */
 export function normalizeHubUrl(input: string): NormalizeResult {
   let raw = input.trim();
-  if (!raw) return { ok: false, error: "Enter the address of your Hub, for example https://mail.example.com." };
-  if (/\s/.test(raw)) return { ok: false, error: "The address can't contain spaces." };
+  if (!raw) return { ok: false, error: tr("Enter the address of your Hub, for example https://mail.example.com.") };
+  if (/\s/.test(raw)) return { ok: false, error: tr("The address can't contain spaces.") };
   if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) {
     const hostPart = raw.split(/[/?#]/)[0] ?? "";
     const host = hostPart.replace(/:\d+$/, "");
@@ -50,13 +51,13 @@ export function normalizeHubUrl(input: string): NormalizeResult {
   try {
     u = new URL(raw);
   } catch {
-    return { ok: false, error: "That doesn't look like a web address." };
+    return { ok: false, error: tr("That doesn't look like a web address.") };
   }
   if (u.protocol !== "https:" && u.protocol !== "http:") {
-    return { ok: false, error: "Use an http:// or https:// address." };
+    return { ok: false, error: tr("Use an http:// or https:// address.") };
   }
-  if (!u.hostname) return { ok: false, error: "The address needs a host name." };
-  if (u.username || u.password) return { ok: false, error: "Leave the user name and password out of the address." };
+  if (!u.hostname) return { ok: false, error: tr("The address needs a host name.") };
+  if (u.username || u.password) return { ok: false, error: tr("Leave the user name and password out of the address.") };
   const insecure = u.protocol === "http:" && !isLoopback(u.hostname) && !isTailscale(u.hostname);
   return { ok: true, url: u.origin, insecure, local: isLocalHost(u.hostname) };
 }

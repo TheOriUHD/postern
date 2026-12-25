@@ -1,5 +1,6 @@
 /** The "Find on Page" bar (its own small view in the corner of an app window). */
 import { $ } from "./local-api";
+import { tr } from "../shared/i18n.ts";
 
 const api = window.mcLocal;
 const form = $("find-form") as HTMLFormElement;
@@ -36,7 +37,7 @@ api.onFindResult((r) => {
     input.select();
     return;
   }
-  count.textContent = !input.value ? "" : r.matches === 0 ? "No matches" : `${r.active} of ${r.matches}`;
+  count.textContent = !input.value ? "" : r.matches === 0 ? tr("No matches") : tr("{active} of {matches}", { active: r.active, matches: r.matches });
   count.classList.toggle("none", !!input.value && r.matches === 0);
 });
 input.focus();

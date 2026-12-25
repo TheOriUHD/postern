@@ -3,12 +3,13 @@ import path from "node:path";
 import { ARG_VERSION, Channels, LOCAL_ORIGIN, type AppStatus, type ConnectNotice, type StartupState } from "../shared/ipc";
 import { appIcon } from "./assets";
 import { loadConfig, saveConfig, type ExtraWindowState, type WindowState } from "./config";
-import { HUB_RESTARTING_BANNER, RESTARTING, RESTARTING_BANNER, type Message } from "./copy";
+import { hubRestartingBanner, RESTARTING, restartingBanner, type Message } from "./copy";
 import { explainNetError } from "./hub-check";
 import { classifyNetError, sameOrigin } from "./policy";
 import { adoptFrame } from "./frame";
 import { backingColor, cascadeBounds, clampZoom, isDarkColor, isHexColor, overlapsDisplay, restorableRoute, stepZoom, titleBarOptions, type Rect } from "./shell-policy";
 import { appOpen, state, transition } from "./state";
+import { tr } from "./i18n";
 
 const isMac = process.platform === "darwin";
 
@@ -184,7 +185,7 @@ export function showStrip(wc: WebContents, text: string | null, forMs = 0): void
 /** Tells every app window (and its page) whether Postern is working, restarting or stopped. */
 export function setAppStatus(status: AppStatus): void {
   state.appStatus = status;
-  const banner = state.mode === "embedded" ? HUB_RESTARTING_BANNER : RESTARTING_BANNER;
+  const banner = state.mode === "embedded" ? hubRestartingBanner() : restartingBanner();
   for (const win of state.hubWindows) {
     if (win.isDestroyed()) continue;
     const wc = win.webContents;
@@ -261,11 +262,11 @@ export function adoptHubWindow(win: BrowserWindow, primary: boolean): void {
     const leave =
       dialog.showMessageBoxSync(win, {
         type: "question",
-        buttons: ["Leave", "Stay"],
+        buttons: [tr("Leave"), tr("Stay")],
         defaultId: 1,
         cancelId: 1,
-        message: "Leave without saving?",
-        detail: "Something on this page isn't saved yet.",
+        message: tr("Leave without saving?"),
+        detail: tr("Something on this page isn't saved yet."),
       }) === 0;
     if (leave) e.preventDefault();
     else state.quitting = false; // "Stay" also calls off a quit that was under way
@@ -278,7 +279,7 @@ export function adoptHubWindow(win: BrowserWindow, primary: boolean): void {
   });
   wc.on("did-stop-loading", () => {
     hooks.onWindowsChanged?.();
-    if (state.appStatus === "restarting" && !statusHandled.has(wc)) showStrip(wc, state.mode === "embedded" ? HUB_RESTARTING_BANNER : RESTARTING_BANNER);
+    if (state.appStatus === "restarting" && !statusHandled.has(wc)) showStrip(wc, state.mode === "embedded" ? hubRestartingBanner() : restartingBanner());
   });
   wc.on("zoom-changed", (_e, direction) => setZoom(direction));
   // The colour the web app paints behind everything: new windows open in it, so nothing flashes.
@@ -480,8 +481,8 @@ export function offlineUrl(target: string, code: number | string, description: s
     return localPage("offline.html", {
       url: target,
       kind: "restarting",
-      title: "Your Hub on this computer isn't answering",
-      detail: "It usually comes back on its own within a few seconds.",
+      title: tr("Your Hub on this computer isn't answering"),
+      detail: tr("It usually comes back on its own within a few seconds."),
       raw: `${description} (${code})`,
     });
   }
@@ -523,8 +524,8 @@ function watchLoadFailures(win: BrowserWindow): void {
         localPage("offline.html", {
           url,
           kind: "hub",
-          title: "Your Hub isn't answering",
-          detail: "The server in front of your Hub answered, but your Hub didn't. It may be stopped or restarting.",
+          title: tr("Your Hub isn't answering"),
+          detail: tr("The server in front of your Hub answered, but your Hub didn't. It may be stopped or restarting."),
           raw: `HTTP ${httpResponseCode}`,
         }),
       );
@@ -540,7 +541,7 @@ function watchLoadFailures(win: BrowserWindow): void {
     if (crashes.length > 3) return;
     setTimeout(() => {
       if (win.isDestroyed()) return;
-      wc.once("did-finish-load", () => showStrip(wc, "This window had a problem and was reloaded.", 8000));
+      wc.once("did-finish-load", () => showStrip(wc, tr("This window had a problem and was reloaded."), 8000));
       wc.reload();
     }, 1000);
   });
@@ -551,11 +552,11 @@ function watchLoadFailures(win: BrowserWindow): void {
     void dialog
       .showMessageBox(win, {
         type: "warning",
-        buttons: ["Wait", "Reload"],
+        buttons: [tr("Wait"), tr("Reload")],
         defaultId: 0,
         cancelId: 0,
-        message: "This window isn't responding",
-        detail: "You can wait for it, or reload it. Reloading may lose text that wasn't saved yet.",
+        message: tr("This window isn't responding"),
+        detail: tr("You can wait for it, or reload it. Reloading may lose text that wasn't saved yet."),
       })
       .then(({ response }) => {
         asking = false;
@@ -591,7 +592,7 @@ export function openConnectWindow(opts: { notice?: ConnectNotice; prefill?: stri
     minWidth: 460,
     minHeight: 600,
     show: false,
-    title: "Connect to your Hub",
+    title: tr("Connect to your Hub"),
     backgroundColor: background(),
     icon: isMac ? undefined : appIcon(),
     ...titleBarOptions(process.platform),
@@ -629,7 +630,7 @@ export function openOptionsWindow(): BrowserWindow {
     minWidth: 460,
     minHeight: 480,
     show: false,
-    title: "Desktop App Options",
+    title: tr("Desktop App Options"),
     backgroundColor: background(),
     icon: isMac ? undefined : appIcon(),
     autoHideMenuBar: true,

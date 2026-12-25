@@ -59,6 +59,9 @@ linux:
   icon: packaging/icons
   category: Network;Email;Office
   synopsis: Fast mail client for your self-hosted Postern Hub
+  desktop:
+    entry:
+      "Comment[de]": Schnelle Mail-App für deinen eigenen Postern-Hub
   description: Postern connects to your own Hub and keeps every mailbox in sync across devices.
   maintainer: Postern maintainers <maintainers@example.org>
   vendor: Postern

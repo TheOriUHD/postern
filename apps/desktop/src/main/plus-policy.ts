@@ -17,6 +17,7 @@
  */
 import type { EdgeHeaders } from "@postern/protocol";
 import { decodeEdgeHeaders } from "./direct-policy";
+import { tr } from "../shared/i18n.ts";
 
 export const DEFAULT_PLUS_PORTAL = "https://plus.posternmail.app";
 export const PLUS_REDIRECT_URI = "postern://plus-callback";
@@ -142,30 +143,30 @@ export function plusLangFor(locales: readonly string[]): "en" | "de" {
 
 // ── words on the connect screen ─────────────────────────────────────────
 
-export const PLUS_WAITING = "Waiting for you to sign in in your browser…";
-export const PLUS_SETTING_UP = "Setting up your mail…";
+export const plusWaiting = (): string => tr("Waiting for you to sign in in your browser…");
+export const plusSettingUp = (): string => tr("Setting up your mail…");
 
 export type PlusFailure = "denied" | "stateMismatch" | "badHub" | "expired" | "offline" | "timeout" | "other";
 
-const DIDNT_FINISH = "Sign-in didn't finish";
+const didntFinish = (): string => tr("Sign-in didn't finish");
 
 /** What a failed Postern+ sign-in says (title, detail). `message`: the cause, for "other". */
 export function plusFailureMessage(kind: PlusFailure, message?: string): { title: string; detail: string } {
   switch (kind) {
     case "denied":
-      return { title: "Sign-in cancelled", detail: "You didn't allow Postern on this device. Sign in again whenever you like." };
+      return { title: tr("Sign-in cancelled"), detail: tr("You didn't allow Postern on this device. Sign in again whenever you like.") };
     case "stateMismatch":
-      return { title: DIDNT_FINISH, detail: "The answer from the browser didn't match this request. Try again." };
+      return { title: didntFinish(), detail: tr("The answer from the browser didn't match this request. Try again.") };
     case "badHub":
-      return { title: DIDNT_FINISH, detail: "The sign-in pointed to an unknown Hub. Try again." };
+      return { title: didntFinish(), detail: tr("The sign-in pointed to an unknown Hub. Try again.") };
     case "expired":
-      return { title: DIDNT_FINISH, detail: "This sign-in has expired. Start again from the app." };
+      return { title: didntFinish(), detail: tr("This sign-in has expired. Start again from the app.") };
     case "offline":
-      return { title: "Couldn't reach Postern+", detail: "Check your internet connection and try again." };
+      return { title: tr("Couldn't reach Postern+"), detail: tr("Check your internet connection and try again.") };
     case "timeout":
-      return { title: DIDNT_FINISH, detail: "The browser didn't answer in time. Try again." };
+      return { title: didntFinish(), detail: tr("The browser didn't answer in time. Try again.") };
     case "other":
-      return { title: DIDNT_FINISH, detail: message?.trim() || "Try again." };
+      return { title: didntFinish(), detail: message?.trim() || tr("Try again.") };
   }
 }
 
@@ -181,6 +182,6 @@ export function plusCallbackFailure(cb: PlusCallback): { kind: PlusFailure; mess
     case "badHub":
       return { kind: "badHub" };
     case "invalid":
-      return { kind: "other", message: cb.message ?? "The browser sent an incomplete answer. Try again." };
+      return { kind: "other", message: cb.message ?? tr("The browser sent an incomplete answer. Try again.") };
   }
 }

@@ -12,6 +12,10 @@ export const Channels = {
   context: "bridge:context",
   // preload → main, synchronous, once per page (app pages and the app's own pages): the window's frame
   frame: "window:frame",
+  // preload → main, synchronous, once per page of the app's own: the language to draw it in
+  language: "local:language",
+  // preload (app pages) → main: the web app now shows this language (the account's setting)
+  setLanguage: "bridge:set-language",
   // main → page: the frame changed (full screen on / off)
   frameChanged: "window:frame-changed",
   // Hub page → main (bridge)

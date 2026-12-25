@@ -54,6 +54,7 @@ import {
   stoppedUrl,
   targetHubWindow,
 } from "./windows";
+import { tr } from "./i18n";
 
 // Settings from before the rename to Postern: MAILCLIENT_* still works where POSTERN_* is unset.
 for (const k of ["THEME", "DEVTOOLS", "DISABLE_UPDATES"]) {
@@ -64,6 +65,8 @@ for (const k of ["THEME", "DEVTOOLS", "DISABLE_UPDATES"]) {
 const argv = process.argv.slice(1);
 state.smoke = argv.includes("--smoke-test");
 state.dev = !app.isPackaged;
+// The smoke tests look for the English words.
+if (state.smoke) process.env.POSTERN_LANG ||= "en";
 const screenshotArg = argv.find((a) => a.startsWith("--screenshot="))?.slice("--screenshot=".length);
 
 if (state.smoke) {
@@ -270,7 +273,7 @@ function start(): void {
     app.setAboutPanelOptions({
       applicationName: "Postern",
       applicationVersion: app.getVersion(),
-      copyright: "Postern is free software. See the project page for its license.",
+      copyright: tr("Postern is free software. See the project page for its license."),
       website: HOMEPAGE,
     });
     serveLocalPages();
@@ -328,8 +331,8 @@ function start(): void {
           return;
         }
         const m = {
-          title: "Your Hub on this computer stopped",
-          detail: "It stopped several times in a row, so it won't start again on its own. Try again; if this keeps happening, the log folder has the details.",
+          title: tr("Your Hub on this computer stopped"),
+          detail: tr("It stopped several times in a row, so it won't start again on its own. Try again; if this keeps happening, the log folder has the details."),
           raw: embeddedHubLastLines().join("\n"),
         };
         setStoppedMessage(m);

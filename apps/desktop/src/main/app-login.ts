@@ -40,6 +40,7 @@ import { originOf, sameOrigin } from "./policy";
 import { state } from "./state";
 import { background } from "./windows";
 import { newDeviceKey, openAccountKey, publicKeyParam, type DeviceKeyPair } from "./zero-access";
+import { tr } from "./i18n";
 
 /** In-memory session: the Hub's browser cookies don't outlive the sign-in. */
 export const SIGN_IN_PARTITION = "mailclient-hub-sign-in";
@@ -116,26 +117,26 @@ export async function exchangeAppCode(hubUrl: string, code: string, codeVerifier
       timeoutMs: 20_000,
     });
   } catch (err) {
-    return { ...fail("sign_in_failed", "Couldn't finish signing in", "Your Hub didn't answer. Check your connection and try again.", err instanceof Error ? err.message : String(err)), network: true };
+    return { ...fail("sign_in_failed", tr("Couldn't finish signing in"), tr("Your Hub didn't answer. Check your connection and try again."), err instanceof Error ? err.message : String(err)), network: true };
   }
   if (res.kind === "gateway") {
     return fail(
       "sign_in_failed",
-      "Cloudflare Access turned this computer away",
+      tr("Cloudflare Access turned this computer away"),
       redirectEdge
-        ? "Your Hub is protected by Cloudflare Access, and the pass it gave this computer wasn't accepted. Whoever runs your Hub needs to check its Cloudflare Access service token and policy."
-        : "Your Hub is protected by Cloudflare Access, but it didn't give this computer a pass for it. Whoever runs your Hub needs to set up a Cloudflare Access service token for it.",
+        ? tr("Your Hub is protected by Cloudflare Access, and the pass it gave this computer wasn't accepted. Whoever runs your Hub needs to check its Cloudflare Access service token and policy.")
+        : tr("Your Hub is protected by Cloudflare Access, but it didn't give this computer a pass for it. Whoever runs your Hub needs to set up a Cloudflare Access service token for it."),
       redirectEdge ? "Access rejected the service token (POSTERN_ACCESS_CLIENT_ID / POSTERN_ACCESS_CLIENT_SECRET, Access policy)" : "The Hub sent no Access service token (POSTERN_ACCESS_CLIENT_ID / POSTERN_ACCESS_CLIENT_SECRET are not set)",
     );
   }
   const body = (jsonBody(res) ?? null) as unknown;
   if (res.status < 200 || res.status > 299) {
     const msg = (body as { error?: { message?: string } } | null)?.error?.message;
-    return { ...fail("sign_in_failed", "Couldn't finish signing in", msg || "Your Hub didn't accept the sign-in. Try signing in again.", `HTTP ${res.status}`), status: res.status };
+    return { ...fail("sign_in_failed", tr("Couldn't finish signing in"), msg || tr("Your Hub didn't accept the sign-in. Try signing in again."), `HTTP ${res.status}`), status: res.status };
   }
   const auth = body as AuthResult | null;
   if (!auth || typeof auth.token !== "string" || !auth.token) {
-    return fail("sign_in_failed", "Couldn't finish signing in", "Your Hub answered, but without a sign-in for this computer. Update your Hub and try again.");
+    return fail("sign_in_failed", tr("Couldn't finish signing in"), tr("Your Hub answered, but without a sign-in for this computer. Update your Hub and try again."));
   }
   let accountKey: string | null = null;
   if (typeof auth.sealedAccountKey === "string" && auth.sealedAccountKey) {
@@ -190,7 +191,7 @@ export function signInThroughHub(hubUrl: string, hubName: string, parent: Browse
     show: false,
     // Attached to the connect screen on every platform: it stays in front of it and moves with it.
     parent: parent && !parent.isDestroyed() ? parent : undefined,
-    title: `Sign in to ${hubName || new URL(hubOrigin).host}`,
+    title: tr("Sign in to {name}", { name: hubName || new URL(hubOrigin).host }),
     backgroundColor: background(),
     icon: isMac ? undefined : appIcon(),
     autoHideMenuBar: true,
@@ -218,7 +219,7 @@ export function signInThroughHub(hubUrl: string, hubName: string, parent: Browse
     let settled = false;
     let exchanging = false;
     let returns = 0;
-    const timer = setTimeout(() => settle(fail("sign_in_cancelled", "Sign-in timed out", "The sign-in window was open for a long time. Try again.")), SIGN_IN_TIMEOUT_MS);
+    const timer = setTimeout(() => settle(fail("sign_in_cancelled", tr("Sign-in timed out"), tr("The sign-in window was open for a long time. Try again."))), SIGN_IN_TIMEOUT_MS);
     const settle = (r: SignInResult, close = true) => {
       if (settled) return;
       settled = true;
@@ -232,9 +233,9 @@ export function signInThroughHub(hubUrl: string, hubName: string, parent: Browse
       if (settled || exchanging) return;
       const parsed = parseAuthRedirect(url, pkce.state);
       if (!parsed.ok) {
-        if (parsed.error === "access_denied") settle(fail("sign_in_cancelled", "Sign-in cancelled", "You didn't allow Postern on this computer. Connect again whenever you like."));
-        else if (parsed.error === "state_mismatch") settle(fail("sign_in_failed", "Couldn't finish signing in", "The answer from the sign-in page didn't match this request. Try again."));
-        else settle(fail("sign_in_failed", "Couldn't finish signing in", parsed.message ?? "The sign-in page sent an incomplete answer. Try again."));
+        if (parsed.error === "access_denied") settle(fail("sign_in_cancelled", tr("Sign-in cancelled"), tr("You didn't allow Postern on this computer. Connect again whenever you like.")));
+        else if (parsed.error === "state_mismatch") settle(fail("sign_in_failed", tr("Couldn't finish signing in"), tr("The answer from the sign-in page didn't match this request. Try again.")));
+        else settle(fail("sign_in_failed", tr("Couldn't finish signing in"), parsed.message ?? tr("The sign-in page sent an incomplete answer. Try again.")));
         return;
       }
       exchanging = true;
@@ -249,7 +250,7 @@ export function signInThroughHub(hubUrl: string, hubName: string, parent: Browse
     });
 
     win.on("closed", () => {
-      if (!exchanging) settle(fail("sign_in_cancelled", "Sign-in cancelled", "The sign-in window was closed before you finished."), false);
+      if (!exchanging) settle(fail("sign_in_cancelled", tr("Sign-in cancelled"), tr("The sign-in window was closed before you finished.")), false);
     });
     // Signed in, but the Hub's web app went to the mailbox instead of back to the
     // consent page (e.g. right after creating a new Hub's first account): resume.
@@ -261,12 +262,12 @@ export function signInThroughHub(hubUrl: string, hubName: string, parent: Browse
         return;
       }
       if (returns >= 3) {
-        settle(fail("sign_in_failed", "Couldn't finish signing in", "Your Hub kept opening your mailbox instead of asking to connect this computer. Try again; if it keeps happening, update your Hub."));
+        settle(fail("sign_in_failed", tr("Couldn't finish signing in"), tr("Your Hub kept opening your mailbox instead of asking to connect this computer. Try again; if it keeps happening, update your Hub.")));
         return;
       }
       returns++;
       // The mailbox doesn't belong in this small window: cover it while going back to the sign-in page.
-      if (!win.isDestroyed()) win.setTitle("Finishing sign-in…");
+      if (!win.isDestroyed()) win.setTitle(tr("Finishing sign-in…"));
       void wc.insertCSS("html { visibility: hidden !important; }").catch(() => undefined);
       void wc.loadURL(startUrl).catch(() => undefined);
     };
@@ -276,11 +277,11 @@ export function signInThroughHub(hubUrl: string, hubName: string, parent: Browse
       if (!isMainFrame || code === -3 || settled) return;
       if (isAccessLoginUrl(validatedURL)) {
         // The Cloudflare Access detour (email code) on the way to the Hub's page.
-        settle(fail("sign_in_failed", "Couldn't open the Cloudflare Access sign-in page", "Check your internet connection and try again.", `${description} (${code})`));
+        settle(fail("sign_in_failed", tr("Couldn't open the Cloudflare Access sign-in page"), tr("Check your internet connection and try again."), `${description} (${code})`));
         return;
       }
       if (!sameOrigin(validatedURL, hubOrigin)) return;
-      settle(fail("sign_in_failed", "Couldn't open your Hub's sign-in page", "Check that your Hub is reachable from this computer, then try again.", `${description} (${code})`));
+      settle(fail("sign_in_failed", tr("Couldn't open your Hub's sign-in page"), tr("Check that your Hub is reachable from this computer, then try again."), `${description} (${code})`));
     });
     win.once("ready-to-show", () => {
       if (win.isDestroyed() || settled || exchanging) return;

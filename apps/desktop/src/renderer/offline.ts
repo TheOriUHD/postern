@@ -6,6 +6,7 @@
  * "Try again" only ever reports success when the app really is back.
  */
 import { $, setDetails } from "./local-api";
+import { tr } from "../shared/i18n.ts";
 
 const api = window.mcLocal;
 const params = new URLSearchParams(location.search);
@@ -31,8 +32,8 @@ function setText(t: string, d: string, technical?: string | null): void {
 }
 
 setText(
-  params.get("title") || (kind === "hub" ? "Can't reach your Hub" : "Postern is restarting…"),
-  params.get("detail") || (kind === "hub" ? "Postern couldn't connect to your Hub." : ""),
+  params.get("title") || (kind === "hub" ? tr("Can't reach your Hub") : tr("Postern is restarting…")),
+  params.get("detail") || (kind === "hub" ? tr("Postern couldn't connect to your Hub.") : ""),
   params.get("raw"),
 );
 
@@ -67,7 +68,7 @@ function schedule(): void {
   }
   let left = DELAYS[Math.min(attempt, DELAYS.length - 1)] ?? 30;
   const tick = () => {
-    countdown.textContent = kind === "restarting" ? "" : `Trying again in ${left} s`;
+    countdown.textContent = kind === "restarting" ? "" : tr("Trying again in {seconds} s", { seconds: left });
     if (left-- <= 0) void retry();
   };
   tick();
@@ -80,12 +81,12 @@ async function retry(): Promise<void> {
   window.clearInterval(timer);
   retryBtn.setAttribute("aria-busy", "true");
   retryBtn.disabled = true;
-  countdown.textContent = kind === "hub" ? "Connecting…" : kind === "stopped" ? "Starting…" : "";
+  countdown.textContent = kind === "hub" ? tr("Connecting…") : kind === "stopped" ? tr("Starting…") : "";
   try {
     // While it restarts by itself the page only asks whether it is back; "Try again" really tries.
     const res = await api.retry(target, kind === "restarting");
     if (res.ok) {
-      countdown.textContent = "Opening…";
+      countdown.textContent = tr("Opening…");
       return; // the main process loads the app into this window
     }
     // Still restarting: keep the calm wording and keep trying; anything else is news.

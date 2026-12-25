@@ -109,7 +109,7 @@ test("pickUpdate refuses unsigned, wrongly signed and odd entries before any dow
   assert.match(pickUpdate(swapped, opts).error, /not signed/);
   const escape = manifest();
   escape.files["linux-x64-appimage"].file = `../${NAME}`;
-  assert.match(pickUpdate(escape, opts).error, /unusable file/);
+  assert.match(pickUpdate(escape, opts).error, /a file that can't be used/);
   const nosig = manifest();
   delete nosig.files["linux-x64-appimage"].sig;
   assert.deepEqual(pickUpdate(nosig, opts), { none: "no-file" });
@@ -168,7 +168,7 @@ test("download: a file that isn't the signed one is thrown away", async () => {
   await assert.rejects(download(pick.update, dir, fetchImpl), /doesn't match the signed size and checksum/);
   assert.deepEqual(fs.readdirSync(dir), []);
   served = Buffer.concat([payload, Buffer.from("more")]);
-  await assert.rejects(download(pick.update, dir, fetchImpl), /bigger than the feed says/);
+  await assert.rejects(download(pick.update, dir, fetchImpl), /bigger than expected/);
   served = payload;
 });
 

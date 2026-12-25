@@ -23,6 +23,7 @@ import { cascadeBounds } from "./shell-policy";
 import { languageName, spellcheckState, SPELLING_SYSTEM_MANAGED, toggleSpellLanguage } from "./spellcheck";
 import { state } from "./state";
 import { adoptHubWindow, hubWindowOptions } from "./windows";
+import { tr } from "./i18n";
 
 /** Chromium's built-in PDF viewer: the frame it runs in when a page previews a PDF. */
 const PDF_VIEWER = "chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/";
@@ -207,9 +208,9 @@ export function installNavigationGuards(contents: WebContents, hooks: Navigation
       for (const s of params.dictionarySuggestions.slice(0, 5)) {
         items.push({ label: s, click: () => contents.replaceMisspelling(s) });
       }
-      if (params.dictionarySuggestions.length === 0) items.push({ label: "No suggestions", enabled: false });
+      if (params.dictionarySuggestions.length === 0) items.push({ label: tr("No suggestions"), enabled: false });
       items.push({
-        label: "Add to Dictionary",
+        label: tr("Add to Dictionary"),
         click: () => contents.session.addWordToSpellCheckerDictionary(params.misspelledWord),
       });
       sep();
@@ -217,33 +218,33 @@ export function installNavigationGuards(contents: WebContents, hooks: Navigation
     if (/^mailto:/i.test(params.linkURL)) {
       // An address in a mail: write to it here, not in whatever the system's mail app is.
       const to = mailtoAddress(params.linkURL);
-      if (inApp) items.push({ label: to && to.length <= 60 ? `New Message to ${to}` : "New Message", click: () => hooks.onMailto(contents, params.linkURL) });
-      if (to) items.push({ label: "Copy Email Address", click: () => clipboard.writeText(to) });
+      if (inApp) items.push({ label: to && to.length <= 60 ? tr("New Message to {to}", { to }) : tr("New Message"), click: () => hooks.onMailto(contents, params.linkURL) });
+      if (to) items.push({ label: tr("Copy Email Address"), click: () => clipboard.writeText(to) });
       sep();
     } else if (params.linkURL && isAllowedExternal(params.linkURL) && !sameOrigin(params.linkURL, originFor(contents))) {
-      items.push({ label: "Open Link in Browser", click: () => openExternal(params.linkURL) });
-      items.push({ label: "Copy Link Address", click: () => clipboard.writeText(params.linkURL) });
+      items.push({ label: tr("Open Link in Browser"), click: () => openExternal(params.linkURL) });
+      items.push({ label: tr("Copy Link Address"), click: () => clipboard.writeText(params.linkURL) });
       sep();
     }
     if (params.mediaType === "image" && params.hasImageContents) {
-      items.push({ label: "Copy Image", click: () => contents.copyImageAt(params.x, params.y) });
-      if (inApp && params.srcURL) items.push({ label: "Save Image As…", click: () => saveWithPanel(contents, params.srcURL) });
+      items.push({ label: tr("Copy Image"), click: () => contents.copyImageAt(params.x, params.y) });
+      if (inApp && params.srcURL) items.push({ label: tr("Save Image As…"), click: () => saveWithPanel(contents, params.srcURL) });
       sep();
     }
     const f = params.editFlags;
     const selection = params.selectionText.trim();
     if (params.isEditable) {
-      items.push({ role: "undo", enabled: f.canUndo }, { role: "redo", enabled: f.canRedo }, { type: "separator" });
-      items.push({ role: "cut", enabled: f.canCut }, { role: "copy", enabled: f.canCopy }, { role: "paste", enabled: f.canPaste });
-      items.push({ role: "pasteAndMatchStyle", enabled: f.canPaste });
-      items.push({ role: "selectAll", enabled: f.canSelectAll });
+      items.push({ role: "undo", label: tr("Undo"), enabled: f.canUndo }, { role: "redo", label: tr("Redo"), enabled: f.canRedo }, { type: "separator" });
+      items.push({ role: "cut", label: tr("Cut"), enabled: f.canCut }, { role: "copy", label: tr("Copy"), enabled: f.canCopy }, { role: "paste", label: tr("Paste"), enabled: f.canPaste });
+      items.push({ role: "pasteAndMatchStyle", label: tr("Paste and Match Style"), enabled: f.canPaste });
+      items.push({ role: "selectAll", label: tr("Select All"), enabled: f.canSelectAll });
       if (inApp && !SPELLING_SYSTEM_MANAGED) {
         // Which languages are checked (Windows, Linux; a Mac follows the system's own setting).
         const spell = spellcheckState(contents.session);
         if (spell.enabled && spell.available.length) {
           sep();
           items.push({
-            label: "Spelling Languages",
+            label: tr("Spelling Languages"),
             submenu: [...spell.available]
               .sort((a, b) => languageName(a).localeCompare(languageName(b)))
               .map((code) => ({
@@ -256,16 +257,16 @@ export function installNavigationGuards(contents: WebContents, hooks: Navigation
         }
       }
     } else if (selection) {
-      items.push({ role: "copy" });
+      items.push({ role: "copy", label: tr("Copy") });
     }
     if (selection && process.platform === "darwin") {
       sep();
       const shown = selection.length > 24 ? `${selection.slice(0, 24)}…` : selection;
-      items.push({ label: `Look Up “${shown}”`, click: () => contents.showDefinitionForSelection() });
+      items.push({ label: tr("Look Up “{text}”", { text: shown }), click: () => contents.showDefinitionForSelection() });
     }
     if (state.dev) {
       sep();
-      items.push({ label: "Inspect Element", click: () => contents.inspectElement(params.x, params.y) });
+      items.push({ label: tr("Inspect Element"), click: () => contents.inspectElement(params.x, params.y) });
     }
     while (items.length && items[items.length - 1]?.type === "separator") items.pop();
     if (items.length === 0) return;

@@ -2,7 +2,7 @@ import { app, Menu, type MenuItemConstructorOptions } from "electron";
 import { accelerators, type AcceleratorPlatform } from "../shared/accelerators";
 import type { DesktopCommand } from "../shared/ipc";
 import type { MenuCommandInput } from "./shell-policy";
-import { tr } from "./i18n";
+import { tr, trc } from "./i18n";
 import { DOCS_HOME, DOCS_URL, ISSUES_URL, state } from "./state";
 
 const isMac = process.platform === "darwin";
@@ -95,19 +95,19 @@ export function buildMenu(a: MenuActions, s: MenuState): void {
     template.push({
       label: app.name,
       submenu: [
-        { role: "about" },
+        { role: "about", label: tr("About Postern") },
         ...updateItems,
         { type: "separator" },
         { label: tr("Settings…"), accelerator: K.settings, click: cmd("settings"), enabled: s.live },
         ...appItems,
         { type: "separator" },
-        { role: "services" },
+        { role: "services", label: tr("Services") },
         { type: "separator" },
-        { role: "hide" },
-        { role: "hideOthers" },
-        { role: "unhide" },
+        { role: "hide", label: tr("Hide Postern") },
+        { role: "hideOthers", label: tr("Hide Others") },
+        { role: "unhide", label: tr("Show All") },
         { type: "separator" },
-        { role: "quit" },
+        { role: "quit", label: tr("Quit Postern") },
       ],
     });
   }
@@ -120,27 +120,27 @@ export function buildMenu(a: MenuActions, s: MenuState): void {
       { label: tr("Print…"), accelerator: K.print, click: a.print, enabled: s.live },
       { type: "separator" },
       ...(isMac
-        ? [{ role: "close" } as Item]
+        ? [{ role: "close", label: tr("Close Window") } as Item]
         : [
             { label: tr("Settings"), accelerator: K.settings, click: cmd("settings"), enabled: s.live } as Item,
             ...appItems,
             { type: "separator" } as Item,
-            { role: "quit" } as Item,
+            { role: "quit", label: tr("Quit Postern") } as Item,
           ]),
     ],
   });
   template.push({
     label: tr("Edit"),
     submenu: [
-      { role: "undo" },
-      { role: "redo" },
+      { role: "undo", label: tr("Undo") },
+      { role: "redo", label: tr("Redo") },
       { type: "separator" },
-      { role: "cut" },
-      { role: "copy" },
-      { role: "paste" },
-      { role: "pasteAndMatchStyle" },
-      { role: "delete" },
-      { role: "selectAll" },
+      { role: "cut", label: tr("Cut") },
+      { role: "copy", label: tr("Copy") },
+      { role: "paste", label: tr("Paste") },
+      { role: "pasteAndMatchStyle", label: tr("Paste and Match Style") },
+      { role: "delete", label: tr("Delete") },
+      { role: "selectAll", label: tr("Select All") },
       { type: "separator" },
       {
         label: tr("Find"),
@@ -151,7 +151,7 @@ export function buildMenu(a: MenuActions, s: MenuState): void {
           { label: tr("Find Previous"), accelerator: K.findPrevious, click: () => a.findAgain(false), enabled: s.live },
         ],
       },
-      ...(isMac ? [{ type: "separator" } as Item, { label: tr("Speech"), submenu: [{ role: "startSpeaking" }, { role: "stopSpeaking" }] } as Item] : []),
+      ...(isMac ? [{ type: "separator" } as Item, { label: tr("Speech"), submenu: [{ role: "startSpeaking", label: tr("Start Speaking") }, { role: "stopSpeaking", label: tr("Stop Speaking") }] } as Item] : []),
     ],
   });
   template.push({
@@ -167,10 +167,10 @@ export function buildMenu(a: MenuActions, s: MenuState): void {
       { label: tr("Zoom In"), accelerator: K.zoomInUnshifted, click: () => a.zoom("in"), enabled: s.hasWindow, visible: false, acceleratorWorksWhenHidden: true },
       { label: tr("Zoom Out"), accelerator: K.zoomOut, click: () => a.zoom("out"), enabled: s.hasWindow },
       { type: "separator" },
-      { role: "togglefullscreen" },
+      { role: "togglefullscreen", label: tr("Toggle Full Screen") },
       // Reloading throws away what is on screen, so it exists for development only (and never on ⌘R: that is Reply).
       ...(state.dev || process.env.POSTERN_DEVTOOLS === "1"
-        ? [{ type: "separator" } as Item, { role: "reload", accelerator: K.reload } as Item, { role: "toggleDevTools" } as Item]
+        ? [{ type: "separator" } as Item, { role: "reload", label: tr("Reload"), accelerator: K.reload } as Item, { role: "toggleDevTools", label: tr("Toggle Developer Tools") } as Item]
         : []),
     ],
   });
@@ -192,30 +192,32 @@ export function buildMenu(a: MenuActions, s: MenuState): void {
     submenu: [
       { label: tr("Reply"), accelerator: K.reply, click: cmd("reply"), enabled: s.live },
       { label: tr("Reply All"), accelerator: K.replyAll, click: cmd("replyAll"), enabled: s.live },
-      { label: tr("Forward"), accelerator: K.forwardMessage, click: cmd("forward"), enabled: s.live },
+      { label: trc("message", "Forward"), accelerator: K.forwardMessage, click: cmd("forward"), enabled: s.live },
       ...webItems(s, "message", a),
     ],
   });
   template.push({
     role: "window",
+    label: tr("Window"),
     submenu: [
-      { role: "minimize" },
-      { role: "zoom" },
+      { role: "minimize", label: isMac ? tr("Minimize") : trc("window", "Minimize") },
+      { role: "zoom", label: tr("Zoom") },
       { type: "separator" },
       // The main window is hidden, not closed, by its close button: this brings it back.
       { label: tr("Main Window"), click: a.showMain, enabled: s.appOpen },
-      ...(isMac ? [{ type: "separator" } as Item, { role: "front" } as Item] : [{ role: "close" } as Item]),
+      ...(isMac ? [{ type: "separator" } as Item, { role: "front", label: tr("Bring All to Front") } as Item] : [{ role: "close", label: tr("Close Window") } as Item]),
     ],
   });
   template.push({
     role: "help",
+    label: tr("Help"),
     submenu: [
       { label: tr("Postern Documentation"), click: () => a.openLink(DOCS_HOME) },
       { label: tr("Setting Up a Hub"), click: () => a.openLink(DOCS_URL) },
       { label: tr("Report an Issue"), click: () => a.openLink(ISSUES_URL) },
       { type: "separator" },
       { label: tr("Open Log Folder"), click: a.openLogs },
-      ...(!isMac ? [{ type: "separator" } as Item, ...updateItems, { role: "about" } as Item] : []),
+      ...(!isMac ? [{ type: "separator" } as Item, ...updateItems, { role: "about", label: tr("About Postern") } as Item] : []),
     ],
   });
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));

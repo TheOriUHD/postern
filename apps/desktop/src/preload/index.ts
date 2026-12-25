@@ -141,6 +141,7 @@ function exposeBridge(ctx: PageContext): void {
 function exposeLocal(): void {
   contextBridge.exposeInMainWorld("mcLocal", {
     platform: process.platform,
+    lang: ipcRenderer.sendSync(Channels.language) === "de" ? "de" : "en",
     state: () => ipcRenderer.invoke(Channels.state),
     check: (url: string) => ipcRenderer.invoke(Channels.check, String(url)),
     use: (url: string, allowInsecure: boolean, mode: "direct" | "remote") =>
@@ -178,6 +179,14 @@ function exposeLocal(): void {
       ipcRenderer.on(Channels.findResult, (_e, r: FindResult) => cb(r));
     },
   });
+}
+
+/** The web app names its language on <html lang> (the account's setting); the shell speaks the same. */
+function watchLanguage(): void {
+  new MutationObserver((changes) => {
+    const root = document.documentElement;
+    if (root && changes.some((c) => c.target === root)) ipcRenderer.send(Channels.setLanguage, root.lang);
+  }).observe(document, { subtree: true, attributes: true, attributeFilter: ["lang"] });
 }
 
 /**
@@ -230,5 +239,6 @@ if (origin === LOCAL_ORIGIN) {
   if (ctx && ctx.hubOrigin && origin === ctx.hubOrigin) {
     exposeBridge(ctx);
     watchFrame();
+    watchLanguage();
   }
 }

@@ -1,6 +1,7 @@
 /** "Connect to your Hub" screen. */
 import type { CheckError, CheckResult, ConnectMode, LocalState, RecentHub } from "../shared/ipc";
 import { $, iconSvg, setDetails } from "./local-api";
+import { tr } from "../shared/i18n.ts";
 
 const api = window.mcLocal;
 
@@ -79,26 +80,25 @@ function chosenMode(): ConnectMode {
   return throughHub.checked || !state?.direct.available ? "remote" : "direct";
 }
 
-/** Shown when the Hub sits behind Cloudflare Access (its sign-in page comes first). */
-const GATEWAY_HINT = "Protected by Cloudflare Access: you'll confirm your email first.";
-
 function foundMessage(res: Extract<CheckResult, { ok: true }>, mode: ConnectMode): [string, string] {
   const name = res.info.name || new URL(res.url).host;
-  if (res.gateway === "cloudflare-access") return [`Found ${name}`, GATEWAY_HINT];
-  if (res.info.setupRequired) return [`Found ${name}`, "This Hub is new. You'll create its first account next."];
-  if (mode === "direct") return [`Found ${name}`, "Opening its sign-in page…"];
-  return [`Found ${name}`, "Opening it…"];
+  const found = tr("Found {name}", { name });
+  // Behind Cloudflare Access its sign-in page comes first.
+  if (res.gateway === "cloudflare-access") return [found, tr("Protected by Cloudflare Access: you'll confirm your email first.")];
+  if (res.info.setupRequired) return [found, tr("This Hub is new. You'll create its first account next.")];
+  if (mode === "direct") return [found, tr("Opening its sign-in page…")];
+  return [found, tr("Opening it…")];
 }
 
 async function connect(raw: string, allowInsecure = false, modeOverride?: ConnectMode): Promise<void> {
   if (busy) return;
   const value = raw.trim();
   if (!value) {
-    show("error", "Enter your Hub's address", "For example https://mail.example.com, or the Tailscale name of your server.");
+    show("error", tr("Enter your Hub's address"), tr("For example https://mail.example.com, or the Tailscale name of your server."));
     input.focus();
     return;
   }
-  setBusy(true, "Looking for your Hub…");
+  setBusy(true, tr("Looking for your Hub…"));
   try {
     const checked = await api.check(value);
     if (!checked.ok) {
@@ -110,9 +110,8 @@ async function connect(raw: string, allowInsecure = false, modeOverride?: Connec
       pendingInsecure = checked.url;
       show(
         "warn",
-        "This connection isn't encrypted",
-        `${new URL(checked.url).host} uses plain HTTP, so your password and mail travel unprotected over the network. ` +
-          "Prefer HTTPS (a reverse proxy) or Tailscale.",
+        tr("This connection isn't encrypted"),
+        tr("{host} uses plain HTTP, so your password and mail travel unprotected over the network. Prefer HTTPS (a reverse proxy) or Tailscale.", { host: new URL(checked.url).host }),
         { confirm: true },
       );
       confirmInsecure.focus();
@@ -131,7 +130,7 @@ async function connect(raw: string, allowInsecure = false, modeOverride?: Connec
     // On success the main process opens the app and closes this window.
   } catch (err) {
     console.error(err);
-    show("error", "Something went wrong", "Postern couldn't finish connecting. Try again; if this keeps happening, quit Postern and open it again.", { raw: String(err) });
+    show("error", tr("Something went wrong"), tr("Postern couldn't finish connecting. Try again; if this keeps happening, quit Postern and open it again."), { raw: String(err) });
     input.focus();
   } finally {
     setBusy(false);
@@ -145,7 +144,7 @@ async function connect(raw: string, allowInsecure = false, modeOverride?: Connec
 async function connectPlus(): Promise<void> {
   if (busy) return;
   clearStatus();
-  setBusy(true, "Waiting for you to sign in in your browser…");
+  setBusy(true, tr("Waiting for you to sign in in your browser…"));
   try {
     const res = await api.plusSignIn(chosenMode());
     if (!res.ok) {
@@ -155,7 +154,7 @@ async function connectPlus(): Promise<void> {
     // On success the main process opens the app and closes this window.
   } catch (err) {
     console.error(err);
-    show("error", "Something went wrong", "Postern couldn't finish signing in. Try again; if this keeps happening, quit Postern and open it again.", { raw: String(err) });
+    show("error", tr("Something went wrong"), tr("Postern couldn't finish signing in. Try again; if this keeps happening, quit Postern and open it again."), { raw: String(err) });
   } finally {
     setBusy(false);
     // Whatever the error says is about Postern+, not the address field.
@@ -197,11 +196,14 @@ function renderRecent(list: RecentHub[]): void {
     text.className = "recent-text";
     const name = document.createElement("span");
     name.className = "recent-name";
-    name.textContent = hub.embedded ? `${hub.name || "This computer"} (this computer)` : hub.name || host;
+    // "This computer" is what a Hub run here is called when it has no name of its own.
+    const own = hub.name && hub.name !== "This computer" && hub.name !== tr("This computer") ? hub.name : "";
+    name.textContent = hub.embedded ? (own ? tr("{name} (this computer)", { name: own }) : tr("This computer (this computer)")) : hub.name || host;
     const hostEl = document.createElement("span");
     hostEl.className = "recent-host";
     // The same words as the checkbox above.
-    hostEl.textContent = hub.url.replace(/^https:\/\//, "") + (hub.mode === "remote" && state?.direct.available ? " · mail not kept on this computer" : "");
+    const address = hub.url.replace(/^https:\/\//, "");
+    hostEl.textContent = hub.mode === "remote" && state?.direct.available ? tr("{address} · mail not kept on this computer", { address }) : address;
     text.append(name, hostEl);
     item.append(avatar, text);
     item.addEventListener("click", () => {
@@ -218,8 +220,8 @@ function renderRecent(list: RecentHub[]): void {
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "remove";
-    remove.setAttribute("aria-label", `Remove ${hub.name || host} from this computer`);
-    remove.title = "Remove from this computer";
+    remove.setAttribute("aria-label", tr("Remove {name} from this computer", { name: hub.name || host }));
+    remove.title = tr("Remove from this computer");
     remove.innerHTML =
       '<svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
     remove.addEventListener("click", async (e) => {
@@ -236,14 +238,14 @@ function renderRecent(list: RecentHub[]): void {
 
 async function startEmbedded(): Promise<void> {
   if (busy) return;
-  setBusy(true, "Starting your Hub on this computer…");
+  setBusy(true, tr("Starting your Hub on this computer…"));
   try {
     const res = await api.startEmbedded();
     if (!res.ok) showError(res);
-    else show("ok", "Your Hub is running", "Opening it now…");
+    else show("ok", tr("Your Hub is running"), tr("Opening it now…"));
   } catch (err) {
     console.error(err);
-    show("error", "Something went wrong", "Postern couldn't start a Hub on this computer. Try again.", { raw: String(err) });
+    show("error", tr("Something went wrong"), tr("Postern couldn't start a Hub on this computer. Try again."), { raw: String(err) });
   } finally {
     setBusy(false);
   }
@@ -307,18 +309,18 @@ async function init(): Promise<void> {
   renderRecent(state.recent);
   if (state.currentHub) {
     backBtn.hidden = false;
-    backLabel.textContent = `Back to ${state.currentHub.name}`;
+    backLabel.textContent = tr("Back to {name}", { name: state.currentHub.name });
   }
   if (!state.direct.available) {
     // This copy can't keep mail on this computer: only the Hub's web app.
     throughHub.checked = true;
     throughHub.disabled = true;
     modeOption.classList.add("is-disabled");
-    throughHubHint.textContent = "This copy of Postern can't keep mail on this computer, so it shows your Hub's web app.";
+    throughHubHint.textContent = tr("This copy of Postern can't keep mail on this computer, so it shows your Hub's web app.");
   } else {
     throughHub.checked = state.currentHub?.mode === "remote";
     if (!state.direct.persistentSignIn) {
-      throughHubHint.textContent += " This computer has no secure key storage, so you'll sign in again after restarting Postern.";
+      throughHubHint.textContent += ` ${tr("This computer has no secure key storage, so you'll sign in again after restarting Postern.")}`;
     }
   }
   if (state.prefill) input.value = state.prefill;

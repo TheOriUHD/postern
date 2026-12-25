@@ -1,11 +1,13 @@
 /**
  * The "quick compose from anywhere" shortcut: off unless the user turns it on,
  * theirs to choose, and never one the operating system (or typing) needs.
- * No imports: used by the main process, the options page and `node --test`.
+ * Used by the main process, the options page and `node --test`.
  *
  * Accelerators are Electron's ("Control+Alt+Command+M"); modifiers are
  * normalised to Control, Alt, Shift, Command (macOS) and Super (elsewhere).
  */
+
+import { tr } from "./i18n.ts";
 
 export type ShortcutPlatform = "darwin" | "win32" | "linux";
 
@@ -93,9 +95,9 @@ export function displayShortcut(accelerator: string, platform: ShortcutPlatform)
   const key = keyNames[s.key] ?? s.key;
   if (platform === "darwin") return `${s.ctrl ? "⌃" : ""}${s.alt ? "⌥" : ""}${s.shift ? "⇧" : ""}${s.meta ? "⌘" : ""}${key}`;
   const parts: string[] = [];
-  if (s.ctrl) parts.push("Ctrl");
+  if (s.ctrl) parts.push(tr("Ctrl"));
   if (s.alt) parts.push("Alt");
-  if (s.shift) parts.push("Shift");
+  if (s.shift) parts.push(tr("Shift"));
   if (s.meta) parts.push(platform === "win32" ? "Win" : "Super");
   parts.push(key);
   return parts.join("+");
@@ -157,28 +159,28 @@ export type ShortcutVerdict = { ok: true; accelerator: string } | { ok: false; r
  */
 export function checkGlobalShortcut(accelerator: string, platform: ShortcutPlatform, appShortcuts: readonly string[] = []): ShortcutVerdict {
   const s = parseShortcut(accelerator, platform);
-  if (!s) return { ok: false, reason: "Press a key together with at least two of Ctrl, Alt, Shift and the Command or Windows key." };
+  if (!s) return { ok: false, reason: tr("Press a key together with at least two of Ctrl, Alt, Shift and the Command or Windows key.") };
   const strong = Number(s.ctrl) + Number(s.alt) + Number(s.meta);
   const isFunctionKey = /^F\d{1,2}$/.test(s.key);
-  if (strong === 0) return { ok: false, reason: "Add Ctrl, Alt or the Command or Windows key: this shortcut works in every app, so it can't be a key you type." };
-  if (platform !== "darwin" && s.meta) return { ok: false, reason: "Shortcuts with the Windows key belong to the system. Choose another one." };
+  if (strong === 0) return { ok: false, reason: tr("Add Ctrl, Alt or the Command or Windows key: this shortcut works in every app, so it can't be a key you type.") };
+  if (platform !== "darwin" && s.meta) return { ok: false, reason: tr("Shortcuts with the Windows key belong to the system. Choose another one.") };
   if (strong + Number(s.shift) < 2 && !isFunctionKey) {
-    return { ok: false, reason: "Use at least two of Ctrl, Alt, Shift and Command: with one, this would take over a shortcut other apps use." };
+    return { ok: false, reason: tr("Use at least two of Ctrl, Alt, Shift and Command: with one, this would take over a shortcut other apps use.") };
   }
-  if (SYSTEM[platform].has(sig(s))) return { ok: false, reason: "Your computer already uses this shortcut. Choose another one." };
+  if (SYSTEM[platform].has(sig(s))) return { ok: false, reason: tr("Your computer already uses this shortcut. Choose another one.") };
   // A shortcut for the whole computer wins over Postern's own menu: it would take Reply All, Forward, … away.
   if (appShortcuts.some((a) => {
     const t = parseShortcut(a, platform);
     return !!t && sig(t) === sig(s);
   })) {
-    return { ok: false, reason: "Postern's own menus already use this shortcut. Choose another one." };
+    return { ok: false, reason: tr("Postern's own menus already use this shortcut. Choose another one.") };
   }
   if (platform === "win32" && s.ctrl && s.alt && !isFunctionKey && s.key.length === 1) {
-    return { ok: false, reason: "Ctrl+Alt with a letter or number is how Windows types characters like µ, @ or € (AltGr). Choose another one." };
+    return { ok: false, reason: tr("Ctrl+Alt with a letter or number is how Windows types characters like µ, @ or € (AltGr). Choose another one.") };
   }
-  if (platform === "linux" && s.ctrl && s.alt && isFunctionKey) return { ok: false, reason: "Your computer already uses this shortcut. Choose another one." };
+  if (platform === "linux" && s.ctrl && s.alt && isFunctionKey) return { ok: false, reason: tr("Your computer already uses this shortcut. Choose another one.") };
   if (["Tab", "Escape", "Backspace", "Delete", "Return"].includes(s.key) && strong + Number(s.shift) < 3) {
-    return { ok: false, reason: "Your computer or other apps already use this shortcut. Choose another one." };
+    return { ok: false, reason: tr("Your computer or other apps already use this shortcut. Choose another one.") };
   }
   return { ok: true, accelerator: formatShortcut(s, platform) };
 }

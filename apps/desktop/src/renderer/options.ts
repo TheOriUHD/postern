@@ -2,6 +2,7 @@
 import type { DesktopOptions, DesktopOptionsPatch } from "../shared/ipc";
 import { checkGlobalShortcut, displayShortcut, shortcutFromKeyEvent, type ShortcutPlatform } from "../shared/shortcut-policy";
 import { $ } from "./local-api";
+import { formatSize, language, tr } from "../shared/i18n.ts";
 
 const api = window.mcLocal;
 const platform = (api.platform === "darwin" || api.platform === "win32" ? api.platform : "linux") as ShortcutPlatform;
@@ -37,21 +38,10 @@ let options: DesktopOptions | null = null;
 let recording = false;
 let recordError: string | null = null;
 
-function bytes(n: number): string {
-  const units = ["KB", "MB", "GB", "TB"];
-  let v = n / 1024;
-  let i = 0;
-  while (v >= 1000 && i < units.length - 1) {
-    v /= 1024;
-    i++;
-  }
-  return `${v >= 100 || i === 0 ? Math.round(v) : v.toFixed(1)} ${units[i]}`;
-}
-
 let names: Intl.DisplayNames | null = null;
 function languageName(code: string): string {
   try {
-    names ??= new Intl.DisplayNames(["en"], { type: "language" });
+    names ??= new Intl.DisplayNames([language()], { type: "language" });
     return names.of(code) ?? code;
   } catch {
     return code;
@@ -64,31 +54,31 @@ function render(o: DesktopOptions): void {
   quickEnabled.checked = o.quickCompose.enabled;
   quickRow.hidden = !o.quickCompose.enabled;
   quickHint.textContent = o.quickCompose.enabled
-    ? "Works while you're in any other app. Choose a shortcut nothing else uses."
-    : "Off: Postern takes no shortcut away from other apps.";
-  quickRecord.textContent = recording ? "Press the shortcut…" : o.quickCompose.display || "Record Shortcut";
+    ? tr("Works while you're in any other app. Choose a shortcut nothing else uses.")
+    : tr("Off: Postern takes no shortcut away from other apps.");
+  quickRecord.textContent = recording ? tr("Press the shortcut…") : o.quickCompose.display || tr("Record Shortcut");
   quickRecord.classList.toggle("recording", recording);
   const problem = recordError ?? o.quickCompose.error;
-  quickStatus.textContent = recording ? "Press Esc to keep the current one." : (problem ?? (o.quickCompose.registered ? "Click the shortcut to record another one." : ""));
+  quickStatus.textContent = recording ? tr("Press Esc to keep the current one.") : (problem ?? (o.quickCompose.registered ? tr("Click the shortcut to record another one.") : ""));
   quickStatus.classList.toggle("problem", !recording && !!problem);
 
   // Background
-  $("tray-label").textContent = isMac ? "Show Postern in the menu bar" : "Show Postern's icon near the clock";
+  $("tray-label").textContent = isMac ? tr("Show Postern in the menu bar") : tr("Show Postern's icon near the clock");
   trayEnabled.checked = o.trayIcon.enabled;
-  $("tray-hint").textContent = o.trayIcon.available ? "Unread count and New Message, one click away." : "This desktop doesn't offer a place for the icon.";
+  $("tray-hint").textContent = o.trayIcon.available ? tr("Unread count and New Message, one click away.") : tr("This desktop doesn't offer a place for the icon.");
   keepRow.hidden = !o.keepRunning.applies;
   keepEnabled.checked = o.keepRunning.enabled && o.trayIcon.enabled;
   keepEnabled.disabled = !o.trayIcon.enabled;
   loginRow.classList.toggle("is-disabled", !o.openAtLogin.available);
   loginEnabled.disabled = !o.openAtLogin.available;
   loginEnabled.checked = o.openAtLogin.enabled;
-  loginHint.textContent = o.openAtLogin.available ? "New mail is announced without opening Postern yourself." : "Not available in this copy of Postern. Add it to your system's startup apps instead.";
+  loginHint.textContent = o.openAtLogin.available ? tr("New mail is announced without opening Postern yourself.") : tr("Not available in this copy of Postern. Add it to your system's startup apps instead.");
   loginHiddenRow.hidden = !o.openAtLogin.enabled || !o.openAtLogin.hiddenAvailable;
   loginHidden.checked = o.openAtLogin.hidden;
 
   // Spelling
   spellEnabled.checked = o.spellcheck.enabled;
-  spellHint.textContent = o.spellcheck.systemManaged ? "Uses your Mac's spelling languages (System Settings → Keyboard)." : "Choose every language you write in.";
+  spellHint.textContent = o.spellcheck.systemManaged ? tr("Uses your Mac's spelling languages (System Settings → Keyboard).") : tr("Choose every language you write in.");
   spellLangs.hidden = o.spellcheck.systemManaged || !o.spellcheck.enabled || o.spellcheck.available.length === 0;
   if (!spellLangs.hidden) {
     const sorted = [...o.spellcheck.available].sort((a, b) => languageName(a).localeCompare(languageName(b)));
@@ -116,7 +106,7 @@ function render(o: DesktopOptions): void {
   // Default mail app
   defaultMake.hidden = o.defaultMailApp;
   defaultBadge.hidden = !o.defaultMailApp;
-  defaultHint.textContent = o.defaultMailApp ? "Email links on this computer open in Postern." : "Open email links on this computer in Postern.";
+  defaultHint.textContent = o.defaultMailApp ? tr("Email links on this computer open in Postern.") : tr("Open email links on this computer in Postern.");
 
   // Mail on this computer
   mailGroup.hidden = o.localMail.length === 0;
@@ -131,14 +121,14 @@ function render(o: DesktopOptions): void {
       label.textContent = m.name;
       const hint = document.createElement("p");
       hint.className = "row-hint";
-      hint.textContent = `${bytes(m.bytes)} · ${m.current ? "in use now" : "not in use"}`;
+      hint.textContent = m.current ? tr("{size} · in use now", { size: formatSize(m.bytes) }) : tr("{size} · not in use", { size: formatSize(m.bytes) });
       text.append(label, hint);
       li.append(text);
       if (!m.current) {
         const remove = document.createElement("button");
         remove.type = "button";
         remove.className = "secondary";
-        remove.textContent = "Remove…";
+        remove.textContent = tr("Remove…");
         remove.addEventListener("click", () => void api.optionsAction({ removeLocalMail: m.hubUrl }).then(render));
         li.append(remove);
       }
@@ -148,7 +138,7 @@ function render(o: DesktopOptions): void {
 
   // About
   $("version").textContent = `Postern ${o.version}`;
-  $("updates-hint").textContent = o.updates.enabled ? (o.updates.auto ? "Updates install by themselves." : "Automatic checks are off.") : o.updates.reason;
+  $("updates-hint").textContent = o.updates.enabled ? (o.updates.auto ? tr("Updates install by themselves.") : tr("Automatic checks are off.")) : o.updates.reason;
   $("updates-auto-row").hidden = !o.updates.enabled;
   $("updates-channel-row").hidden = !o.updates.enabled;
   updatesAuto.checked = o.updates.auto;

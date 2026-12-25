@@ -41,6 +41,7 @@ import {
   pickUpdate,
   replaceAppImage,
 } from "./update-feed";
+import { tr } from "./i18n";
 
 const FIRST_CHECK_MS = Number(process.env.POSTERN_UPDATE_FIRST_CHECK_MS) || 15_000;
 const CHECK_EVERY_MS = 30 * 60 * 1000;
@@ -67,11 +68,11 @@ export function updateChannel(): Channel {
 export function updateStatus(): UpdateStatus {
   const prefs = loadConfig().prefs.updates;
   const base = { auto: prefs.auto, channel: updateChannel(), kind: null };
-  if (!app.isPackaged) return { ...base, enabled: false, reason: "This is a development copy." };
-  if (process.env.POSTERN_DISABLE_UPDATES === "1") return { ...base, enabled: false, reason: "Automatic updates are switched off on this computer." };
-  if (process.platform !== "linux") return { ...base, enabled: false, reason: "Use Postern for your system's own app; it updates itself." };
+  if (!app.isPackaged) return { ...base, enabled: false, reason: tr("This is a development copy.") };
+  if (process.env.POSTERN_DISABLE_UPDATES === "1") return { ...base, enabled: false, reason: tr("Automatic updates are switched off on this computer.") };
+  if (process.platform !== "linux") return { ...base, enabled: false, reason: tr("Use Postern for your system's own app; it updates itself.") };
   const k = kind();
-  if (!k || !linuxTarget(process.arch, k)) return { ...base, enabled: false, reason: "This copy wasn't installed from Postern's AppImage or .deb, so it doesn't update itself." };
+  if (!k || !linuxTarget(process.arch, k)) return { ...base, enabled: false, reason: tr("This copy wasn't installed from Postern's AppImage or .deb, so it doesn't update itself.") };
   return { ...base, kind: k, enabled: true, reason: "" };
 }
 
@@ -99,7 +100,7 @@ async function fetchManifest(channel: Channel) {
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const manifest = parseManifest(await res.text());
-  if (!manifest) throw new Error("the feed's latest.json isn't one this version of Postern can read");
+  if (!manifest) throw new Error(tr("The update list can't be read by this version of Postern."));
   return manifest;
 }
 
@@ -127,8 +128,8 @@ function announce(version: string): void {
   }
   if (!Notification.isSupported() || state.smoke) return;
   readyNote = new Notification({
-    title: `Postern ${version} is ready`,
-    body: kind() === "deb" ? "Click to install it and restart Postern." : "Click to restart Postern and update. Otherwise it updates the next time it starts.",
+    title: tr("Postern {version} is ready", { version }),
+    body: kind() === "deb" ? tr("Click to install it and restart Postern.") : tr("Click to restart Postern and update. Otherwise it updates the next time it starts."),
     silent: true,
     icon: appIcon(),
   });
@@ -219,7 +220,7 @@ function installDeb(file: string): Promise<{ ok: boolean; detail: string }> {
     child.on("close", (code) => {
       console.log(`[update] install finished (${code})\n${out.trim().split("\n").slice(-8).join("\n")}`);
       // pkexec: 126 = the person cancelled the password prompt, 127 = not allowed.
-      resolve({ ok: code === 0, detail: code === 126 || code === 127 ? "The installation was cancelled." : out.trim().split("\n").slice(-3).join("\n") });
+      resolve({ ok: code === 0, detail: code === 126 || code === 127 ? tr("The installation was cancelled.") : out.trim().split("\n").slice(-3).join("\n") });
     });
   });
 }
@@ -232,7 +233,7 @@ export async function restartToUpdate(): Promise<void> {
     if (!pendingDeb) return;
     const result = await installDeb(pendingDeb);
     if (!result.ok) {
-      if (!state.smoke) await dialog.showMessageBox({ type: "warning", message: `Postern ${state.updateReady} wasn't installed`, detail: `${result.detail}\n\nPostern keeps the download and asks again with “Restart to Update”.` });
+      if (!state.smoke) await dialog.showMessageBox({ type: "warning", message: tr("Postern {version} wasn't installed", { version: state.updateReady }), detail: `${result.detail}\n\n${tr("Postern keeps the download and asks again with “Restart to Update”.")}` });
       return;
     }
     pendingDeb = null;
@@ -268,26 +269,26 @@ async function checkManually(reason: string): Promise<void> {
   if (latest && compareVersions(latest, current) > 0) {
     const { response } = await dialog.showMessageBox({
       type: "info",
-      buttons: ["Open Download Page", "Later"],
+      buttons: [tr("Open Download Page"), tr("Later")],
       defaultId: 0,
       cancelId: 1,
-      message: `Postern ${latest} is available`,
-      detail: `You have ${current}. ${reason} Download the new version and install it over this one; your settings and sign-in stay.`,
+      message: tr("Postern {version} is available", { version: latest }),
+      detail: `${tr("You have {current}.", { current })} ${reason} ${tr("Download the new version and install it over this one; your settings and sign-in stay.")}`,
     });
     if (response === 0) openDownloads();
     return;
   }
   if (latest) {
-    await dialog.showMessageBox({ type: "info", message: "Postern is up to date", detail: `You have the newest version, ${current}.` });
+    await dialog.showMessageBox({ type: "info", message: tr("Postern is up to date"), detail: tr("You have the newest version, {current}.", { current }) });
     return;
   }
   const { response } = await dialog.showMessageBox({
     type: "warning",
-    buttons: ["Open Download Page", "OK"],
+    buttons: [tr("Open Download Page"), tr("OK")],
     defaultId: 1,
     cancelId: 1,
-    message: "Couldn't check for updates",
-    detail: `You have version ${current}. Check your internet connection and try again, or look at the download page yourself.`,
+    message: tr("Couldn't check for updates"),
+    detail: tr("You have version {current}. Check your internet connection and try again, or look at the download page yourself.", { current }),
   });
   if (response === 0) openDownloads();
 }
@@ -297,11 +298,11 @@ let asking = false;
 async function offerRestart(version: string): Promise<void> {
   const { response } = await dialog.showMessageBox({
     type: "info",
-    buttons: ["Restart Now", "Later"],
+    buttons: [tr("Restart Now"), tr("Later")],
     defaultId: 0,
     cancelId: 1,
-    message: `Postern ${version} is ready to install`,
-    detail: kind() === "deb" ? "Postern installs it (your system asks for your password) and starts again." : "Restart Postern to update. Otherwise it updates the next time it starts.",
+    message: tr("Postern {version} is ready to install", { version }),
+    detail: kind() === "deb" ? tr("Postern installs it (your system asks for your password) and starts again.") : tr("Restart Postern to update. Otherwise it updates the next time it starts."),
   });
   if (response === 0) await restartToUpdate();
 }
@@ -324,9 +325,9 @@ export async function checkForUpdatesInteractive(): Promise<void> {
     if (result.kind === "ready") {
       await offerRestart(result.version);
     } else if (result.kind === "none") {
-      await dialog.showMessageBox({ type: "info", message: "Postern is up to date", detail: `You have the newest version, ${app.getVersion()}.` });
+      await dialog.showMessageBox({ type: "info", message: tr("Postern is up to date"), detail: tr("You have the newest version, {current}.", { current: app.getVersion() }) });
     } else {
-      await dialog.showMessageBox({ type: "warning", message: "Couldn't update Postern", detail: `${result.message}\n\nCheck your internet connection and try again. The log folder (Help menu) has the details.` });
+      await dialog.showMessageBox({ type: "warning", message: tr("Couldn't update Postern"), detail: `${result.message}\n\n${tr("Check your internet connection and try again. The log folder (Help menu) has the details.")}` });
     }
   } finally {
     asking = false;

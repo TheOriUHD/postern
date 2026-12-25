@@ -43,6 +43,8 @@ export interface DesktopPrefs {
   /** Start hidden when opened at login. */
   openAtLoginHidden: boolean;
   spellcheck: { enabled: boolean; languages: string[] | null };
+  /** The language the web app last showed (the account's setting); null: follow the system. */
+  language: "de" | "en" | null;
   /** Chromium zoom level of the app windows (0 = 100 %). */
   zoomLevel: number;
   /** The web app's appearance, as it last told the shell. */
@@ -89,6 +91,7 @@ const DEFAULTS: DesktopConfig = {
     keepRunningHintShown: false,
     openAtLoginHidden: true,
     spellcheck: { enabled: true, languages: null },
+    language: null,
     zoomLevel: 0,
     theme: "system",
     canvas: {},
@@ -106,6 +109,7 @@ function mergePrefs(p: Partial<DesktopPrefs> | undefined): DesktopPrefs {
     keepRunning: p?.keepRunning !== false,
     keepRunningHintShown: p?.keepRunningHintShown === true,
     openAtLoginHidden: p?.openAtLoginHidden !== false,
+    language: p?.language === "de" || p?.language === "en" ? p.language : null,
     spellcheck: { enabled: sp?.enabled !== false, languages: Array.isArray(sp?.languages) ? sp.languages.filter((l): l is string => typeof l === "string").slice(0, 8) : null },
     zoomLevel: typeof p?.zoomLevel === "number" && Number.isFinite(p.zoomLevel) ? p.zoomLevel : d.zoomLevel,
     theme: p?.theme === "light" || p?.theme === "dark" ? p.theme : "system",

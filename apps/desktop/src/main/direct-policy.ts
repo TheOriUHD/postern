@@ -6,6 +6,7 @@
  */
 import { createHash, randomBytes } from "node:crypto";
 import type { EdgeHeaders } from "@postern/protocol";
+import { tr } from "../shared/i18n.ts";
 
 export type { EdgeHeaders };
 
@@ -311,7 +312,7 @@ export function portOf(url: string): number {
 export function desktopDeviceName(platform: string, hostname: string): string {
   const os = platform === "darwin" ? "macOS" : platform === "win32" ? "Windows" : platform === "linux" ? "Linux" : platform;
   const host = hostname.replace(/\.(local|lan|home|localdomain)$/i, "").trim();
-  return host ? `Postern on ${host}` : `Postern on ${os}`;
+  return tr("Postern on {name}", { name: host || os });
 }
 
 /** Strips the local token from a ready line before it goes to the log file. */

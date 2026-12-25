@@ -15,6 +15,7 @@ import { appIcon } from "./assets";
 import { sameOrigin } from "./policy";
 import { riskyToOpen, safeFileName, uniqueName } from "./shell-policy";
 import { state } from "./state";
+import { tr } from "./i18n";
 
 interface PendingOpen {
   filename?: string;
@@ -101,7 +102,7 @@ function onDownload(item: DownloadItem, wc: WebContents | undefined): void {
   const url = item.getURLChain()[0] ?? item.getURL();
   const win = wc && !wc.isDestroyed() ? (state.primary && state.primary.webContents === wc ? state.primary : ([...state.hubWindows].find((w) => !w.isDestroyed() && w.webContents === wc) ?? null)) : null;
   const wanted = pendingOpen.get(url);
-  const name = safeFileName(wanted?.filename || item.getFilename(), "attachment");
+  const name = safeFileName(wanted?.filename || item.getFilename(), tr("attachment"));
   let target: string | null = null;
 
   if (wanted) {
@@ -113,7 +114,7 @@ function onDownload(item: DownloadItem, wc: WebContents | undefined): void {
     item.setSavePath(target);
   } else if (saveAs.delete(url)) {
     // No save path: Electron shows the system's save panel, starting in Downloads.
-    item.setSaveDialogOptions({ title: "Save As", defaultPath: path.join(app.getPath("downloads"), name) });
+    item.setSaveDialogOptions({ title: tr("Save As"), defaultPath: path.join(app.getPath("downloads"), name) });
   } else {
     const dir = app.getPath("downloads");
     try {
@@ -137,8 +138,8 @@ function onDownload(item: DownloadItem, wc: WebContents | undefined): void {
     if (result !== "completed") {
       if (result !== "cancelled") {
         console.warn(`[download] ${result}: ${shown}`);
-        if (wanted) wanted.resolve({ ok: false, error: "The file couldn't be downloaded." });
-        else notify(`Couldn't download ${shown}`, "Check your connection and try again.");
+        if (wanted) wanted.resolve({ ok: false, error: tr("The file couldn't be downloaded.") });
+        else notify(tr("Couldn't download {name}", { name: shown }), tr("Check your connection and try again."));
       } else if (wanted) wanted.resolve({ ok: false, error: "cancelled" });
       return;
     }
@@ -156,7 +157,7 @@ function onDownload(item: DownloadItem, wc: WebContents | undefined): void {
       return;
     }
     if (process.platform === "darwin") app.dock?.downloadFinished(file);
-    notify(`Downloaded ${shown}`, "Click to show it in its folder.", () => reveal(file));
+    notify(tr("Downloaded {name}", { name: shown }), tr("Click to show it in its folder."), () => reveal(file));
     if (state.smoke) state.smokeNative.push(`downloaded:${file}`);
   });
 }
@@ -174,11 +175,11 @@ function allowedSource(wc: WebContents, url: string): boolean {
 
 /** Bridge openAttachment: download a file of the app and open it with its app. */
 export function openAttachment(wc: WebContents, url: string, filename?: string): Promise<{ ok: boolean; error?: string }> {
-  if (!allowedSource(wc, url)) return Promise.resolve({ ok: false, error: "This file can't be opened from here." });
-  if (pendingOpen.has(url)) return Promise.resolve({ ok: false, error: "This file is already being opened." });
+  if (!allowedSource(wc, url)) return Promise.resolve({ ok: false, error: tr("This file can't be opened from here.") });
+  if (pendingOpen.has(url)) return Promise.resolve({ ok: false, error: tr("This file is already being opened.") });
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
-      if (pendingOpen.delete(url)) resolve({ ok: false, error: "The file couldn't be downloaded." });
+      if (pendingOpen.delete(url)) resolve({ ok: false, error: tr("The file couldn't be downloaded.") });
     }, 30_000);
     pendingOpen.set(url, { ...(filename ? { filename } : {}), resolve, timer });
     wc.downloadURL(url);

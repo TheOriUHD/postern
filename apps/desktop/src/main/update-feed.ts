@@ -9,6 +9,7 @@
 import { createHash, createPublicKey, verify } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { tr } from "../shared/i18n.ts";
 
 /** Where the feed is: one constant, overridable with POSTERN_UPDATE_FEED (tests, a mirror, the workers.dev address). */
 export const DEFAULT_FEED = "https://updates.posternmail.app";
@@ -133,10 +134,10 @@ export function pickUpdate(
   const entry = fileEntry(manifest.files[opts.target]);
   if (!entry) return { none: "no-file" };
   const parts = entry.file.split("/");
-  if (parts.length !== 2 || parts.some((p) => !p || p === "." || p === ".." || p.includes("\\"))) return { error: `the feed names an unusable file (${entry.file})` };
+  if (parts.length !== 2 || parts.some((p) => !p || p === "." || p === ".." || p.includes("\\"))) return { error: tr("The update list names a file that can't be used ({file}).", { file: entry.file }) };
   const name = parts[1]!;
   if (!isSigned(opts.publicKey ?? UPDATE_PUBLIC_KEY, name, entry.sha512, entry.sig)) {
-    return { error: `Postern ${manifest.version} is not signed with Postern's key, so it was not downloaded.` };
+    return { error: tr("Postern {version} is not signed with Postern's key, so it was not downloaded.", { version: manifest.version }) };
   }
   const notes = typeof manifest.notes === "string" && /^https:\/\//.test(manifest.notes) ? manifest.notes : null;
   return {
@@ -202,8 +203,8 @@ export async function download(update: Update, dir: string, fetchImpl: FetchLike
   const headers: Record<string, string> = have > 0 ? { Range: `bytes=${have}-` } : {};
   const res = await fetchImpl(update.url, { headers, signal: opts.signal });
   if (res.status === 200) have = 0;
-  else if (res.status !== 206) throw new Error(`download failed: HTTP ${res.status}`);
-  if (!res.body) throw new Error("download failed: empty answer");
+  else if (res.status !== 206) throw new Error(tr("The download failed (HTTP {status}).", { status: res.status }));
+  if (!res.body) throw new Error(tr("The download failed: the server sent nothing."));
   const out = fs.createWriteStream(part, { flags: have > 0 ? "a" : "w" });
   let done = have;
   try {
@@ -212,7 +213,7 @@ export async function download(update: Update, dir: string, fetchImpl: FetchLike
       const { done: end, value } = await reader.read();
       if (end) break;
       done += value.length;
-      if (done > update.entry.size) throw new Error("download failed: the file is bigger than the feed says");
+      if (done > update.entry.size) throw new Error(tr("The download failed: the file is bigger than expected."));
       if (!out.write(value)) await new Promise<void>((r) => out.once("drain", () => r()));
       opts.onProgress?.(done, update.entry.size);
     }
@@ -221,7 +222,7 @@ export async function download(update: Update, dir: string, fetchImpl: FetchLike
   }
   if (!(await matchesEntry(part, update.entry))) {
     fs.rmSync(part, { force: true });
-    throw new Error(`the download of Postern ${update.version} doesn't match the signed size and checksum, so it was thrown away`);
+    throw new Error(tr("The download of Postern {version} doesn't match the signed size and checksum, so it was thrown away.", { version: update.version }));
   }
   fs.renameSync(part, dest);
   return dest;
