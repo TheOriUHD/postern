@@ -408,6 +408,7 @@
             <Grid Width="132" Height="92" CornerRadius="6" BorderThickness="1"
                   BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
                   AutomationProperties.Name="{x:Bind PreviewName}" ToolTipService.ToolTip="{x:Bind Name}">
+                <Border Background="White" Visibility="{x:Bind Paper, Mode=OneWay}" />
                 <Image Source="{x:Bind Thumb, Mode=OneWay}" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 <FontIcon Glyph="&#xE91B;" FontSize="20" Visibility="{x:Bind FailedVisibility, Mode=OneWay}"
                           Foreground="{ThemeResource TextFillColorTertiaryBrush}" />

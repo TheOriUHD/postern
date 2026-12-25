@@ -105,7 +105,9 @@ type Sender struct {
 	Blocked     bool   `json:"blocked"`
 	AllowImages bool   `json:"allowImages"`
 	Screening   string `json:"screening"`
-	UpdatedAt   string `json:"updatedAt"`
+	// NotSpam: the user took mail of this sender out of Spam (notspam.go).
+	NotSpam   bool   `json:"notSpam,omitempty"`
+	UpdatedAt string `json:"updatedAt"`
 }
 
 // SenderUpdate mirrors protocol SenderUpdate.
@@ -115,6 +117,7 @@ type SenderUpdate struct {
 	Blocked     *bool   `json:"blocked,omitempty"`
 	AllowImages *bool   `json:"allowImages,omitempty"`
 	Screening   *string `json:"screening,omitempty"`
+	NotSpam     *bool   `json:"notSpam,omitempty"`
 }
 
 // FolderPref mirrors protocol FolderPref.

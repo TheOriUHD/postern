@@ -399,25 +399,30 @@ struct ComposeView: View {
 
     @ToolbarContentBuilder
     private var windowToolbar: some ToolbarContent {
-        ToolbarItem(placement: .navigation) {
-            SendSplitButton(model: model, send: { startSend() })
-        }
-        if model.canSendAndArchive {
-            ToolbarItem(placement: .navigation) {
-                SendAndArchiveButton(model: model) { startSend(archive: true) }
-            }
-        }
+        // Left to right: the title, the options, Send at the far right, as on iPhone and iPad.
+        // Delete Draft comes first, away from Send.
         ToolbarItemGroup(placement: .primaryAction) {
-            ComposeOptionsMenu(model: model)
-            TemplatesMenu(model: model)
-            RemindMenu(model: model)
-            Button { importing = true } label: { Label("Attach Files", systemImage: "paperclip") }
-                .help("Attach Files (⇧⌘A)")
-            DeviceImportButton(editor: model.editor)
             Button(role: .destructive) {
                 Task { await model.discard(); close() }
             } label: { Label("Delete Draft", systemImage: "trash") }
                 .help("Delete Draft")
+            ComposeOptionsMenu(model: model)
+            TemplatesMenu(model: model)
+            RemindMenu(model: model)
+            DeviceImportButton(editor: model.editor)
+            Button { importing = true } label: { Label("Attach Files", systemImage: "paperclip") }
+                .help("Attach Files (⇧⌘A)")
+        }
+        if #available(macOS 26, *) {
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+        }
+        if model.canSendAndArchive {
+            ToolbarItem(placement: .primaryAction) {
+                SendAndArchiveButton(model: model) { startSend(archive: true) }
+            }
+        }
+        ToolbarItem(placement: .primaryAction) {
+            SendSplitButton(model: model, send: { startSend() })
         }
     }
 

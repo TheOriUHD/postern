@@ -362,6 +362,7 @@ type upsertResult struct {
 	newMail  bool
 	needBody bool
 	blocked  bool
+	rescue   bool // in Spam, but the user took this sender's mail out of it before (notspam.go)
 	// live: the message counts as a live change (emitted and, when new,
 	// announced) rather than as history of a backfill.
 	live bool
@@ -435,7 +436,7 @@ func (w *worker) upsertBatch(ctx context.Context, msgs []provider.Message) error
 		var threads []string
 		var liveThreads, liveChanged, liveFolders []string
 		newThreads := map[string]bool{} // threads that received new mail
-		var blocked []*msgRow
+		var blocked, rescued []*msgRow
 		quiet := false // something changed that is not announced on its own
 		for i := range msgs {
 			r, err := w.upsertOne(ctx, tx, env, &msgs[i])
@@ -470,6 +471,29 @@ func (w *worker) upsertBatch(ctx context.Context, msgs []provider.Message) error
 			}
 			if r.blocked {
 				blocked = append(blocked, r.row)
+			}
+			if r.rescue {
+				rescued = append(rescued, r.row)
+				arrived := *r.row
+				arrived.InSpam, arrived.InInbox = false, true
+				if !s.client() && isNewMail(&arrived, env.now, msgTime(arrived.ReceivedAt), msgTime(arrived.Date)) {
+					newMail = append(newMail, r.row.ID)
+					newThreads[r.row.ThreadID] = true
+				}
+			}
+		}
+		if len(rescued) > 0 && s.client() {
+			s.rescueLater(tx, w.userID, rescued)
+		} else if len(rescued) > 0 {
+			ops, err := s.localApply(ctx, tx, env, rescued, provider.OpNotSpam, opParams{})
+			if err != nil {
+				return err
+			}
+			if err := s.enqueueOps(ctx, tx, w.userID, w.id, "", ops); err != nil {
+				return err
+			}
+			for _, m := range rescued {
+				liveFolders = append(liveFolders, m.FolderIDs...)
 			}
 		}
 		if len(blocked) > 0 {
@@ -844,7 +868,7 @@ func (w *worker) upsertOne(ctx context.Context, tx *store.Tx, env *mbxEnv, pm *p
 	res.live = live
 	hub := !s.client()
 	firstTime := false
-	impersonates := ""
+	impersonates, notSpam := "", false
 	duplicate := false
 	screen := false
 	if row.MessageIDHeader != "" {
@@ -868,6 +892,7 @@ func (w *worker) upsertOne(ctx context.Context, tx *store.Tx, env *mbxEnv, pm *p
 			return nil, err
 		}
 		firstTime = live && prev == 0 && !flags.known
+		notSpam = flags.notSpam && !flags.blocked
 		if firstTime && !flags.vip {
 			if impersonates, err = s.impersonatedContact(ctx, tx, w.userID, from); err != nil {
 				return nil, err
@@ -902,6 +927,7 @@ func (w *worker) upsertOne(ctx context.Context, tx *store.Tx, env *mbxEnv, pm *p
 		row.Warnings = localWarnings(s.warnLang(ctx, env), phish.Check(phish.Input{From: from, ReplyTo: row.ReplyTo, Headers: hdr, KnownDomains: known,
 			MyDomains: env.myDomains, FirstTime: firstTime, ContactEmail: impersonates}))
 	}
+	res.rescue = live && notSpam && !known && !duplicate && row.InSpam && !row.Draft && !row.Outgoing && genuineSender(from.Email, hdr, row.Warnings)
 	tid, merged, err := s.assignThread(ctx, tx, w.userID, w.id, row)
 	if err != nil {
 		return nil, err

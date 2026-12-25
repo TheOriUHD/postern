@@ -179,6 +179,7 @@ type recomputed struct {
 
 type contactFlags struct {
 	vip, blocked, known, allowImages bool
+	notSpam                          bool
 	screening                        string
 }
 

@@ -846,11 +846,14 @@ public sealed class AttachmentItem(Attachment a) : System.ComponentModel.INotify
         {
             _thumb = value;
             _loading = false;
-            Changed(nameof(Thumb), nameof(Loading));
+            Changed(nameof(Thumb), nameof(Loading), nameof(Paper));
         }
     }
 
     public bool Loading => _loading;
+
+    /// <summary>White behind the picture: some draw only black lines on nothing.</summary>
+    public Visibility Paper => _thumb is null ? Visibility.Collapsed : Visibility.Visible;
 
     /// <summary>The thumbnail couldn't be loaded: a picture-off icon instead (web ImageOff).</summary>
     public bool Failed

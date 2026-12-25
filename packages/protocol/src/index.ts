@@ -2764,6 +2764,9 @@ export interface Sender {
   blocked: boolean;
   allowImages: boolean;
   screening: "allowed" | "blocked" | "pending" | "none";
+  /** You took mail of this address out of Spam: later mail from it is taken out too, when it
+   *  verifiably comes from there. "Report spam" or blocking takes it back. */
+  notSpam?: boolean;
   updatedAt: ISODate;
 }
 /** POST /api/v1/senders → Sender; GET /api/v1/senders → {senders} */
@@ -2773,6 +2776,7 @@ export interface SenderUpdate {
   blocked?: boolean;
   allowImages?: boolean;
   screening?: Sender["screening"];
+  notSpam?: boolean;
 }
 
 /** Written by PATCH /api/v1/folders/{id}; GET /api/v1/folder-prefs → {folderPrefs}.

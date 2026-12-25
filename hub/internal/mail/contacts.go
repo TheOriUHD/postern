@@ -60,6 +60,7 @@ func (s *Service) bumpContactReceived(ctx context.Context, tx *store.Tx, userID 
 	f.screening = "none"
 	if r := snd[lower(from.Email)]; r != nil {
 		f.vip, f.blocked, f.allowImages, f.screening = r.VIP, r.Blocked, r.AllowImages, r.screening()
+		f.notSpam = r.NotSpam
 	}
 	_, err = tx.Exec(`UPDATE mail_contacts SET message_count = message_count + 1,
 		last_contacted_at = CASE WHEN last_contacted_at IS NULL OR last_contacted_at < ? THEN ? ELSE last_contacted_at END,

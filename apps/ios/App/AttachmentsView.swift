@@ -173,7 +173,7 @@ private struct AttachmentRow: View {
             ZStack {
                 RoundedRectangle(cornerRadius: 8).fill(Color(uiColor: .tertiarySystemFill))
                 if let thumb {
-                    Image(uiImage: thumb).resizable().aspectRatio(contentMode: .fill).frame(width: 48, height: 48).clipShape(RoundedRectangle(cornerRadius: 8))
+                    Image(uiImage: thumb).resizable().aspectRatio(contentMode: .fill).frame(width: 48, height: 48).background(.white).clipShape(RoundedRectangle(cornerRadius: 8))
                 } else {
                     Image(systemName: symbol).font(.title3).foregroundStyle(.secondary)
                 }

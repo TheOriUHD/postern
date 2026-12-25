@@ -50,7 +50,7 @@ export function VerifyPage() {
 
   if (signupId) {
     return (
-      <AuthLayout title={t("Confirm your email")} subtitle={t("Enter the 6-digit code from the email we sent you.")}>
+      <AuthLayout title={t("Confirm your email")} subtitle={t("Enter the 6-digit code from the email we sent you. Not there? Look in your spam folder.")}>
         {error && <Alert kind="error">{error}</Alert>}
         <form
           className="stack"
@@ -109,7 +109,7 @@ export function VerifyPage() {
     }
   };
   return (
-    <AuthLayout title={t("Confirm your new email")} subtitle={t("We sent a 6-digit code to {email}.", { email: pending })}>
+    <AuthLayout title={t("Confirm your new email")} subtitle={t("We sent a 6-digit code to {email}. Not there? Look in your spam folder.", { email: pending })}>
       {error && <Alert kind="error">{error}</Alert>}
       <form className="stack" onSubmit={confirm}>
         <Field label={t("Code")}>{(id) => <CodeInput id={id} value={code} onChange={setCode} autoFocus />}</Field>

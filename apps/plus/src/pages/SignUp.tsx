@@ -138,7 +138,7 @@ export function SignUpPage() {
       );
     case "code":
       return (
-        <AuthLayout title={t("Check your email")} subtitle={t("We sent a 6-digit code to {email}. It's valid for 15 minutes.", { email: state.email })} titleRef={titleRef}>
+        <AuthLayout title={t("Check your email")} subtitle={t("We sent a 6-digit code to {email}. It's valid for 15 minutes. Not there? Look in your spam folder.", { email: state.email })} titleRef={titleRef}>
           {progress}
           {err}
           <CodeStep

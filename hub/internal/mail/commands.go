@@ -70,6 +70,10 @@ const maxCommandBatch = 50
 // automation) run on their own between such batches.
 func (s *Service) Exec(ctx context.Context, userID, deviceID string, cmds []mailapi.Command) ([]mailapi.CommandResult, error) {
 	out := make([]mailapi.CommandResult, len(cmds))
+	if deviceID != "" && deviceID != "rules" { // the user's own hand
+		lessons := s.spamLessons(ctx, userID, cmds)
+		defer func() { s.learnSpam(ctx, userID, lessons, out) }()
+	}
 	for i := 0; i < len(cmds); {
 		if !s.batchable(cmds[i]) {
 			out[i] = s.execOne(ctx, userID, cmds[i])
@@ -450,7 +454,7 @@ func (s *Service) applyCommand(ctx context.Context, tx *store.Tx, userID string,
 		if len(target) == 0 {
 			target = filter(latestByThread(msgs), func(m *msgRow) bool { return !m.InInbox })
 		}
-		return nil, s.applyToMessages(ctx, tx, userID, c.ID, target, provider.OpMoveToInbox, opParams{})
+		return nil, s.toInbox(ctx, tx, userID, c.ID, target)
 
 	case "thread.trash":
 		msgs, err := s.threadMessages(ctx, tx, userID, c.ThreadIDs)
@@ -608,7 +612,7 @@ func (s *Service) applyCommand(ctx context.Context, tx *store.Tx, userID string,
 		case "message.archive":
 			return nil, s.applyToMessages(ctx, tx, userID, c.ID, filter(msgs, func(m *msgRow) bool { return m.InInbox }), provider.OpArchive, opParams{})
 		case "message.moveToInbox":
-			return nil, s.applyToMessages(ctx, tx, userID, c.ID, filter(msgs, func(m *msgRow) bool { return !m.Draft && !m.InInbox }), provider.OpMoveToInbox, opParams{})
+			return nil, s.toInbox(ctx, tx, userID, c.ID, filter(msgs, func(m *msgRow) bool { return !m.Draft && !m.InInbox }))
 		case "message.spam":
 			spam, err := needBool(c.Spam, "spam")
 			if err != nil {

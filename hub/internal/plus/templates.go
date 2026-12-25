@@ -171,6 +171,10 @@ var periodNames = map[string]map[string]string{
 	"de": {"month": "monatlich", "year": "jährlich"},
 }
 
+// fromName is written without the "+": it would be sent encoded
+// (=?utf-8?b?…?=), which spam filters like less than a plain name.
+const fromName = "Postern Plus"
+
 var urlLine = regexp.MustCompile(`^https?://\S+$`)
 
 func (s *Service) render(to, lang, kind string, data map[string]string) (*Message, error) {
@@ -226,7 +230,7 @@ func (s *Service) render(to, lang, kind string, data map[string]string) (*Messag
 		"de": "Postern+ · Fragen? Antworte auf diese E-Mail oder schreib an plus@posternmail.app.",
 	}[lang]
 	text := strings.NewReplacer("[[", "    ", "]]", "").Replace(body) + "\n\n--\n" + footer + "\n"
-	return &Message{To: to, From: from, FromName: "Postern+", ReplyTo: s.cfg.ReplyTo, Subject: subject, Text: text,
+	return &Message{To: to, From: from, FromName: fromName, ReplyTo: s.cfg.ReplyTo, Subject: subject, Text: text,
 		HTML: mailHTML(lang, subject, body, footer), Kind: kind}, nil
 }
 

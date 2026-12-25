@@ -22,15 +22,16 @@ type senderRow struct {
 	Email                     string
 	VIP, Blocked, AllowImages bool
 	Screening                 string
+	NotSpam                   bool
 	UpdatedAt                 string
 }
 
 func (r *senderRow) empty() bool {
-	return !r.VIP && !r.Blocked && !r.AllowImages && (r.Screening == "" || r.Screening == "none")
+	return !r.VIP && !r.Blocked && !r.AllowImages && (r.Screening == "" || r.Screening == "none") && !r.NotSpam
 }
 
 func (r *senderRow) same(o *senderRow) bool {
-	return r.VIP == o.VIP && r.Blocked == o.Blocked && r.AllowImages == o.AllowImages && r.screening() == o.screening()
+	return r.VIP == o.VIP && r.Blocked == o.Blocked && r.AllowImages == o.AllowImages && r.screening() == o.screening() && r.NotSpam == o.NotSpam
 }
 
 func (r *senderRow) screening() string {
@@ -42,7 +43,7 @@ func (r *senderRow) screening() string {
 
 func (r *senderRow) api() mailapi.Sender {
 	return mailapi.Sender{ID: SenderID(r.Email), Email: r.Email, VIP: r.VIP, Blocked: r.Blocked, AllowImages: r.AllowImages,
-		Screening: r.screening(), UpdatedAt: r.UpdatedAt}
+		Screening: r.screening(), NotSpam: r.NotSpam, UpdatedAt: r.UpdatedAt}
 }
 
 func validScreening(v string) bool {
@@ -54,7 +55,7 @@ func validScreening(v string) bool {
 }
 
 func (s *Service) querySenders(ctx context.Context, q querier, where string, args ...any) ([]*senderRow, error) {
-	rows, err := q.QueryContext(ctx, `SELECT email, vip, blocked, allow_images, screening, updated_at FROM mail_senders WHERE `+where, args...)
+	rows, err := q.QueryContext(ctx, `SELECT email, vip, blocked, allow_images, screening, not_spam, updated_at FROM mail_senders WHERE `+where, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +63,7 @@ func (s *Service) querySenders(ctx context.Context, q querier, where string, arg
 	var out []*senderRow
 	for rows.Next() {
 		var r senderRow
-		if err := rows.Scan(&r.Email, &r.VIP, &r.Blocked, &r.AllowImages, &r.Screening, &r.UpdatedAt); err != nil {
+		if err := rows.Scan(&r.Email, &r.VIP, &r.Blocked, &r.AllowImages, &r.Screening, &r.NotSpam, &r.UpdatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, &r)
@@ -123,10 +124,10 @@ func (s *Service) writeSender(ctx context.Context, tx *store.Tx, userID string, 
 			}
 		}
 	} else {
-		if _, err := tx.Exec(`INSERT INTO mail_senders(user_id, email, id, vip, blocked, allow_images, screening, updated_at)
-			VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(user_id, email) DO UPDATE SET vip = excluded.vip, blocked = excluded.blocked,
-			allow_images = excluded.allow_images, screening = excluded.screening, updated_at = excluded.updated_at`,
-			userID, r.Email, SenderID(r.Email), b2i(r.VIP), b2i(r.Blocked), b2i(r.AllowImages), r.screening(), r.UpdatedAt); err != nil {
+		if _, err := tx.Exec(`INSERT INTO mail_senders(user_id, email, id, vip, blocked, allow_images, screening, not_spam, updated_at)
+			VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id, email) DO UPDATE SET vip = excluded.vip, blocked = excluded.blocked,
+			allow_images = excluded.allow_images, screening = excluded.screening, not_spam = excluded.not_spam, updated_at = excluded.updated_at`,
+			userID, r.Email, SenderID(r.Email), b2i(r.VIP), b2i(r.Blocked), b2i(r.AllowImages), r.screening(), b2i(r.NotSpam), r.UpdatedAt); err != nil {
 			return err
 		}
 		if err := s.d.Changes.Upsert(tx, userID, entSender, SenderID(r.Email), r.api()); err != nil {
@@ -160,7 +161,7 @@ func (s *Service) applySenderUpdate(ctx context.Context, tx *store.Tx, userID st
 	email := lower(u.Email)
 	if isDomainKey(email) {
 		// A whole domain ("@amazon.de"): only "always load images" applies.
-		if u.VIP != nil || u.Blocked != nil || u.Screening != nil {
+		if u.VIP != nil || u.Blocked != nil || u.Screening != nil || u.NotSpam != nil {
 			return nil, badCmd("Only images can be allowed for a whole domain")
 		}
 		if phish.Freemail(phish.Registrable(email[1:])) {
@@ -192,6 +193,12 @@ func (s *Service) applySenderUpdate(ctx context.Context, tx *store.Tx, userID st
 	}
 	if u.Screening != nil {
 		r.Screening = *u.Screening
+	}
+	if u.NotSpam != nil {
+		r.NotSpam = *u.NotSpam
+	}
+	if r.Blocked {
+		r.NotSpam = false
 	}
 	if r.same(&before) {
 		if r.UpdatedAt == "" {
@@ -227,7 +234,7 @@ func (s *Service) afterSenderChange(ctx context.Context, tx *store.Tx, userID st
 // the Hub's answer to PutSender).
 func (s *Service) replaceSender(ctx context.Context, tx *store.Tx, userID string, in mailapi.Sender) error {
 	r := &senderRow{Email: lower(in.Email), VIP: in.VIP, Blocked: in.Blocked, AllowImages: in.AllowImages, Screening: in.Screening,
-		UpdatedAt: in.UpdatedAt}
+		NotSpam: in.NotSpam, UpdatedAt: in.UpdatedAt}
 	if r.Email == "" {
 		return nil
 	}

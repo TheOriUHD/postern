@@ -264,6 +264,8 @@ public sealed partial class MailPage
             ms.Position = 0;
             var bmp = new BitmapImage { DecodePixelWidth = px, DecodePixelType = DecodePixelType.Physical };
             await bmp.SetSourceAsync(ms.AsRandomAccessStream());
+            // White behind it: some pictures draw only black lines on nothing.
+            tile.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.White);
             tile.Child = new Image { Source = bmp, Stretch = Microsoft.UI.Xaml.Media.Stretch.UniformToFill };
         }
         catch (Exception e)

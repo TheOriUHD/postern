@@ -200,7 +200,7 @@ private struct AttachmentListRow: View {
             ZStack {
                 RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.04))
                 if let thumb {
-                    Image(nsImage: thumb).resizable().aspectRatio(contentMode: .fill).frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 6))
+                    Image(nsImage: thumb).resizable().aspectRatio(contentMode: .fill).frame(width: 44, height: 44).background(.white).clipShape(RoundedRectangle(cornerRadius: 6))
                 } else {
                     Image(nsImage: NSWorkspace.shared.icon(for: UTType(mimeType: item.contentType) ?? UTType(filenameExtension: (item.filename as NSString).pathExtension) ?? .data))
                         .resizable()

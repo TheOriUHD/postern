@@ -247,6 +247,29 @@ on every selected conversation. Each is sent to the mailbox the messages live in
 | **Tag** | toolbar, `L` | Opens the tag picker; see [Tags](tags.md). |
 | **Snooze** | toolbar, row, `H` | See [Snooze](later.md#snooze). |
 
+### Dragging mail
+
+On a computer or an iPad you can also drag a conversation, or several selected ones, from the list
+into the sidebar: onto **Inbox** or a mailbox (its Inbox), **Archive**, **Trash**, **Spam**,
+**Starred**, a folder or a tag. Dragging mail out of **Spam** onto **Inbox** is the same as **Not
+spam**. Drag onto the desktop or into another program to save the
+newest message as an `.eml` file.
+
+### Mail that landed in Spam by mistake
+
+When you take mail out of **Spam**, with **Not spam**, **Move to Inbox** or by dragging, two things
+happen:
+
+- Your mail provider is told. What it learns from that is up to it: Gmail and many others use it for
+  their filter, Microsoft learns nothing from it.
+- Postern remembers the address. If later mail from exactly that address lands in Spam again, Postern
+  moves it to the Inbox. It does so only when your provider confirmed that the mail really comes from
+  there and Postern's own [checks](../security/mail-rendering.md#phishing-checks) don't call it a
+  possible scam.
+
+**Report spam** or blocking the sender takes this back. The Hub does this while it keeps a full copy of
+your mail; otherwise your apps do it while they are open.
+
 After you archive or delete the open conversation, Postern opens the next (older) one. Change
 this in **Settings → Reading & sending → After archiving or deleting**: **Open the next (older)
 conversation**, **Open the previous (newer) conversation**, or **Go back to the list**.

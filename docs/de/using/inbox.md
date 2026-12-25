@@ -268,6 +268,29 @@ Nachrichten liegen.
 | **Tag** | Symbolleiste, `L` | Öffnet die Tag-Auswahl; siehe [Tags](tags.md). |
 | **Zurückstellen** | Symbolleiste, Zeile, `H` | Siehe [Zurückstellen](later.md#zurückstellen). |
 
+### E-Mails ziehen
+
+Am Computer und auf dem iPad kannst du eine Unterhaltung oder mehrere ausgewählte auch aus der Liste in
+die Seitenleiste ziehen: auf **Posteingang** oder ein Postfach (dessen Posteingang), **Archiv**,
+**Papierkorb**, **Spam**, **Mit Stern**, einen Ordner oder einen Tag. Aus **Spam** auf **Posteingang**
+gezogen ist dasselbe wie **Kein Spam**. Ziehst du sie auf den
+Schreibtisch oder in ein anderes Programm, wird die neueste Nachricht als `.eml`-Datei gesichert.
+
+### Mails, die zu Unrecht im Spam gelandet sind
+
+Holst du eine Mail aus dem **Spam**, mit **Kein Spam**, **In den Posteingang verschieben** oder durch
+Ziehen, passiert zweierlei:
+
+- Dein Mail-Anbieter erfährt davon. Was er daraus lernt, entscheidet er: Gmail und viele andere nutzen
+  es für ihren Filter, Microsoft lernt daraus nichts.
+- Postern merkt sich die Adresse. Landet später wieder eine Mail von genau dieser Adresse im Spam,
+  verschiebt Postern sie in den Posteingang. Das passiert nur, wenn dein Anbieter bestätigt hat, dass
+  die Mail wirklich von dort kommt, und Posterns eigene
+  [Prüfung](../security/mail-rendering.md#phishing-prüfung) sie nicht für möglichen Betrug hält.
+
+**Als Spam melden** oder Blockieren nimmt das zurück. Der Hub macht das, solange er eine vollständige
+Kopie deiner Mails hält, sonst übernehmen es deine Apps, während sie geöffnet sind.
+
 Nachdem du die geöffnete Unterhaltung archiviert oder gelöscht hast, öffnet Postern die nächste
 (ältere). Ändere das unter **Einstellungen → Lesen und Senden → Nach dem Archivieren oder
 Löschen**: **Nächste (ältere) Unterhaltung öffnen**, **Vorherige (neuere) Unterhaltung öffnen**

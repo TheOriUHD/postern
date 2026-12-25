@@ -271,7 +271,10 @@ private struct AttachmentTile: View {
                     Image(nsImage: thumb)
                         .resizable()
                         .aspectRatio(contentMode: .fill)
-                        .frame(width: 148, height: 92)
+                        // A document shows its top, a picture its middle.
+                        .frame(width: 148, height: 92, alignment: isImage ? .center : .top)
+                        // Paper: PDFs (and some pictures) draw only the ink, black on nothing.
+                        .background(.white)
                         .clipped()
                 } else {
                     Image(nsImage: NSWorkspace.shared.icon(for: UTType(mimeType: attachment.contentType) ?? UTType(filenameExtension: ext) ?? .data))
