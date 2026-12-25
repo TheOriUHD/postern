@@ -44,6 +44,8 @@ func TestScamSenders(t *testing.T) {
 		{"Microsoft account team", "account-security-noreply@accountprotection.microsoft.com", ""},
 		{"Instagram", "security@mail.instagram.com", ""},
 		{"Sparkasse KölnBonn", "info@sparkasse-koelnbonn.de", ""},
+		{"Musikhaus GmbH & Co.KG", "info@musikhaus-shop.de", ""},
+		{"Microsoft Rewards", "microsoftrewards@customeremail.microsoftrewards.com", ""},
 		{"Berliner Sparkasse", "mail@berliner-sparkasse.de", ""},
 		{"Apple", "no_reply@email.apple.com", ""},
 		{"ELSTER", "portal@elster.de", ""},

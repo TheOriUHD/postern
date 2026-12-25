@@ -240,7 +240,7 @@ func (e *Engine) wsSession(ctx context.Context) error {
 			// The Hub restarts in a moment: the apps show that, and we come back quickly.
 			e.hubRestartAt.Store(time.Now().UnixNano())
 			e.ws.broadcast(data)
-		case "notification", "pairing.request":
+		case "notification", "pairing.request", "pairing.open":
 			e.ws.broadcast(data)
 		case "session.revoked":
 			e.signOut("session revoked by the Hub")

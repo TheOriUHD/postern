@@ -326,7 +326,28 @@ func (p *Platform) decideClaim(w http.ResponseWriter, r *http.Request, status st
 	if err != nil {
 		return err
 	}
+	if ids, err := p.openPairings(ctx, pr.UserID); err == nil {
+		p.ws.sendUser(pr.UserID, wsPairingOpen{Type: "pairing.open", ClaimIDs: ids}, nil)
+	}
 	return httpx.NoContent(w)
+}
+
+// openPairings returns the user's pairing requests that wait for an answer.
+func (p *Platform) openPairings(ctx context.Context, userID string) ([]string, error) {
+	rows, err := p.d.Store.R.QueryContext(ctx, `SELECT id FROM pairing_claims WHERE user_id = ? AND status = 'pending' AND expires_at > ?`, userID, store.Now())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out = append(out, id)
+	}
+	return out, rows.Err()
 }
 
 func (p *Platform) handlePairingApprove(w http.ResponseWriter, r *http.Request) error {

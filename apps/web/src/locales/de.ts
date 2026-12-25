@@ -868,6 +868,7 @@ export const de: Record<string, string> = {
   "Open a conversation to reply to it.": "Öffne eine Unterhaltung, um darauf zu antworten.",
   "Open a conversation to forward it.": "Öffne eine Unterhaltung, um sie weiterzuleiten.",
   "{name} is signed in": "{name} ist angemeldet",
+  "Already answered on another device": "Schon auf einem anderen Gerät beantwortet",
   "Sign-in denied": "Anmeldung abgelehnt",
   "That password isn't right.": "Das Passwort stimmt nicht.",
   "Couldn't approve the sign-in. {reason}": "Die Anmeldung konnte nicht bestätigt werden. {reason}",

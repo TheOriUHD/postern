@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -453,7 +454,19 @@ func TestPairing(t *testing.T) {
 	if r := other.raw("POST", "/api/v1/pairing/claims/"+claim.ClaimID+"/approve", nil, nil); r.StatusCode != 404 {
 		t.Fatalf("foreign approve: %d", r.StatusCode)
 	}
+	// A device that connects now learns what is still open; one answer closes
+	// the question on all of them.
+	ws2 := dialWS(t, h, admin.cookieHeader())
+	defer ws2.CloseNow()
+	if m := readWSType(t, ctx, ws2, "pairing.open"); fmt.Sprint(m["claimIds"]) != fmt.Sprint([]any{claim.ClaimID}) {
+		t.Fatalf("open requests on connect: %v", m)
+	}
 	admin.call(204, "POST", "/api/v1/pairing/claims/"+claim.ClaimID+"/approve", nil, nil)
+	for _, c := range []*websocket.Conn{ws, ws2} {
+		if m := readWSType(t, ctx, c, "pairing.open"); len(m["claimIds"].([]any)) != 0 {
+			t.Fatalf("open requests after the answer: %v", m)
+		}
+	}
 	st := poll(phone, claim)
 	if st.Status != "approved" || st.Auth == nil || st.Auth.Token == "" || st.Auth.Device.Name != "Pixel 9" || st.Auth.User.ID != setup.User.ID {
 		t.Fatalf("approved: %+v", st)

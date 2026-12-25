@@ -81,10 +81,10 @@ deinem Anbieter den Absender, den Betreff, die Namen der Anhänge, wohin die Lin
 Parameter hinter der Adresse) und die ersten 6.000 Zeichen des Textes. Es werden höchstens 300
 Nachrichten am Tag geprüft.
 
-Das können alle aktuellen Modelle gut. In unserem Test mit 68 erfundenen Mails, die Hälfte davon
-Betrug, fanden Claude Haiku 5.5, Sonnet 5.6 und Opus 5.6 jeden Betrug. Haiku markierte zwei echte Mails
-als verdächtig, die anderen keine. Haiku kostet mit Abstand am wenigsten und wird benutzt, wenn du kein
-Modell wählst.
+Das Modell macht einen Unterschied. In unseren Tests fanden Claude Sonnet 5.6 und Opus 5.6 jeden
+erfundenen Betrug und markierten keine echte Mail. Das günstigere Haiku 5.5 fand sie auch, hielt aber
+etwa jede zwanzigste echte Mail für verdächtig, meist echte Hinweise zu Konten und Zahlungen. Wählst du
+kein Modell, nimmt Postern für diese Prüfung Sonnet 5.6: etwa 0,6 Cent pro Mail.
 
 Die KI kann nur eine Warnung hinzufügen, nie eine entfernen: Eine Betrugsmail kann Text enthalten,
 der die KI überreden soll. Neue Mails erscheinen sofort und werden ein paar Sekunden später

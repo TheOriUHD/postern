@@ -226,7 +226,7 @@ func (s *Service) screenText(ctx context.Context, userID, messageID string) (tex
 			if err != nil || u.Host == "" {
 				continue
 			}
-			line := fmt.Sprintf("Link: %q leads to %s\n", capRunes(strings.Join(strings.Fields(l.Text), " "), 80), capRunes(u.Scheme+"://"+u.Host+u.Path, 150))
+			line := fmt.Sprintf("Link: %q leads to %s\n", capRunes(strings.Join(strings.Fields(l.Text), " "), 80), capRunes(u.Scheme+"://"+u.Host+maskPath(u.Path), 150))
 			if !seen[line] && len(seen) < screenMaxLinks {
 				seen[line] = true
 				b.WriteString(line)
@@ -238,7 +238,7 @@ func (s *Service) screenText(ctx context.Context, userID, messageID string) (tex
 }
 
 func (s *Service) askScreen(ctx context.Context, userID, text string) (*mailapi.AICheck, error) {
-	c, err := s.aiClientFor(ctx, userID, taskSummary)
+	c, err := s.aiClientFor(ctx, userID, taskScreen)
 	if err != nil {
 		return nil, err
 	}
@@ -261,6 +261,19 @@ func (s *Service) askScreen(ctx context.Context, userID, text string) (*mailapi.
 	}
 	check.CheckedAt = store.FormatTime(s.now())
 	return check, nil
+}
+
+// maskPath leaves long codes out of a link's path: password resets and
+// sign-in links carry their secret there, and it says nothing about the sender.
+func maskPath(p string) string {
+	parts := strings.Split(p, "/")
+	for i, s := range parts {
+		digits := strings.IndexFunc(s, func(r rune) bool { return r >= '0' && r <= '9' }) >= 0
+		if len(s) > 40 || len(s) >= 16 && digits {
+			parts[i] = "…"
+		}
+	}
+	return strings.Join(parts, "/")
 }
 
 func screenLanguage(l i18n.Lang) string {

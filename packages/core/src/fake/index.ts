@@ -3031,6 +3031,7 @@ export class FakeHub {
       const c = this.pairingClaims.get(seg[2]);
       if (!c) throw new HttpError(404, "not_found", "Unknown pairing request");
       c.status = seg[3] === "approve" ? "approved" : "denied";
+      this.broadcast({ type: "pairing.open", claimIds: [...this.pairingClaims].filter(([, x]) => x.status === "pending").map(([id]) => id) });
       if (c.status === "approved") {
         const d: Device = { id: this.nid("dev"), name: c.deviceName, client: c.client, platform: c.client, createdAt: iso(this.now()), lastSeenAt: iso(this.now()), current: false, pushEnabled: false };
         this.devices.push(d);

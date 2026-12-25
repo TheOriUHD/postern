@@ -346,6 +346,7 @@ public sealed class AppSession : IAsyncDisposable
             Log.Info($"pairing request: {p.ClaimId} ({p.Client})");
             PairingRequested?.Invoke(p);
         });
+        _live.PairingOpen += open => OnUi(() => Postern.App.Views.Settings.PairingApprovalDialog.Keep(open));
         _live.AccountLocked += locked => OnUi(async () => await OnAccountLockAsync(locked));
         _live.Unauthorized += _ => OnUi(SignedOutByHub);
         _live.Start();

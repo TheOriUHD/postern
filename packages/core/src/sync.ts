@@ -51,6 +51,8 @@ export interface PairingRequest {
 export interface SyncEvents {
   notification: MailNotification;
   pairingRequest: PairingRequest;
+  /** Claims still waiting for an answer: any other question can close. */
+  pairingOpen: ID[];
   /** This device's session was revoked; local data has been wiped. */
   revoked: undefined;
   unauthorized: undefined;
@@ -757,6 +759,9 @@ export class SyncEngine {
         break;
       case "pairing.request":
         this.events.emit("pairingRequest", { claimId: msg.claimId, deviceName: msg.deviceName, client: msg.client, expiresAt: msg.expiresAt, code: msg.code, publicKey: msg.publicKey });
+        break;
+      case "pairing.open":
+        this.events.emit("pairingOpen", msg.claimIds);
         break;
       case "session.revoked":
         void this.handleRevoked();

@@ -94,6 +94,11 @@ struct SettingsDecodingTests {
         #expect(list[1].shownPlatform == "macOS")
     }
 
+    @Test func openPairingsFromWebSocket() {
+        #expect(ServerMessage.parse(Data(#"{"type":"pairing.open","claimIds":["clm_1"]}"#.utf8)) == .pairingOpen(["clm_1"]))
+        #expect(ServerMessage.parse(Data(#"{"type":"pairing.open","claimIds":[]}"#.utf8)) == .pairingOpen([]))
+    }
+
     @Test func pairingRequestFromWebSocket() {
         let r = DevicesPairingRequest.parse(#"{"type":"pairing.request","claimId":"clm_1","deviceName":"Pat's iPhone","client":"ios","expiresAt":"2026-12-05T17:10:00.000Z","code":"K7QF-2M9X"}"#)
         #expect(r?.claimId == "clm_1")

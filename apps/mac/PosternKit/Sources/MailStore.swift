@@ -75,6 +75,8 @@ public final class MailStore {
     /// Called for notifications the engine relays (new mail, follow-ups, failed sends).
     public var onNotification: (@MainActor (MailNotification) -> Void)?
     /// Called when another device asks to sign in with a "Connect a device" code.
+    /// The sign-in requests nobody has answered yet: a question for any other one closes.
+    public var onPairingOpen: (@MainActor ([ID]) -> Void)?
     public var onPairingRequest: (@MainActor (DevicesPairingRequest) -> Void)?
     /// This Mac's own settings (notifications, sound): GET /settings `device`.
     public private(set) var deviceSettings: SettingsDevice = .defaults
@@ -224,6 +226,8 @@ public final class MailStore {
                 onNotification?(n)
             case .pairingRequest(let r):
                 onPairingRequest?(r)
+            case .pairingOpen(let ids):
+                onPairingOpen?(ids)
             case .error(let code, _) where code == "unauthorized":
                 onSessionRevoked?()
             default:

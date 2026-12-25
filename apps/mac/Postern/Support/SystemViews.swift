@@ -111,6 +111,7 @@ struct PairingApprovalView: View {
         Task {
             busy = true
             error = nil
+            PairingCenter.shared.answering = request.claimId
             defer { busy = false }
             do {
                 if approve {
@@ -125,6 +126,12 @@ struct PairingApprovalView: View {
                 if approve, SettingsErrorText.code(error) == "reauth_required" {
                     self.error = needPassword && !password.isEmpty ? String(localized: "That password isn't right.") : nil
                     needPassword = true
+                    PairingCenter.shared.answering = nil
+                    return
+                }
+                if SettingsErrorText.code(error) == "conflict" {
+                    // Someone was quicker on another device.
+                    done()
                     return
                 }
                 self.error = SettingsErrorText.describe(error, fallback: approve ? String(localized: "Couldn't approve the sign-in.") : String(localized: "Couldn't deny the sign-in."))

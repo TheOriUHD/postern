@@ -1009,6 +1009,8 @@ public enum ServerMessage: Sendable, Equatable {
     case notification(MailNotification)
     /// Someone used a "Connect a device" code: approve or deny it (shown wherever the user is).
     case pairingRequest(DevicesPairingRequest)
+    /// The sign-in requests still waiting for an answer; any other question can close.
+    case pairingOpen([ID])
     /// Zero-access: the Hub is locked and the engine can't unlock it (it needs the password).
     case accountLocked
     case accountUnlocked
@@ -1027,8 +1029,9 @@ public enum ServerMessage: Sendable, Equatable {
         var notification: MailNotification?
         var locked: Bool?
         var updating: Bool?
+        var claimIds: [ID]?
 
-        enum CodingKeys: String, CodingKey { case type, cursor, deviceId, hubOnline, pendingChanges, code, message, notification, locked, updating }
+        enum CodingKeys: String, CodingKey { case type, cursor, deviceId, hubOnline, pendingChanges, code, message, notification, locked, updating, claimIds }
 
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -1042,6 +1045,7 @@ public enum ServerMessage: Sendable, Equatable {
             notification = try? c.decodeIfPresent(MailNotification.self, forKey: .notification)
             locked = try? c.decodeIfPresent(Bool.self, forKey: .locked)
             updating = try? c.decodeIfPresent(Bool.self, forKey: .updating)
+            claimIds = try? c.decodeIfPresent([ID].self, forKey: .claimIds)
         }
     }
 
@@ -1050,6 +1054,7 @@ public enum ServerMessage: Sendable, Equatable {
         switch r.type {
         case "pairing.request":
             return DevicesPairingRequest.parse(String(decoding: data, as: UTF8.self)).map(ServerMessage.pairingRequest) ?? .other(type: r.type)
+        case "pairing.open": return r.claimIds.map(ServerMessage.pairingOpen) ?? .other(type: r.type)
         case "hello": return .hello(cursor: r.cursor ?? 0, deviceId: r.deviceId ?? "", locked: r.locked ?? false)
         case "account.locked": return .accountLocked
         case "account.unlocked": return .accountUnlocked

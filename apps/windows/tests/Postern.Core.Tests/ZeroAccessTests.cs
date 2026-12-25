@@ -118,6 +118,13 @@ public class ZeroAccessTests
     }
 
     [Fact]
+    public void OpenPairingsParse()
+    {
+        Assert.Equal(["c"], Assert.IsType<WsPairingOpen>(ServerWsMessage.Parse("{\"type\":\"pairing.open\",\"claimIds\":[\"c\"]}")).ClaimIds);
+        Assert.Empty(Assert.IsType<WsPairingOpen>(ServerWsMessage.Parse("{\"type\":\"pairing.open\",\"claimIds\":[]}")).ClaimIds);
+    }
+
+    [Fact]
     public void ParsesTheLockedMessages()
     {
         Assert.True(Assert.IsType<WsHello>(ServerWsMessage.Parse("{\"type\":\"hello\",\"cursor\":3,\"deviceId\":\"d\",\"locked\":true}")).Locked);

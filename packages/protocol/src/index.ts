@@ -2954,6 +2954,9 @@ export type ServerWsMessage =
   | { type: "notification"; notification: MailNotification }
   /** publicKey: the new device's key; an approving device that holds the account key seals it to this. */
   | { type: "pairing.request"; claimId: ID; deviceName: string; client: ClientKind; expiresAt: ISODate; code?: string; publicKey?: string }
+  /** The sign-in requests still waiting for an answer: sent when one is answered on any device and
+   *  after each "hello" (a device that slept missed that). Close the question for any other claim. */
+  | { type: "pairing.open"; claimIds: ID[] }
   /** Device engine only (zero-access): it can't unlock the Hub by itself (no account key), or it just did. */
   | { type: "account.locked" }
   | { type: "account.unlocked" }

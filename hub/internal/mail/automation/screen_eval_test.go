@@ -18,6 +18,7 @@ import (
 	"postern/hub/internal/core"
 	"postern/hub/internal/mail/mailapi"
 	"postern/hub/internal/mail/phish"
+	"postern/hub/internal/mail/sanitize"
 )
 
 type evalMail struct {
@@ -208,6 +209,101 @@ func TestScreenEval(t *testing.T) {
 	}
 }
 
+// TestScreenMailbox rates mail exported to POSTERN_EVAL_MAILBOX (a private
+// file outside the repository) with one model and writes the answers next to it.
+func TestScreenMailbox(t *testing.T) {
+	file, model := os.Getenv("POSTERN_EVAL_MAILBOX"), os.Getenv("POSTERN_EVAL_MODELS")
+	if file == "" {
+		t.Skip("POSTERN_EVAL_MAILBOX is not set")
+	}
+	key, err := os.ReadFile(os.Getenv("POSTERN_EVAL_KEY_FILE"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mails []struct {
+		ID, Subject, Text, HTML string
+		From                    mailapi.Address `json:"from_"`
+		ReplyTo                 []mailapi.Address
+		Warnings                []mailapi.SecurityWarning
+		Attachments             []mailapi.Attachment
+	}
+	if err := json.Unmarshal(b, &mails); err != nil {
+		t.Fatal(err)
+	}
+	h := newHarness(t, false)
+	h.env.Deps.Settings = germanSettings{}
+	ct := &countingTransport{}
+	h.svc.aiClient = &http.Client{Timeout: 90 * time.Second, Transport: ct}
+	if c := h.do(user1, "PUT", "/api/v1/ai/config", map[string]any{"provider": "anthropic", "model": model, "apiKey": strings.TrimSpace(string(key))}, nil); c != 200 {
+		t.Fatal("config", c)
+	}
+	type answer struct {
+		ID, Own, Err string
+		Kinds        []string
+		Check        *mailapi.AICheck
+		Seconds      float64
+	}
+	out := make([]answer, len(mails))
+	sem := make(chan struct{}, 8)
+	var wg sync.WaitGroup
+	for i, m := range mails {
+		first := false
+		ws := append([]mailapi.SecurityWarning{}, m.Warnings...)
+		for _, w := range ws {
+			first = first || w.Kind == phish.KindFirstTimeSender
+		}
+		for _, w := range phish.Check(phish.Input{From: m.From, ReplyTo: m.ReplyTo, FirstTime: first}) {
+			if w.Kind == phish.KindBrand || w.Kind == phish.KindSuspiciousDomain {
+				ws = append(ws, w)
+			}
+		}
+		var links []phish.Link
+		for _, l := range sanitize.HTML(m.HTML, sanitize.Options{}).Links {
+			links = append(links, phish.Link{Text: l.Text, Href: l.Href})
+		}
+		for _, w := range phish.CheckLinks(links) {
+			if w.Kind == phish.KindSuspiciousLink {
+				ws = append(ws, w)
+			}
+		}
+		a := answer{ID: m.ID, Own: phish.Risk(ws)}
+		for _, w := range ws {
+			a.Kinds = append(a.Kinds, w.Kind)
+		}
+		h.core.AddMessage(user1, mailapi.Content{Message: mailapi.Message{ID: m.ID, ThreadID: "thr_" + m.ID, MailboxID: "mbx_work", From: m.From,
+			ReplyTo: m.ReplyTo, Subject: m.Subject, Warnings: ws, Attachments: m.Attachments}, Text: m.Text, HTML: m.HTML})
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			text, _, err := h.svc.screenText(context.Background(), user1, m.ID)
+			at := time.Now()
+			for try := 0; err == nil && try < 5; try++ {
+				if a.Check, err = h.svc.askScreen(context.Background(), user1, text); err == nil {
+					break
+				}
+				a.Err, err = err.Error(), nil
+				time.Sleep(time.Duration(try+1) * 4 * time.Second)
+			}
+			if a.Check != nil {
+				a.Err = ""
+			}
+			a.Seconds = time.Since(at).Seconds()
+			out[i] = a
+		}()
+	}
+	wg.Wait()
+	res, _ := json.Marshal(map[string]any{"model": model, "answers": out, "in": ct.in, "out": ct.out, "http": ct.fails})
+	if err := os.WriteFile(file+"."+model+".result", res, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
 type germanSettings struct{}
 
 func (germanSettings) AccountSetting(_ context.Context, _, key string, dst any) (bool, error) {
@@ -223,4 +319,16 @@ func b2i(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+func TestMaskPath(t *testing.T) {
+	for in, want := range map[string]string{
+		"/de/privatkunden/pakete-empfangen/verfolgen.html": "/de/privatkunden/pakete-empfangen/verfolgen.html",
+		"/reset/9f86d081884c7d659a2feaa0c55ad015":          "/reset/…",
+		"/login": "/login",
+	} {
+		if got := maskPath(in); got != want {
+			t.Errorf("%s → %s", in, got)
+		}
+	}
 }

@@ -349,8 +349,26 @@ export function PairingApprovals() {
     [mc],
   );
   const req = queue[0];
-  const done = () => {
-    setQueue((q) => q.slice(1));
+  // Answered on another device (or here): the question goes away.
+  useEffect(
+    () =>
+      mc.sync.events.on("pairingOpen", (open) => {
+        setQueue((q) => (q.every((x) => open.includes(x.claimId)) ? q : q.filter((x) => open.includes(x.claimId))));
+      }),
+    [mc],
+  );
+  useEffect(() => {
+    if (!req) return;
+    setNeedPw(false);
+    setPw("");
+    setPwError(null);
+    const left = Date.parse(req.expiresAt) - Date.now();
+    if (Number.isNaN(left)) return;
+    const timer = setTimeout(() => setQueue((q) => q.filter((x) => x.claimId !== req.claimId)), Math.max(0, left));
+    return () => clearTimeout(timer);
+  }, [req?.claimId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const done = (claimId: string) => {
+    setQueue((q) => q.filter((x) => x.claimId !== claimId));
     setNeedPw(false);
     setPw("");
     setPwError(null);
@@ -374,11 +392,16 @@ export function PairingApprovals() {
         setBusy(false);
         return;
       }
+      if (e instanceof ApiError && e.code === "conflict") {
+        toast(t("Already answered on another device"));
+        done(req.claimId);
+        return;
+      }
       toast.error(approve ? t("Couldn't approve the sign-in. {reason}", { reason: errorText(e) }) : t("Couldn't deny the sign-in. {reason}", { reason: errorText(e) }));
     } finally {
       setBusy(false);
     }
-    done();
+    done(req.claimId);
   };
   const client = req?.client === "ios" ? "iOS" : req?.client === "android" ? "Android" : req?.client === "desktop" ? t("Desktop app") : t("Web browser");
   return (

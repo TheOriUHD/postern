@@ -26658,6 +26658,16 @@
           }
         }
       }
+    },
+    "Already answered on another device" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schon auf einem anderen Gerät beantwortet"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

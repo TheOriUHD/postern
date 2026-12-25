@@ -101,6 +101,7 @@ final class SystemIntegration: NSObject {
             hookedStore = ObjectIdentifier(store)
             store.onNotification = { [weak self] n in self?.announce(n) }
             store.onPairingRequest = { r in PairingCenter.shared.add(r) }
+            store.onPairingOpen = { PairingCenter.shared.keep($0) }
             askForPermission(then: store)
             AppleIntegration.attach(store, session: session)
             flushPending()
@@ -517,7 +518,20 @@ final class PairingCenter {
         ComposeRouter.shared.openWindow?(id: Self.windowID)
     }
 
+    /// The request being answered in this window: it still says how that went.
+    @ObservationIgnored var answering: ID?
+
+    /// Answered on another device: the question and its notification go away here too.
+    func keep(_ open: [ID]) {
+        let gone = queue.map(\.claimId).filter { !open.contains($0) && $0 != answering }
+        guard !gone.isEmpty else { return }
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: gone.map { "pairing-\($0)" })
+        queue.removeAll { gone.contains($0.claimId) }
+        revision += 1
+    }
+
     func finish(_ claimId: ID) {
+        if answering == claimId { answering = nil }
         queue.removeAll { $0.claimId == claimId }
         revision += 1
     }

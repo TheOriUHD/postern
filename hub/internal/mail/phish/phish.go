@@ -141,6 +141,10 @@ var (
 	domainInText = regexp.MustCompile(`(?i)(?:^|[^a-z0-9@.\-])((?:[a-z0-9](?:[a-z0-9\-]*[a-z0-9])?\.)+[a-z]{2,})(?:$|[^a-z0-9\-])`)
 )
 
+// companyForms read like a domain but are the end of a company's name:
+// "Muster GmbH & Co.KG" (.kg is Kyrgyzstan).
+var companyForms = map[string]bool{"co.kg": true, "co.kgaa": true, "co.ohg": true, "u.co": true}
+
 func displayNameSpoof(name, fromEmail, fromDomain string) (mailapi.SecurityWarning, bool) {
 	name = strings.TrimSpace(name)
 	if name == "" || fromEmail == "" {
@@ -161,7 +165,7 @@ func displayNameSpoof(name, fromEmail, fromDomain string) (mailapi.SecurityWarni
 	fromReg := registrable(fromDomain)
 	for _, m := range domainInText.FindAllStringSubmatch(name, -1) {
 		d := strings.ToLower(m[1])
-		if !hasICANNSuffix(d) {
+		if !hasICANNSuffix(d) || companyForms[d] {
 			continue
 		}
 		if registrable(d) != fromReg {

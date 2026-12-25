@@ -102,6 +102,11 @@ struct SessionBridges: ViewModifier {
                 guard !session.isDemo else { return }
                 store.onNotification = { announce($0) }
                 store.onPairingRequest = { request = $0 }
+                // Answered on another device: the question goes away here too.
+                store.onPairingOpen = { open in
+                    if let r = request, !open.contains(r.claimId) { request = nil }
+                    if let r = needsPassword, !open.contains(r.claimId) { needsPassword = nil }
+                }
                 await push.refreshStatus()
                 if store.deviceSettings.notifications { await push.enable(store, prompt: false) }
                 // A calm moment: the mail is on screen.
@@ -133,6 +138,12 @@ struct SessionBridges: ViewModifier {
                 Button("Cancel", role: .cancel) { password = "" }
             } message: { r in
                 Text("Your Hub asks for your password before it lets “\(r.deviceName)” in.")
+            }
+            // Nobody answered in time: there is nothing left to approve.
+            .task(id: request?.claimId) {
+                guard let r = request, let expires = r.expiresAt else { return }
+                try? await Task.sleep(for: .seconds(max(0, expires.timeIntervalSinceNow)))
+                if !Task.isCancelled, request?.claimId == r.claimId { request = nil }
             }
             // Sender pictures: contact photos if allowed, company icons outside the demo.
             .task {
@@ -199,6 +210,8 @@ struct SessionBridges: ViewModifier {
                 model.toasts.show(String(localized: "\(r.deviceName) can sign in now"))
             } catch APIError.server(_, "reauth_required", _) {
                 needsPassword = r
+            } catch APIError.server(_, "conflict", _) {
+                model.toasts.show(String(localized: "Already answered on another device"))
             } catch {
                 model.toasts.show(String(localized: "Couldn’t approve it: \(error.localizedDescription)"))
             }

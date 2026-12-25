@@ -28,6 +28,9 @@ const (
 
 	DefaultSummaryModel = "claude-haiku-5-5"
 	DefaultDraftModel   = "claude-sonnet-5-5"
+	// DefaultScreenModel: on real mail the smaller model called genuine account
+	// and payment mail a scam now and then, this one didn't.
+	DefaultScreenModel = "claude-sonnet-5-6"
 
 	anthropicVersion = "2023-06-01"
 
@@ -175,6 +178,7 @@ type aiTask int
 const (
 	taskSummary aiTask = iota
 	taskDraft
+	taskScreen
 )
 
 type aiClientConfig struct {
@@ -229,8 +233,11 @@ func (s *Service) aiClientFor(ctx context.Context, userID string, task aiTask) (
 		}
 		if out.model == "" {
 			out.model = DefaultSummaryModel
-			if task == taskDraft {
+			switch task {
+			case taskDraft:
 				out.model = DefaultDraftModel
+			case taskScreen:
+				out.model = DefaultScreenModel
 			}
 		}
 	case ProviderOpenAICompatible:

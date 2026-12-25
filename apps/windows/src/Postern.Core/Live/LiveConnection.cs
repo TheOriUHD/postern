@@ -98,6 +98,7 @@ public sealed class LiveConnection : IAsyncDisposable
     public event Action<MailNotification>? Notification;
     /// <summary>Someone used a code from "Connect a device": approve or deny on this device.</summary>
     public event Action<WsPairingRequest>? PairingRequest;
+    public event Action<IReadOnlyList<string>>? PairingOpen;
     public event Action<WsEngineStatus>? EngineStatus;
     public event Action<bool>? HubUpdating;
     /// <summary>Zero-access: true when the data is locked and needs the password (account.locked, or a locked hello), false once unlocked.</summary>
@@ -207,6 +208,9 @@ public sealed class LiveConnection : IAsyncDisposable
                         break;
                     case WsPairingRequest p:
                         PairingRequest?.Invoke(p);
+                        break;
+                    case WsPairingOpen o:
+                        PairingOpen?.Invoke(o.ClaimIds);
                         break;
                     case WsHubUpdating u:
                         HubUpdating?.Invoke(u.Updating);

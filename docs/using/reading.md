@@ -75,10 +75,10 @@ or let through the Screener, and not from your own domain. The Hub sends your pr
 the subject, the names of attachments, where the links lead (without the parameters after the
 address) and the first 6,000 characters of the text. At most 300 messages a day are checked.
 
-Any current model does this well. In our test with 68 invented mails, half of them scams, Claude
-Haiku 5.5, Sonnet 5.6 and Opus 5.6 found every scam. Haiku marked two genuine mails as suspicious,
-the others none. Haiku costs by far the least and is used when you choose no
-model.
+Which model you choose matters. In our tests Claude Sonnet 5.6 and Opus 5.6 found every invented scam
+and marked no genuine mail; the cheaper Haiku 5.5 found them too, but called about 1 in 20 genuine
+mails suspicious, mostly real account and payment notices. If you choose no model, Postern uses Sonnet
+5.6 for this check: about 0.6 cents per mail.
 
 The AI can only add a warning, never remove one: a scam can contain text that tries to talk the AI
 round. New mail is shown at once and rated a few seconds later, and arrives as usual when the

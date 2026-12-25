@@ -33,6 +33,7 @@ public abstract record ServerWsMessage
                 "changes" => root.Deserialize(ctx.WsChanges),
                 "notification" => root.Deserialize(ctx.WsNotification),
                 "pairing.request" => root.Deserialize(ctx.WsPairingRequest),
+                "pairing.open" => root.Deserialize(ctx.WsPairingOpen),
                 "session.revoked" => new WsSessionRevoked(),
                 "pong" => new WsPong(),
                 "engine.status" => root.Deserialize(ctx.WsEngineStatus),
@@ -78,6 +79,12 @@ public sealed record WsPairingRequest : ServerWsMessage
     public string? Code { get; init; }
     /// <summary>The new device's P-256 public key (base64): seal the account key to it when approving.</summary>
     public string? PublicKey { get; init; }
+}
+
+/// <summary>The sign-in requests still waiting for an answer: the question for any other one closes.</summary>
+public sealed record WsPairingOpen : ServerWsMessage
+{
+    public IReadOnlyList<string> ClaimIds { get; init; } = [];
 }
 
 public sealed record WsSessionRevoked : ServerWsMessage;

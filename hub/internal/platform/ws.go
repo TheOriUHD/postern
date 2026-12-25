@@ -50,6 +50,13 @@ type wsNotification struct {
 	Notification MailNotification `json:"notification"`
 }
 
+// wsPairingOpen lists the pairing requests nobody has answered yet, so a
+// question answered on one device goes away on the others.
+type wsPairingOpen struct {
+	Type     string   `json:"type"`
+	ClaimIDs []string `json:"claimIds"`
+}
+
 type wsPairingRequest struct {
 	Type       string `json:"type"`
 	ClaimID    string `json:"claimId"`
@@ -285,6 +292,9 @@ func (p *Platform) handleWS(w http.ResponseWriter, r *http.Request) {
 	hcancel()
 	if err != nil {
 		return
+	}
+	if ids, err := p.openPairings(ctx, pr.UserID); err == nil {
+		conn.enqueue(wsOut{data: marshalWS(wsPairingOpen{Type: "pairing.open", ClaimIDs: ids})})
 	}
 
 	writerDone := make(chan struct{})

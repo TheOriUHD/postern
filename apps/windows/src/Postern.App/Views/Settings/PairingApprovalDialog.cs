@@ -21,6 +21,16 @@ public static class PairingApprovalDialog
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
     private static readonly HashSet<string> Queued = [];
+    /// <summary>Answered on another device while waiting or on screen.</summary>
+    private static readonly HashSet<string> Answered = [];
+    private static event Action? AnsweredChanged;
+
+    /// <summary>Closes the questions of requests that are no longer open.</summary>
+    public static void Keep(IReadOnlyList<string> open)
+    {
+        foreach (var id in Queued) if (!open.Contains(id)) Answered.Add(id);
+        AnsweredChanged?.Invoke();
+    }
 
     public static async Task ShowAsync(SettingsContext ctx, string claimId, string deviceName, string client, DateTimeOffset expiresAt, string code, string? publicKey = null)
     {
@@ -35,6 +45,7 @@ public static class PairingApprovalDialog
         finally
         {
             Queued.Remove(claimId);
+            Answered.Remove(claimId);
             Gate.Release();
         }
     }
@@ -163,11 +174,19 @@ public static class PairingApprovalDialog
             d.Hide();
         };
 
+        // Answered on another device; not while this one's own answer is on its way.
+        void Close()
+        {
+            if (busy || approved || !Answered.Contains(claimId)) return;
+            expired = true;
+            d.Hide();
+        }
+        AnsweredChanged += Close;
         try
         {
             while (true)
             {
-                if (DateTimeOffset.UtcNow >= expiresAt || ctx.XamlRoot is null) return;
+                if (DateTimeOffset.UtcNow >= expiresAt || Answered.Contains(claimId) || ctx.XamlRoot is null) return;
                 timer.Start();
                 await ctx.ShowDialogAsync(d);
                 timer.Stop();
@@ -178,6 +197,7 @@ public static class PairingApprovalDialog
         }
         finally
         {
+            AnsweredChanged -= Close;
             timer.Stop();
         }
 
