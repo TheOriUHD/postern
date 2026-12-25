@@ -55,7 +55,7 @@ func TestScamSenders(t *testing.T) {
 		{"Amazonas Reisen", "info@amazonas-reisen.de", ""},
 		{"Hermes Müller", "hermes@mueller.de", ""},
 		{"Schuhhaus Müller (eBay)", "info@schuhhaus-mueller.de", ""},
-		{"Philipp", "me@henning-buss.de", ""},
+		{"Max", "me@beispiel-familie.de", ""},
 		{"Info", "info@angstschweiss.de", ""},
 		{"Info", "info@rechtsanwalt-schwartz.de", ""},
 		{"Info", "info@bvg.de", ""},
