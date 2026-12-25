@@ -111,7 +111,7 @@ public sealed class SigningPage : SettingsPage
         }
         catch (Exception e)
         {
-            SettingsUi.SetError(_error, Loc.Format("Compose_FileDialogFailed", e.Message));
+            SettingsUi.SetError(_error, Loc.Format("Compose_FileDialogFailed", SettingsText.ErrorText(e)));
         }
     }
 
@@ -139,7 +139,7 @@ public sealed class SigningPage : SettingsPage
         catch (PosternApiException e) when (e.Status == HttpStatusCode.BadRequest)
         {
             // The Hub's own words ("wrong password"…), as they are.
-            SettingsUi.SetError(_error, e.Message);
+            SettingsUi.SetError(_error, SettingsText.ErrorText(e));
         }
         catch (Exception e)
         {

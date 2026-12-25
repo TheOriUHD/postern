@@ -12,6 +12,7 @@ using Postern.Core.Models;
 using Postern.Core.Rendering;
 using Windows.Graphics;
 using Postern.Core.Localization;
+using Postern.Core.Settings;
 
 namespace Postern.App.Views;
 
@@ -340,7 +341,7 @@ public sealed class ConversationWindow : Window
         catch (Exception e)
         {
             Log.Info("message window: pdf: " + e.Message);
-            ShowNote(Loc.Get("Conversation_PdfFailed") + " " + e.Message, true);
+            ShowNote(Loc.Get("Conversation_PdfFailed") + " " + SettingsText.ErrorText(e), true);
         }
     }
 
@@ -380,7 +381,7 @@ public sealed class ConversationWindow : Window
         catch (PosternApiException e)
         {
             Log.Info("conversation window: " + e.Message);
-            ShowMessage(Loc.Format(_thread ? "Conversation_OpenFailed" : "Conversation_MessageOpenFailed", e.Message));
+            ShowMessage(Loc.Format(_thread ? "Conversation_OpenFailed" : "Conversation_MessageOpenFailed", SettingsText.ErrorText(e)));
         }
     }
 
@@ -459,7 +460,7 @@ public sealed class ConversationWindow : Window
         catch (Exception e) when (e is PosternApiException or IOException or UnauthorizedAccessException)
         {
             Log.Info("message window: attachment: " + e.Message);
-            ShowNote(Loc.Format("MailRead_OpenAttachmentFailed", e.Message), true);
+            ShowNote(Loc.Format("MailRead_OpenAttachmentFailed", SettingsText.ErrorText(e)), true);
         }
     }
 
@@ -480,7 +481,7 @@ public sealed class ConversationWindow : Window
         catch (Exception e)
         {
             Log.Info("message window: save: " + e.Message);
-            ShowNote(Loc.Format("MailRead_SaveAttachmentFailed", e.Message), true);
+            ShowNote(Loc.Format("MailRead_SaveAttachmentFailed", SettingsText.ErrorText(e)), true);
         }
     }
 

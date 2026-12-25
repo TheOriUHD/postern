@@ -9,6 +9,7 @@ using Postern.Core.Api;
 using Postern.Core.Commands;
 using Postern.Core.Compose;
 using Postern.Core.Localization;
+using Postern.Core.Settings;
 
 namespace Postern.App.Views;
 
@@ -60,7 +61,7 @@ public sealed partial class ComposeWindow
         catch (Exception e)
         {
             Log.Info("compose: file dialog: " + e.Message);
-            ShowInfo(Loc.Format("Compose_FileDialogFailed", e.Message));
+            ShowInfo(Loc.Format("Compose_FileDialogFailed", SettingsText.ErrorText(e)));
             return [];
         }
     }
@@ -76,7 +77,7 @@ public sealed partial class ComposeWindow
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or FileNotFoundException)
             {
-                ShowInfo(Loc.Format("Compose_ReadFailed", Path.GetFileName(p), e.Message));
+                ShowInfo(Loc.Format("Compose_ReadFailed", Path.GetFileName(p), SettingsText.ErrorText(e)));
             }
         }
         return files;
@@ -111,7 +112,7 @@ public sealed partial class ComposeWindow
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            ShowInfo(Loc.Format("Compose_ReadFailed", f.Name, e.Message));
+            ShowInfo(Loc.Format("Compose_ReadFailed", f.Name, SettingsText.ErrorText(e)));
             return null;
         }
     }
@@ -161,7 +162,7 @@ public sealed partial class ComposeWindow
         catch (PosternApiException e)
         {
             Log.Info("compose: upload failed: " + e.Message);
-            ShowInfo(e.Code == "too_large" ? Loc.Get("Compose_TooLarge") : e.Message, InfoBarSeverity.Error, Loc.Format("Compose_AttachFailed", name));
+            ShowInfo(e.Code == "too_large" ? Loc.Get("Compose_TooLarge") : SettingsText.ErrorText(e), InfoBarSeverity.Error, Loc.Format("Compose_AttachFailed", name));
             if (replaces is not null)
             {
                 // The picture can't be sent: it leaves the text instead of going out broken.
@@ -351,7 +352,7 @@ public sealed partial class ComposeWindow
             }
             catch (PosternApiException e)
             {
-                Notify(_session, new ComposeNotice(e.Code == "network" ? Loc.Format("Compose_TakeBackFailed", e.Message) : Loc.Get("Compose_TooLateToUndo"), Error: true));
+                Notify(_session, new ComposeNotice(e.Code == "network" ? Loc.Format("Compose_TakeBackFailed", SettingsText.ErrorText(e)) : Loc.Get("Compose_TooLateToUndo"), Error: true));
             }
         }
 
@@ -391,7 +392,7 @@ public sealed partial class ComposeWindow
                 Notify(_session, new ComposeNotice(Loc.Get("Compose_NotSentOpenAgain")));
                 return;
             }
-            var why = _conflict is not null ? Loc.Get("Compose_SendConflict") : e.Message;
+            var why = _conflict is not null ? Loc.Get("Compose_SendConflict") : SettingsText.ErrorText(e);
             ShowInfo(Loc.Format("Compose_SendFailedStillHere", why), InfoBarSeverity.Error, Loc.Get("Compose_NotSentTitle"), Loc.Get("Compose_SendAgain"), () => _ = SendAsync(sendAt, archive));
             Notify(_session, new ComposeNotice(subject.Length > 0 ? Loc.Format("Compose_SendFailedSubject", subject) : Loc.Get("Compose_SendFailedNoSubject"), Error: true));
         }

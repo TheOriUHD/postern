@@ -221,7 +221,7 @@ public sealed class SettingsContext
         }
         catch (Exception e)
         {
-            Toast(Loc.Format("SettingsCtx_CouldntOpen", url, e.Message), error: true);
+            Toast(Loc.Format("SettingsCtx_CouldntOpen", url, SettingsText.ErrorText(e)), error: true);
         }
     }
 

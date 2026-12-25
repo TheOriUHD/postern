@@ -1,6 +1,7 @@
 using Postern.Core.Api;
 using Postern.Core.Models;
 using Postern.Core.Localization;
+using Postern.Core.Settings;
 
 namespace Postern.Core.Commands;
 
@@ -141,14 +142,15 @@ public sealed class CommandRunner(ICommandSender sender, Func<ICommandContext> c
             if (failed.Count > 0)
             {
                 var ids = failed.Select(f => f.Id).ToHashSet();
-                Failed?.Invoke(commands.Where(c => ids.Contains(c.Id)).ToList(), failed[0].Error?.Message ?? Loc.Get("Api_Refused"));
+                Failed?.Invoke(commands.Where(c => ids.Contains(c.Id)).ToList(), SettingsText.Readable(failed[0].Error?.Message) ?? Loc.Get("Api_Refused"));
             }
             Accepted?.Invoke(result);
             return failed.Count == commands.Count ? null : result;
         }
         catch (PosternApiException e)
         {
-            Failed?.Invoke(commands, e.Message);
+            // "network" carries the app's own sentence; anything else may be the Hub's internals.
+            Failed?.Invoke(commands, e.Code == "network" ? e.Message : SettingsText.ErrorText(e));
             return null;
         }
     }

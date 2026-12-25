@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Postern.Core.Localization;
+using Postern.Core.State;
 
 namespace Postern.Core.Settings;
 
@@ -61,7 +62,7 @@ public static class RuleModel
     public const string DefaultRedirectPrefix = "[REDIR]";
     public static readonly string[] SendingSteps = ["redirect", "forward", "reply"];
     public static readonly string[] TerminalSteps = ["redirect", "capture", "delete"];
-    private static readonly string[] LegacyTypes = ["archive", "markRead", "flag", "trash", "spam", "addTag", "move", "category", "notify"];
+    private static readonly string[] LegacyTypes = ["archive", "markRead", "flag", "trash", "spam", "addTag", "move", "category", "notify", "color"];
     private static readonly string[] LegacyLocation = ["archive", "trash", "spam", "move"];
     /// <summary>Kinds that may appear more than once (one row per tag).</summary>
     private static readonly string[] Repeatable = ["addTag", "copy", "forward", "webhook"];
@@ -79,7 +80,7 @@ public static class RuleModel
     public static readonly (string Label, string[] Types)[] AddGroups =
     [
         (Loc.Get("RuleGroup_AddMove"), ["archive", "move", "copy", "spam", "delete", "capture"]),
-        (Loc.Get("RuleGroup_AddMark"), ["markRead", "markUnread", "flag", "unflag", "addTag", "category"]),
+        (Loc.Get("RuleGroup_AddMark"), ["markRead", "markUnread", "flag", "unflag", "color", "addTag", "category"]),
         (Loc.Get("RuleGroup_AddTell"), ["notify", "notifyMessage", "webhook"]),
         (Loc.Get("RuleGroup_AddSend"), ["redirect", "forward", "reply"]),
     ];
@@ -96,6 +97,46 @@ public static class RuleModel
     public static bool IsStep(JsonObject a) => !IsLegacy(a);
     public static bool IsTerminal(JsonObject a) => IsLegacy(a) ? LegacyLocation.Contains(Str(a, "type")) : TerminalSteps.Contains(Str(a, "type"));
     public static bool IsSending(JsonObject a) => IsStep(a) && SendingSteps.Contains(Str(a, "type"));
+
+    /// <summary>
+    /// What a rule did, from the activity log or a test run. The Hub writes these lines in English:
+    /// in another language (and for colors, always) they are said again in the app's words.
+    /// </summary>
+    public static string ActionSummary(string action, string summary)
+    {
+        if (action == "color")
+        {
+            var i = Array.IndexOf(ColorWords, summary.StartsWith("Color ", StringComparison.Ordinal) ? summary[6..] : "");
+            return i >= 0 ? Loc.Format("RuleThen_colorNamed", FlagColors.Name(i)) : ThenLabel(action);
+        }
+        if (Loc.Culture.TwoLetterISOLanguageName == "en") return summary;
+        switch (action)
+        {
+            case "archive" or "markRead" or "markUnread" or "flag" or "unflag" or "trash" or "spam" or "move" or "copy" or "addTag" or "category" or "reply" or "capture" or "notifyMessage":
+                return ThenLabel(action);
+            case "delete":
+                return summary == "Delete permanently" ? Loc.Get("RuleRun_DeletePermanent") : ThenLabel("trash");
+            case "notify":
+                return $"{ThenLabel(action)}: {Loc.Get(summary == "Don't notify" ? "RuleEditor_Never" : "RuleEditor_Always")}";
+            case "redirect" or "forward":
+            {
+                // "Redirect to a@b.de" / "Forward as attachment to …": keep the addresses.
+                var at = summary.IndexOf(" to ", StringComparison.Ordinal);
+                if (at < 0) return ThenLabel(action);
+                var to = summary[(at + 4)..];
+                const string original = " from the original sender";
+                if (to.EndsWith(original, StringComparison.Ordinal)) to = to[..^original.Length];
+                return $"{ThenLabel(action)}: {to}";
+            }
+            case "webhook":
+                return $"{ThenLabel(action)}: {summary.Split(' ')[^1]}";
+            default:
+                return summary;
+        }
+    }
+
+    /// <summary>The Hub's color names in FlagColors order (rulematch/summary.go).</summary>
+    private static readonly string[] ColorWords = ["red", "orange", "yellow", "green", "blue", "purple", "gray"];
 
     // ───────────────────────────── from and to the wire ──
 
@@ -145,9 +186,18 @@ public static class RuleModel
         foreach (var t in StrList(a["addTagIds"])) yield return Item(new() { ["type"] = "addTag", ["tagId"] = t });
         if (Str(a, "category") is { Length: > 0 } c) yield return Item(new() { ["type"] = "category", ["category"] = c });
         if (Str(a, "notify") is { Length: > 0 } n) yield return Item(new() { ["type"] = "notify", ["notify"] = n });
+        if (Num(a["color"]) is { } color) yield return Item(new() { ["type"] = "color", ["color"] = (int)color });
     }
 
     private static ThenItem Item(JsonObject a) => new(NewKey(), a);
+
+    /// <summary>The colour 0–6 of a "color" row.</summary>
+    public static int ColorOf(JsonObject a) => FlagColors.Clamp((int)(Num(a["color"]) ?? 0));
+
+    /// <summary>"Color: Red" for a "color" row, else the step's name.</summary>
+    public static string ThenSummary(JsonObject a) => Str(a, "type") == "color"
+        ? Loc.Format("RuleThen_colorNamed", FlagColors.Name(ColorOf(a)))
+        : ThenLabel(Str(a, "type"));
 
     /// <summary>RuleActions from the older rows.</summary>
     public static JsonObject ActionsFromDraft(RuleDraft d)
@@ -171,6 +221,9 @@ public static class RuleModel
                     break;
                 case "notify":
                     a["notify"] = Str(i.A, "notify");
+                    break;
+                case "color":
+                    a["color"] = ColorOf(i.A);
                     break;
                 default:
                     a[i.Type] = true;
@@ -390,6 +443,7 @@ public static class RuleModel
         "forward" => new() { ["type"] = type, ["to"] = new JsonArray("") },
         "reply" => new() { ["type"] = type, ["text"] = "" },
         "webhook" => new() { ["type"] = type, ["url"] = "" },
+        "color" => new() { ["type"] = type, ["color"] = 0 },
         _ => new() { ["type"] = type },
     };
 
@@ -652,6 +706,7 @@ public static class RuleModel
         "markUnread" => Loc.Get("RuleThen_markUnread"),
         "flag" => Loc.Get("RuleThen_flag"),
         "unflag" => Loc.Get("RuleThen_unflag"),
+        "color" => Loc.Get("RuleThen_color"),
         "addTag" => Loc.Get("RuleThen_addTag"),
         "category" => Loc.Get("RuleThen_category"),
         "notify" => Loc.Get("RuleThen_notify"),

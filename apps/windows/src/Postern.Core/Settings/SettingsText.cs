@@ -51,7 +51,12 @@ public static partial class SettingsText
         }
         if (e is TaskCanceledException or OperationCanceledException) return Loc.Get("Err_Timeout");
         if (e is HttpRequestException) return Loc.Get("Err_Network");
-        return Readable(e.Message) ?? generic;
+        // File and system errors come from .NET in English: say it ourselves. (The exceptions this app
+        // throws with its own words are InvalidOperationException, and the drafts' "disk full".)
+        if (e is UnauthorizedAccessException) return Loc.Get("Err_File");
+        if (e is IOException) return e.Message == Loc.Get("Disk_Full") ? e.Message : Loc.Get("Err_File");
+        if (e is InvalidOperationException) return Readable(e.Message) ?? generic;
+        return generic;
     }
 
     [GeneratedRegex(@"failed to fetch|load failed|networkerror|request failed|^http \d|^\w*error\b|^typeerror|unexpected token|is not a function|undefined|null\b|[{}<>]|\b[45]\d\d\b|^\w+_\w+$|i/o timeout|econn|dial tcp|^imap:|^smtp:", RegexOptions.IgnoreCase)]

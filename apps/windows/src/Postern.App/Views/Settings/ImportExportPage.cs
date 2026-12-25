@@ -8,6 +8,7 @@ using Postern.Core.Api;
 using Postern.Core.Import;
 using Postern.Core.Localization;
 using Postern.Core.Models;
+using Postern.Core.Settings;
 
 namespace Postern.App.Views.Settings;
 
@@ -179,12 +180,12 @@ public sealed class ImportExportPage : SettingsPage
             Show(_importResult, InfoBarSeverity.Error,
                 e.Status == HttpStatusCode.NotFound ? Loc.Get("ImportExport_NotSupported")
                 : pst && e.Status == HttpStatusCode.BadRequest ? Loc.Get("ImportExport_NoPst")
-                : Loc.Format("ImportExport_Failed", e.Message));
+                : Loc.Format("ImportExport_Failed", SettingsText.ErrorText(e)));
         }
         catch (IOException e)
         {
             Log.Info("import: " + e.Message);
-            Show(_importResult, InfoBarSeverity.Error, Loc.Format("ImportExport_Failed", e.Message));
+            Show(_importResult, InfoBarSeverity.Error, Loc.Format("ImportExport_Failed", SettingsText.ErrorText(e)));
         }
         finally
         {
@@ -250,7 +251,7 @@ public sealed class ImportExportPage : SettingsPage
             Show(_exportResult, e is OperationCanceledException ? InfoBarSeverity.Informational : InfoBarSeverity.Error,
                 e is OperationCanceledException ? Loc.Get("ImportExport_ExportCancelled")
                 : e is PosternApiException { Status: HttpStatusCode.NotFound } ? Loc.Get("ImportExport_ExportNotSupported")
-                : Loc.Format("ImportExport_ExportFailed", e.Message));
+                : Loc.Format("ImportExport_ExportFailed", SettingsText.ErrorText(e)));
         }
         finally
         {

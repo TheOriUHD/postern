@@ -6,6 +6,7 @@ using Postern.App.Services;
 using Postern.Core.Api;
 using Postern.Core.Auth;
 using Postern.Core.Localization;
+using Postern.Core.Settings;
 
 namespace Postern.App.Views;
 
@@ -71,7 +72,7 @@ public sealed partial class OnboardingPage : UserControl
         catch (Exception ex)
         {
             Log.Info("postern+: sign-in: " + ex);
-            Show(InfoBarSeverity.Error, Loc.Get("Plus_NotFinishedTitle"), ex.Message);
+            Show(InfoBarSeverity.Error, Loc.Get("Plus_NotFinishedTitle"), SettingsText.ErrorText(ex));
         }
         finally
         {
@@ -118,7 +119,7 @@ public sealed partial class OnboardingPage : UserControl
         PlusSignInError.Expired => (Loc.Get("Plus_NotFinishedTitle"), Loc.Get("Plus_ExpiredDetail")),
         PlusSignInError.Offline => (Loc.Get("Plus_OfflineTitle"), Loc.Get("Plus_OfflineDetail")),
         PlusSignInError.Timeout => (Loc.Get("Plus_NotFinishedTitle"), Loc.Get("Plus_TimeoutDetail")),
-        _ => (Loc.Get("Plus_NotFinishedTitle"), f.Message ?? ""),
+        _ => (Loc.Get("Plus_NotFinishedTitle"), SettingsText.Readable(f.Message) ?? Loc.Get("Err_Generic")),
     };
 
     private void OnCancelPlus(object sender, RoutedEventArgs e) => _plus?.Cancel();
@@ -254,9 +255,11 @@ public sealed partial class OnboardingPage : UserControl
                 "network" => Loc.Get("Onboarding_NoAnswer"),
                 _ => Loc.Get("Onboarding_CouldntConnect"),
             };
+            // These are the app's own sentences; anything else is the Hub's (or a bare "HTTP 502").
+            var why = ex.Code is "not_a_hub" or "gateway" or "network" or "redirect" or "invalid_response" ? ex.Message : SettingsText.ErrorText(ex);
             var detail = ex.Code == "network" && hub.Scheme == "https" && !HubBox.Text.Contains("://", StringComparison.Ordinal)
-                ? ex.Message + " " + Loc.Get("Onboarding_HttpHint")
-                : ex.Message;
+                ? why + " " + Loc.Get("Onboarding_HttpHint")
+                : why;
             Show(InfoBarSeverity.Error, title, detail);
         }
         finally

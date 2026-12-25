@@ -15,6 +15,7 @@ using Postern.Core.Models;
 using Postern.Core.Search;
 using Postern.Core.State;
 using Windows.Foundation;
+using Postern.Core.Settings;
 
 namespace Postern.App.Views;
 
@@ -171,8 +172,8 @@ public sealed partial class MailPage
         rows.Failed += e =>
         {
             if (cts.IsCancellationRequested) return;
-            if (rows.Count == 0) ShowAttachmentsMessage(Loc.Format("AttachmentsView_LoadFailed", e.Message));
-            else ShowNote(Loc.Format("AttachmentsView_LoadFailed", e.Message), error: true);
+            if (rows.Count == 0) ShowAttachmentsMessage(Loc.Format("AttachmentsView_LoadFailed", SettingsText.ErrorText(e)));
+            else ShowNote(Loc.Format("AttachmentsView_LoadFailed", SettingsText.ErrorText(e)), error: true);
         };
         _attList.ItemsSource = rows;
         _attBusy!.IsActive = true;
@@ -325,7 +326,7 @@ public sealed partial class MailPage
         catch (PosternApiException e)
         {
             Log.Info("attachments: forward failed: " + e.Message);
-            ShowNote(Loc.Format("AttachmentsView_ForwardFailed", name, e.Message), error: true);
+            ShowNote(Loc.Format("AttachmentsView_ForwardFailed", name, SettingsText.ErrorText(e)), error: true);
         }
     }
 }

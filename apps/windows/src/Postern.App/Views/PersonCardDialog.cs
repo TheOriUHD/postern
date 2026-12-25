@@ -9,6 +9,7 @@ using Postern.Core.Compose;
 using Postern.Core.Localization;
 using Postern.Core.Models;
 using Windows.ApplicationModel.DataTransfer;
+using Postern.Core.Settings;
 
 namespace Postern.App.Views;
 
@@ -35,7 +36,7 @@ internal static class PersonCardDialog
         catch (PosternApiException e)
         {
             Log.Info("person card: " + e.Message);
-            error = e.Message;
+            error = SettingsText.ErrorText(e);
         }
         var d = new ContentDialog
         {
@@ -237,7 +238,7 @@ internal static class PersonCardDialog
         catch (PosternApiException e)
         {
             b.IsChecked = !on;
-            host.Note(e.Message);
+            host.Note(SettingsText.ErrorText(e));
         }
         finally
         {

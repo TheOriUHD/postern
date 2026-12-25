@@ -290,6 +290,8 @@ public sealed record ThreadSummary
     public DateTimeOffset? SortKey { get; init; }
     /// <summary>Flag colour 0–6 while flagged (Hubs with "listPower"); null = red (0) or an older Hub. See <see cref="Postern.Core.State.FlagColors"/>.</summary>
     public int? FlagColor { get; init; }
+    /// <summary>Row colour 0–6 in the mail list ("threadColor"), set by a rule or by hand; independent of the flag.</summary>
+    public int? Color { get; init; }
     /// <summary>Due date of the flag, if one was set.</summary>
     public DateTimeOffset? FlagDueAt { get; init; }
     /// <summary>Bytes of all messages (of this message in message lists).</summary>

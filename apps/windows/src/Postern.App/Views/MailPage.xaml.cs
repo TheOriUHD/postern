@@ -10,6 +10,7 @@ using Postern.Core.Models;
 using Postern.Core.Rendering;
 using Postern.Core.Search;
 using Postern.Core.State;
+using Postern.Core.Settings;
 
 namespace Postern.App.Views;
 
@@ -274,12 +275,14 @@ public sealed partial class MailPage : UserControl
         {
             foreach (var mb in state.Mailboxes)
             {
+                var (problem, needsYou) = MailboxProblem(Seen(mb));
                 var expanded = !_collapsed.Contains(mb.Id);
                 items.Add(new NavItem
                 {
                     // Its inbox, narrowed to it: the list says "Inbox" with an "Only {email}" chip (web).
                     Kind = NavKind.Mailbox, Key = "mailbox:" + mb.Id, MailboxId = mb.Id, Label = mb.Email, Title = Loc.Get("MailNav_Inbox"),
                     Marker = Ui.Brush(mb.Color), Expandable = true, Expanded = expanded,
+                    Problem = problem, ProblemIsError = needsYou,
                     Unread = UnreadText(_counts?.Mailboxes.GetValueOrDefault(mb.Id)?.InboxUnread ?? 0),
                     Query = new ThreadListQuery { View = "inbox", Mailbox = mb.Id },
                 });
@@ -349,6 +352,36 @@ public sealed partial class MailPage : UserControl
     {
         var item = _nav.FirstOrDefault(i => i.Key == key);
         if (item is not null) NavList.SelectedItem = item;
+    }
+
+    /// <summary>What is wrong with a mailbox: the Hub's sentence, else ours; (null, false) when it works.</summary>
+    private static (string? Text, bool NeedsYou) MailboxProblem(Mailbox m) => m.Status is "auth_error" or "degraded"
+        ? (string.IsNullOrWhiteSpace(m.StatusMessage)
+            ? Loc.Get(m.Status == "auth_error" ? "MailNav_ProblemAuth" : "MailNav_ProblemDegraded")
+            : m.StatusMessage.Trim(), m.Status == "auth_error")
+        : (null, false);
+
+    /// <summary>A click on a mailbox's "!": what is wrong, and the way to fix it.</summary>
+    private void OnNavProblem(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: NavItem { MailboxId: { } id, Problem: { } problem } item } anchor) return;
+        var signIn = item.ProblemIsError;
+        var flyout = new Flyout();
+        var panel = new StackPanel { Spacing = 10, MaxWidth = 300 };
+        panel.Children.Add(new TextBlock { Text = item.Label, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+        var text = new TextBlock { Text = problem, TextWrapping = TextWrapping.Wrap };
+        AutomationProperties.SetAutomationId(text, "NavProblemText");
+        panel.Children.Add(text);
+        var fix = new Button { Content = Loc.Get(signIn ? "MailNav_ProblemSignIn" : "MailNav_ProblemSettings"), Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+        AutomationProperties.SetAutomationId(fix, "NavProblemFix");
+        fix.Click += (_, _) =>
+        {
+            flyout.Hide();
+            Settings.SettingsWindow.Open(_s, (signIn ? "mailboxes/reconnect:" : "mailboxes/show:") + id);
+        };
+        panel.Children.Add(fix);
+        flyout.Content = panel;
+        flyout.ShowAt(anchor);
     }
 
     private void OnNavSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -543,7 +576,7 @@ public sealed partial class MailPage : UserControl
             Log.Info("threads: " + e.Message);
             if (_threads.RowCount == 0)
             {
-                SetEmpty("\uE783", Loc.Get("MailList_LoadFailed"), e.Message);
+                SetEmpty("\uE783", Loc.Get("MailList_LoadFailed"), SettingsText.ErrorText(e));
                 ListEmpty.Visibility = Visibility.Visible;
             }
         }
@@ -641,6 +674,7 @@ public sealed partial class MailPage : UserControl
 
     private void OnThreadSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        RepaintRows(e.AddedItems.Concat(e.RemovedItems));
         if (_suppressThread) return;
         // Section headers are never part of a selection (Shift+click across one, Ctrl+A).
         foreach (var h in e.AddedItems.OfType<ThreadItem>().Where(x => x.IsHeader).ToList()) ThreadList.SelectedItems.Remove(h);

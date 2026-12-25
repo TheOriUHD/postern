@@ -205,7 +205,7 @@ public sealed partial class RuleEditorPage
             foreach (var a in RuleModel.ObjList(m["actions"]))
             {
                 var skipped = RuleModel.Str(a, "outcome") == "skipped";
-                var line = "· " + RuleModel.Str(a, "summary");
+                var line = "· " + RuleModel.ActionSummary(RuleModel.Str(a, "action"), RuleModel.Str(a, "summary"));
                 if (skipped) line += " · " + (RuleModel.Str(a, "detail") is { Length: > 0 } det ? det : Loc.Get("RuleTest_Skipped"));
                 var t = Caption(line);
                 if (skipped) t.Opacity = 0.7;

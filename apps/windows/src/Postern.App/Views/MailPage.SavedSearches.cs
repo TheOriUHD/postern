@@ -8,6 +8,7 @@ using Postern.Core.Api;
 using Postern.Core.Localization;
 using Postern.Core.Models;
 using Postern.Core.Search;
+using Postern.Core.Settings;
 
 namespace Postern.App.Views;
 
@@ -133,7 +134,7 @@ public sealed partial class MailPage
         catch (PosternApiException e)
         {
             Log.Info("saved search: change failed: " + e.Message);
-            ShowNote(Loc.Format("MailSaved_Failed", e.Message), error: true);
+            ShowNote(Loc.Format("MailSaved_Failed", SettingsText.ErrorText(e)), error: true);
         }
     }
 
@@ -151,7 +152,7 @@ public sealed partial class MailPage
         catch (PosternApiException e)
         {
             Log.Info("saved search: delete failed: " + e.Message);
-            ShowNote(Loc.Format("MailSaved_Failed", e.Message), error: true);
+            ShowNote(Loc.Format("MailSaved_Failed", SettingsText.ErrorText(e)), error: true);
         }
     }
 

@@ -16,6 +16,7 @@ using Postern.Core.Models;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Graphics;
 using Windows.System;
+using Postern.Core.Settings;
 
 namespace Postern.App.Views;
 
@@ -207,7 +208,7 @@ public sealed partial class ComposeWindow
     private readonly InfoBar _info = new() { IsOpen = false, IsClosable = true, Margin = new Thickness(12, 0, 12, 8) };
     private readonly InfoBar _restoredBar = new() { IsOpen = false, IsClosable = false, Severity = InfoBarSeverity.Informational, Margin = new Thickness(12, 0, 12, 8) };
     private readonly Button _templatesButton, _aiButton;
-    private readonly ComboBox _from = new() { HorizontalAlignment = HorizontalAlignment.Stretch, MinWidth = 240, BorderThickness = new Thickness(0) };
+    private readonly ComboBox _from = new() { HorizontalAlignment = HorizontalAlignment.Stretch, MinWidth = 120, BorderThickness = new Thickness(0) };
     private readonly RecipientField _to, _cc, _bcc;
     private readonly Grid _ccRow = new(), _bccRow = new();
     private readonly Button _showCc, _showBcc;
@@ -887,7 +888,7 @@ public sealed partial class ComposeWindow
         catch (Exception e) when (e is PosternApiException or InvalidOperationException)
         {
             _closing = false;
-            ShowInfo(e.Message, InfoBarSeverity.Error, Loc.Get("Compose_NotSavedYetTitle"));
+            ShowInfo(SettingsText.ErrorText(e), InfoBarSeverity.Error, Loc.Get("Compose_NotSavedYetTitle"));
         }
     }
 }

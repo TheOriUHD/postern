@@ -80,7 +80,7 @@ public sealed class NavItem : System.ComponentModel.INotifyPropertyChanged
     public void Take(NavItem o)
     {
         Label = o.Label; Title = o.Title; Glyph = o.Glyph; Marker = o.Marker; Unread = o.Unread; CountKind = o.CountKind;
-        Tip = o.Tip; Query = o.Query; Expanded = o.Expanded; Tint = o.Tint; Dimmed = o.Dimmed;
+        Tip = o.Tip; Problem = o.Problem; ProblemIsError = o.ProblemIsError; Query = o.Query; Expanded = o.Expanded; Tint = o.Tint; Dimmed = o.Dimmed;
         PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(string.Empty));
     }
 
@@ -92,6 +92,14 @@ public sealed class NavItem : System.ComponentModel.INotifyPropertyChanged
     public Brush Marker { get; set; } = Ui.Transparent;
     public string Unread { get; set; } = "";
     public Thickness Indent { get; init; }
+    /// <summary>What is wrong with a mailbox, in words (the "!" after its name); null when nothing is.</summary>
+    public string? Problem { get; set; }
+    /// <summary>The problem needs the person (sign in again): the mark is red, else amber.</summary>
+    public bool ProblemIsError { get; set; }
+    public Visibility ProblemVisibility => Problem is null ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility ErrorMarkVisibility => Problem is not null && ProblemIsError ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility WarningMarkVisibility => Problem is not null && !ProblemIsError ? Visibility.Visible : Visibility.Collapsed;
+    public string ProblemName => Problem is null ? "" : Loc.Format("MailNav_ProblemAutomation", Label);
     public bool Expandable { get; init; }
     public bool Expanded { get; set; }
     public string? MailboxId { get; init; }
@@ -125,7 +133,8 @@ public sealed class NavItem : System.ComponentModel.INotifyPropertyChanged
     public string ItemsText => CountKind == "items" ? Unread : "";
     public string FailedText => CountKind == "failed" ? Unread : "";
     public override string ToString() => AutomationName;
-    public string AutomationName => string.IsNullOrEmpty(Unread) ? Shown : CountKind switch
+    public string AutomationName => Problem is null ? CountName : $"{CountName}, {Problem}";
+    private string CountName => string.IsNullOrEmpty(Unread) ? Shown : CountKind switch
     {
         "items" => $"{Shown}, {Unread}",
         "failed" => Loc.Format("MailNav_AutomationFailed", Shown, Unread),
@@ -203,6 +212,9 @@ public sealed class ThreadItem(ThreadSummary t, Brush marker, string mailboxLabe
     public Brush DueBrush => Summary.FlagDueAt is { } d && Postern.Core.State.FlagDue.Overdue(d, DateTimeOffset.Now)
         ? (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"]
         : (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+    /// <summary>The row's colour (set by a rule or by hand), or null. Painted by MailPage.PaintRow.</summary>
+    public Windows.UI.Color? RowColor => Summary.Color is { } c ? Ui.Brush(Postern.Core.State.FlagColors.HexOf(c)).Color : null;
+    public string RowColorName => Summary.Color is { } c ? Postern.Core.State.FlagColors.Name(c) : "";
     public Visibility PinIcon => Summary.Pinned ? Visibility.Visible : Visibility.Collapsed;
     public Visibility MuteIcon => Summary.Muted ? Visibility.Visible : Visibility.Collapsed;
     /// <summary>"Notify me about replies" is on (never shown for a muted conversation: muting wins).</summary>
@@ -223,6 +235,7 @@ public sealed class ThreadItem(ThreadSummary t, Brush marker, string mailboxLabe
             Summary.HasAttachments ? Loc.Get("MailList_HasAttachments") : null,
             Summary.Flagged ? (FlagName.Length > 0 ? Loc.Format("MailList_FlaggedColor", FlagName) : Loc.Get("MailList_Flagged")) : null,
             DueText.Length > 0 ? DueText : null,
+            RowColorName.Length > 0 ? Loc.Format("MailList_Colored", RowColorName) : null,
         }.Where(p => p is not null));
 
     // The quick actions over a row under the pointer (web ThreadRow RowActions).

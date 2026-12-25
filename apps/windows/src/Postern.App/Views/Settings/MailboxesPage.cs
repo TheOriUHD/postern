@@ -59,6 +59,29 @@ public sealed partial class MailboxesPage : SettingsPage, ISettingsTarget
                 return;
             }
             _ = ReconnectAsync(id);
+            return;
+        }
+        if (target.StartsWith("show:", StringComparison.Ordinal))
+        {
+            var id = target[5..];
+            if (Cur(id) is null)
+            {
+                if (Ctx.State.User is null) _pendingTarget = target;
+                return;
+            }
+            // Its settings in view (from the "!" in the sidebar), once laid out.
+            var root = View(id).Root;
+            if (root.IsLoaded) DispatcherQueue.TryEnqueue(() => root.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0 }));
+            else
+            {
+                RoutedEventHandler? loaded = null;
+                loaded = (_, _) =>
+                {
+                    root.Loaded -= loaded;
+                    DispatcherQueue.TryEnqueue(() => root.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0 }));
+                };
+                root.Loaded += loaded;
+            }
         }
     }
 

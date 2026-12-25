@@ -165,7 +165,7 @@ public sealed partial class MailPage
         }
         catch (PosternApiException e)
         {
-            ShowNote(Loc.Format("QuickStep_Failed", q.Name, e.Message), error: true);
+            ShowNote(Loc.Format("QuickStep_Failed", q.Name, SettingsText.ErrorText(e)), error: true);
         }
     }
 
@@ -235,7 +235,7 @@ public sealed partial class MailPage
             }
             catch (PosternApiException e)
             {
-                ShowNote(Loc.Format("Ooo_NotTurnedOff", e.Message), error: true);
+                ShowNote(Loc.Format("Ooo_NotTurnedOff", SettingsText.ErrorText(e)), error: true);
             }
             await RefreshOutOfOfficeAsync();
         };

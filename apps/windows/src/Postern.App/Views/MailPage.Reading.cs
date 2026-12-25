@@ -13,6 +13,7 @@ using Postern.Core.Rendering;
 using Postern.Core.Search;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
+using Postern.Core.Settings;
 
 namespace Postern.App.Views;
 
@@ -636,7 +637,7 @@ public sealed partial class MailPage
         catch (Exception e) when (e is PosternApiException or IOException or UnauthorizedAccessException)
         {
             Log.Info("attachment: " + e.Message);
-            ShowNote(Loc.Format("MailRead_OpenAttachmentFailed", e.Message), error: true);
+            ShowNote(Loc.Format("MailRead_OpenAttachmentFailed", SettingsText.ErrorText(e)), error: true);
             return true;
         }
     }
@@ -654,7 +655,7 @@ public sealed partial class MailPage
         catch (Exception e) when (e is PosternApiException or IOException or UnauthorizedAccessException)
         {
             Log.Info("attachment: " + e.Message);
-            ShowNote(Loc.Format("MailRead_OpenAttachmentFailed", e.Message), error: true);
+            ShowNote(Loc.Format("MailRead_OpenAttachmentFailed", SettingsText.ErrorText(e)), error: true);
         }
     }
 
@@ -670,7 +671,7 @@ public sealed partial class MailPage
         catch (Exception e)
         {
             Log.Info("attachment: save as: " + e.Message);
-            ShowNote(Loc.Format("MailRead_SaveAttachmentFailed", e.Message), error: true);
+            ShowNote(Loc.Format("MailRead_SaveAttachmentFailed", SettingsText.ErrorText(e)), error: true);
             return;
         }
         if (path is null) return;
@@ -685,7 +686,7 @@ public sealed partial class MailPage
         catch (Exception e) when (e is PosternApiException or IOException or UnauthorizedAccessException)
         {
             Log.Info("attachment: " + e.Message);
-            ShowNote(Loc.Format("MailRead_SaveAttachmentFailed", e.Message), error: true);
+            ShowNote(Loc.Format("MailRead_SaveAttachmentFailed", SettingsText.ErrorText(e)), error: true);
         }
     }
 
@@ -706,7 +707,7 @@ public sealed partial class MailPage
         catch (Exception ex)
         {
             Log.Info($"attachments: save all: {ex.GetType().Name} 0x{ex.HResult:x8} {ex.Message}");
-            ShowNotice(Loc.Format("MailRead_SaveAllFailed", ex.Message), error: true);
+            ShowNotice(Loc.Format("MailRead_SaveAllFailed", SettingsText.ErrorText(ex)), error: true);
         }
     }
 

@@ -8,6 +8,7 @@ using Postern.Core.Auth;
 using Postern.Core.Models;
 using Windows.Graphics;
 using Postern.Core.Localization;
+using Postern.Core.Settings;
 
 namespace Postern.App.Views;
 
@@ -194,7 +195,7 @@ public sealed class SignInWindow : Window
                 catch (PosternApiException e)
                 {
                     Log.Info($"sign-in: exchange failed: {e.Code}");
-                    result = new SignInResult.Failure(false, Loc.Get("SignIn_FinishFailedTitle"), e.Message);
+                    result = new SignInResult.Failure(false, Loc.Get("SignIn_FinishFailedTitle"), SettingsText.ErrorText(e));
                 }
                 await DropBrowserSessionAsync();
                 _done.TrySetResult(result);

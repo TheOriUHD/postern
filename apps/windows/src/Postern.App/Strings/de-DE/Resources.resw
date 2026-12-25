@@ -10099,4 +10099,55 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="Compose_NotSigned" xml:space="preserve">
     <value>Nicht signiert</value>
   </data>
+  <data name="MailList_Colored" xml:space="preserve">
+    <value>Farbe: {0}</value>
+  </data>
+  <data name="ColorMenu_Title" xml:space="preserve">
+    <value>Einfärben</value>
+  </data>
+  <data name="ColorMenu_None" xml:space="preserve">
+    <value>Keine Farbe</value>
+  </data>
+  <data name="ColorMenu_Colored" xml:space="preserve">
+    <value>Eingefärbt: {0}</value>
+  </data>
+  <data name="ColorMenu_Removed" xml:space="preserve">
+    <value>Farbe entfernt</value>
+  </data>
+  <data name="MailFail_Color" xml:space="preserve">
+    <value>Die Farbe ließ sich nicht ändern, die Änderung wurde zurückgenommen. {0}</value>
+  </data>
+  <data name="RuleThen_color" xml:space="preserve">
+    <value>Einfärben</value>
+  </data>
+  <data name="RuleThen_colorNamed" xml:space="preserve">
+    <value>Einfärben: {0}</value>
+  </data>
+  <data name="MailNav_ProblemAutomation" xml:space="preserve">
+    <value>Problem mit {0}</value>
+  </data>
+  <data name="MailNav_ProblemAuth" xml:space="preserve">
+    <value>Postern kann sich bei diesem Postfach nicht mehr anmelden. Melde dich neu an, damit wieder Mails ankommen.</value>
+  </data>
+  <data name="MailNav_ProblemDegraded" xml:space="preserve">
+    <value>Die Verbindung zu diesem Postfach hat gerade Probleme. Postern versucht es weiter, neue Mails kommen vielleicht verspätet an.</value>
+  </data>
+  <data name="MailNav_ProblemSignIn" xml:space="preserve">
+    <value>Neu anmelden</value>
+  </data>
+  <data name="MailNav_ProblemSettings" xml:space="preserve">
+    <value>Postfach-Einstellungen öffnen</value>
+  </data>
+  <data name="Err_File" xml:space="preserve">
+    <value>Die Datei ließ sich nicht lesen oder speichern. Prüfe, ob sie woanders geöffnet ist und ob du auf den Ordner zugreifen darfst.</value>
+  </data>
+  <data name="HubApi_NoPlan" xml:space="preserve">
+    <value>Dein Hub hat geantwortet, aber nicht mit deinem Postern+ Tarif.</value>
+  </data>
+  <data name="HubApi_NoDeletion" xml:space="preserve">
+    <value>Dein Hub hat geantwortet, das Löschen aber nicht bestätigt.</value>
+  </data>
+  <data name="PlusConnect_NoBrowser" xml:space="preserve">
+    <value>Windows konnte deinen Browser nicht öffnen.</value>
+  </data>
 </root>

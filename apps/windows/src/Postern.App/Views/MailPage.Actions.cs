@@ -15,6 +15,7 @@ using Postern.Core.State;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.System;
 using Windows.UI.Core;
+using Postern.Core.Settings;
 
 namespace Postern.App.Views;
 
@@ -116,6 +117,7 @@ public sealed partial class MailPage : ICommandContext
         "thread.trash" => "MailFail_Trash",
         "thread.markRead" => "MailFail_MarkRead",
         "thread.flag" => "MailFail_Flag",
+        "thread.color" => "MailFail_Color",
         "thread.move" => "MailFail_Move",
         "thread.snooze" => "MailFail_Snooze",
         "thread.followUp" => "MailFail_FollowUp",
@@ -764,7 +766,7 @@ public sealed partial class MailPage : ICommandContext
         }
         catch (PosternApiException e)
         {
-            ShowNote(Loc.Format("MailTag_CreateFailed", e.Message), error: true);
+            ShowNote(Loc.Format("MailTag_CreateFailed", SettingsText.ErrorText(e)), error: true);
         }
     }
 
@@ -796,6 +798,7 @@ public sealed partial class MailPage : ICommandContext
             var starred = all.Count > 0 && all.All(t => t.Flagged);
             f.Items.Add(Item(Loc.Get(starred ? "MailMenu_Unstar" : "MailMenu_Star"), starred ? Glyph.StarFilled : Glyph.Star, () => Star(ids, !starred), "thread.star", "MenuStar"));
             f.Items.Add(FlagMenu(ids));
+            if (HasThreadColor) f.Items.Add(ColorMenu(ids));
             f.Items.Add(SnoozeMenu(ids));
             f.Items.Add(MoveMenu(ids));
             f.Items.Add(TagMenu(ids));
@@ -808,6 +811,7 @@ public sealed partial class MailPage : ICommandContext
         if (NotifyRepliesItem(ids, all) is { } notify) f.Items.Add(notify);
         f.Items.Add(FollowUpMenu(ids));
         if (!includeQuick) f.Items.Add(TagMenu(ids));
+        if (!includeQuick && HasThreadColor) f.Items.Add(ColorMenu(ids));
         var inSpam = _query.View == "spam";
         f.Items.Add(inSpam
             ? Item(Loc.Get("MailMenu_NotSpam"), Glyph.Inbox, () => Spam(ids, false), auto: "MenuNotSpam")
@@ -1036,6 +1040,7 @@ public sealed partial class MailPage : ICommandContext
             var starred = ids.Count > 0 && ids.All(id => Summary(id)?.Flagged == true);
             more.Items.Add(Item(Loc.Get(starred ? "MailMenu_Unstar" : "MailMenu_Star"), Glyph.Star, () => Star(ids, !starred), "thread.star", "BulkStar"));
             more.Items.Add(FlagMenu(ids));
+            if (HasThreadColor) more.Items.Add(ColorMenu(ids));
             more.Items.Add(MoveMenu(ids));
             more.Items.Add(TagMenu(ids));
             more.Items.Add(_query.View == "spam" ? Item(Loc.Get("MailMenu_NotSpam"), Glyph.Inbox, () => Spam(ids, false)) : Item(Loc.Get("MailMenu_ReportSpam"), Glyph.Spam, () => Spam(ids, true), auto: "BulkSpam"));
@@ -1337,7 +1342,7 @@ public sealed partial class MailPage : ICommandContext
         }
         catch (PosternApiException e)
         {
-            box.Text = Loc.Format("MailMsg_SourceFailed", e.Message);
+            box.Text = Loc.Format("MailMsg_SourceFailed", SettingsText.ErrorText(e));
         }
         var d = new ContentDialog
         {
@@ -1359,7 +1364,7 @@ public sealed partial class MailPage : ICommandContext
             catch (Exception e)
             {
                 Log.Info("original: save: " + e.Message);
-                ShowNotice(Loc.Format("MailMsg_SaveFailed", e.Message), error: true);
+                ShowNotice(Loc.Format("MailMsg_SaveFailed", SettingsText.ErrorText(e)), error: true);
             }
         }
     }
@@ -1396,7 +1401,7 @@ public sealed partial class MailPage : ICommandContext
         }
         catch (PosternApiException e)
         {
-            ShowNote(Loc.Format("MailAct_OpenConversationFailed", e.Message), error: true);
+            ShowNote(Loc.Format("MailAct_OpenConversationFailed", SettingsText.ErrorText(e)), error: true);
         }
     }
 

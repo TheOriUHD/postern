@@ -10,6 +10,7 @@ using Postern.Core.Api;
 using Postern.Core.Localization;
 using Postern.Core.Models;
 using Postern.Core.Search;
+using Postern.Core.Settings;
 
 namespace Postern.App.Views;
 
@@ -439,7 +440,7 @@ public sealed partial class MailPage
         catch (PosternApiException e)
         {
             Log.Info("saved search: create failed: " + e.Message);
-            ShowNote(Loc.Format("MailSearch_SaveFailed", e.Message), error: true);
+            ShowNote(Loc.Format("MailSearch_SaveFailed", SettingsText.ErrorText(e)), error: true);
         }
     }
 
@@ -658,7 +659,7 @@ public sealed partial class MailPage
             if (cts.IsCancellationRequested) return;
             Log.Info("search server: " + e.Message);
             _serverState = "failed";
-            _serverError = e.Message;
+            _serverError = SettingsText.ErrorText(e);
         }
         RenderServer();
         UpdateEmpty();

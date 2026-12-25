@@ -10,6 +10,7 @@ using Postern.Core.Api;
 using Postern.Core.Compose;
 using Postern.Core.Localization;
 using Postern.Core.Models;
+using Postern.Core.Settings;
 
 namespace Postern.App.Views;
 
@@ -131,12 +132,12 @@ public sealed partial class ComposeWindow
         catch (PosternApiException e)
         {
             Log.Info("compose: load failed: " + e.Message);
-            ShowLoadFailed(_req.Mode == "draft" ? Loc.Format("Compose_LoadDraftFailed", e.Message) : _req.MessageId is not null ? Loc.Format("Compose_LoadOriginalFailed", e.Message) : e.Message);
+            ShowLoadFailed(_req.Mode == "draft" ? Loc.Format("Compose_LoadDraftFailed", SettingsText.ErrorText(e)) : _req.MessageId is not null ? Loc.Format("Compose_LoadOriginalFailed", SettingsText.ErrorText(e)) : SettingsText.ErrorText(e));
         }
         catch (Exception e)
         {
             Log.Info("compose: load failed: " + e);
-            ShowLoadFailed(Loc.Format("Compose_LoadFailed", e.Message));
+            ShowLoadFailed(Loc.Format("Compose_LoadFailed", SettingsText.ErrorText(e)));
         }
     }
 
@@ -182,13 +183,21 @@ public sealed partial class ComposeWindow
         _from.Items.Clear();
         foreach (var i in _identities)
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            // A grid, not a horizontal stack: the address gets the width that is left and ends in "…".
+            var row = new Grid { ColumnSpacing = 8 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 8, Height = 8, Fill = Ui.Brush(_session.State.Mailbox(i.MailboxId)?.Color), VerticalAlignment = VerticalAlignment.Center });
-            row.Children.Add(new TextBlock { Text = i.Label, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+            var address = new TextBlock { Text = i.Label, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            ToolTipService.SetToolTip(address, i.Label);
+            Grid.SetColumn(address, 1);
+            row.Children.Add(address);
             if (i.Id == _smartFrom && i.Id != _identityId)
             {
                 var hint = new TextBlock { Text = Loc.Get("Compose_Suggested"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
                 _brushes.Set(hint, TextBlock.ForegroundProperty, "TextFillColorTertiaryBrush");
+                Grid.SetColumn(hint, 2);
                 row.Children.Add(hint);
             }
             var item = new ComboBoxItem { Content = row, Tag = i.Id };
@@ -810,7 +819,7 @@ public sealed partial class ComposeWindow
         catch (PosternApiException e)
         {
             Log.Info("compose: save failed: " + e.Code + " " + e.Message);
-            SetSave("error", e.Message);
+            SetSave("error", SettingsText.ErrorText(e));
             // The text is only here now: keep a copy on this computer at once.
             _ = PersistLocalNowAsync();
             if (_conflict is not null) _ = ResolveConflictAsync();
@@ -900,7 +909,7 @@ public sealed partial class ComposeWindow
         }
         catch (Exception e) when (e is PosternApiException or InvalidOperationException)
         {
-            ShowInfo(e.Message, InfoBarSeverity.Error, Loc.Get("Compose_NotSavedYetTitle"));
+            ShowInfo(SettingsText.ErrorText(e), InfoBarSeverity.Error, Loc.Get("Compose_NotSavedYetTitle"));
         }
     }
 
@@ -935,7 +944,7 @@ public sealed partial class ComposeWindow
                     }
                     catch (PosternApiException e)
                     {
-                        Notify(_session, new ComposeNotice(Loc.Format("Compose_DeleteEmptyFailed", e.Message), Error: true));
+                        Notify(_session, new ComposeNotice(Loc.Format("Compose_DeleteEmptyFailed", SettingsText.ErrorText(e)), Error: true));
                     }
                 }
                 return;
@@ -950,7 +959,7 @@ public sealed partial class ComposeWindow
                 catch (Exception e) when (e is PosternApiException or InvalidOperationException)
                 {
                     _closing = false;
-                    ShowInfo(_conflict is not null ? Loc.Get("Compose_KeepOpenConflict") : Loc.Format("Compose_KeepOpenError", e.Message), InfoBarSeverity.Error, Loc.Get("Compose_NotSavedYetTitle"), Loc.Get("Compose_TryAgain"), () => _ = CloseAndKeepAsync());
+                    ShowInfo(_conflict is not null ? Loc.Get("Compose_KeepOpenConflict") : Loc.Format("Compose_KeepOpenError", SettingsText.ErrorText(e)), InfoBarSeverity.Error, Loc.Get("Compose_NotSavedYetTitle"), Loc.Get("Compose_TryAgain"), () => _ = CloseAndKeepAsync());
                     return;
                 }
             }
@@ -997,7 +1006,7 @@ public sealed partial class ComposeWindow
         }
         catch (PosternApiException e)
         {
-            Notify(_session, new ComposeNotice(Loc.Format("Compose_DeleteFailed", e.Message), Error: true));
+            Notify(_session, new ComposeNotice(Loc.Format("Compose_DeleteFailed", SettingsText.ErrorText(e)), Error: true));
         }
     }
 }

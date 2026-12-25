@@ -60,7 +60,7 @@ public sealed partial class RuleEditorPage
         var first = true;
         foreach (var (label, types) in RuleModel.AddGroups)
         {
-            var shown = types.Where(t => RuleModel.CannotAdd(_d, t) != "already").ToList();
+            var shown = types.Where(t => RuleModel.CannotAdd(_d, t) != "already" && (t != "color" || Ctx.Has(Postern.Core.State.FlagColors.RowCapability))).ToList();
             if (shown.Count == 0) continue;
             if (!first) menu.Items.Add(new MenuFlyoutSeparator());
             first = false;
@@ -183,6 +183,9 @@ public sealed partial class RuleEditorPage
                 fields.Add(("tagId", c));
                 break;
             }
+            case "color":
+                controls = Stretch(ColorChoice(item, $"{idp}-color"));
+                break;
             case "category":
                 controls = Stretch(Choice([("people", Loc.Get("RuleEditor_CatPeople")), ("notifications", Loc.Get("RuleEditor_CatNotifications")), ("newsletters", Loc.Get("RuleEditor_CatNewsletters"))], RuleModel.Str(a, "category"), v =>
                 {
@@ -353,6 +356,30 @@ public sealed partial class RuleEditorPage
             MarkInvalid(row, rowErr is not null);
         });
         return (row, fields.Count > 0 ? fields[0].Box : remove);
+    }
+
+    /// <summary>The seven row colours, each with its swatch and name.</summary>
+    private ComboBox ColorChoice(ThenItem item, string id)
+    {
+        var c = new ComboBox { Width = 220 };
+        for (var i = 0; i < Postern.Core.State.FlagColors.Hex.Length; i++)
+        {
+            var name = Postern.Core.State.FlagColors.Name(i);
+            var row = HStack(8, new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 12, Height = 12, Fill = Ui.Brush(Postern.Core.State.FlagColors.Hex[i]), VerticalAlignment = VerticalAlignment.Center },
+                new TextBlock { Text = name });
+            var option = new ComboBoxItem { Content = row, Tag = i };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(option, name);
+            c.Items.Add(option);
+        }
+        c.SelectedIndex = RuleModel.ColorOf(item.A);
+        WithId(c, id, Loc.Get("RuleThen_color"));
+        c.SelectionChanged += (s, e) =>
+        {
+            if (c.SelectedIndex < 0) return;
+            item.A["color"] = c.SelectedIndex;
+            Changed();
+        };
+        return c;
     }
 
     private static ComboBox Stretch(ComboBox c)

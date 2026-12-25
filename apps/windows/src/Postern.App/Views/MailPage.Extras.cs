@@ -9,6 +9,7 @@ using Postern.App.Services;
 using Postern.Core.Api;
 using Postern.Core.Localization;
 using Postern.Core.Models;
+using Postern.Core.Settings;
 
 namespace Postern.App.Views;
 
@@ -188,7 +189,7 @@ public sealed partial class MailPage
         catch (PosternApiException e)
         {
             SpecialList.ItemsSource = null;
-            SetEmpty("\uE783", Loc.Get("MailList_LoadFailed"), e.Message);
+            SetEmpty("\uE783", Loc.Get("MailList_LoadFailed"), SettingsText.ErrorText(e));
             ListEmpty.Visibility = Visibility.Visible;
         }
         finally
@@ -255,7 +256,7 @@ public sealed partial class MailPage
         }
         catch (PosternApiException e)
         {
-            ShowNote(Loc.Format("MailSpecial_DeleteDraftFailed", e.Message), error: true);
+            ShowNote(Loc.Format("MailSpecial_DeleteDraftFailed", SettingsText.ErrorText(e)), error: true);
             _ = LoadSpecialAsync();
         }
     }
@@ -272,7 +273,7 @@ public sealed partial class MailPage
         }
         catch (PosternApiException e)
         {
-            ShowNote(Loc.Format(action == "cancel" ? "MailSpecial_StopFailed" : "MailSpecial_SendFailed", e.Message), error: true);
+            ShowNote(Loc.Format(action == "cancel" ? "MailSpecial_StopFailed" : "MailSpecial_SendFailed", SettingsText.ErrorText(e)), error: true);
         }
         await LoadDraftCountsAsync();
         await LoadSpecialAsync();
@@ -512,7 +513,7 @@ public sealed partial class MailPage
         {
             _s.SetSettings(before, _s.DeviceSettings);
             if (key == "theme" && !AppSession.ThemeForced) AppTheme.Set(AppTheme.Parse(_s.Setting("theme", "system")));
-            ShowNote(Loc.Format("MailPalette_SettingNotSaved", e.Message), error: true);
+            ShowNote(Loc.Format("MailPalette_SettingNotSaved", SettingsText.ErrorText(e)), error: true);
         }
     }
 

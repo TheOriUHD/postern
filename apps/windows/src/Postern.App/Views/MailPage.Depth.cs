@@ -15,6 +15,7 @@ using Postern.Core.Rendering;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage;
 using Windows.System;
+using Postern.Core.Settings;
 
 namespace Postern.App.Views;
 
@@ -385,7 +386,7 @@ public sealed partial class MailPage
         }
         catch (PosternApiException e)
         {
-            ShowNote(Loc.Format("MailView_PlainTextFailed", e.Message), error: true);
+            ShowNote(Loc.Format("MailView_PlainTextFailed", SettingsText.ErrorText(e)), error: true);
             return;
         }
         if (run != _viewRun || _shownMessage?.Id != m.Id) return;
@@ -474,7 +475,7 @@ public sealed partial class MailPage
         catch (Exception e)
         {
             Log.Info("message: save .eml: " + e.Message);
-            ShowNote(Loc.Format("MailMsg_SaveFailed", e.Message), error: true);
+            ShowNote(Loc.Format("MailMsg_SaveFailed", SettingsText.ErrorText(e)), error: true);
         }
     }
 
@@ -491,7 +492,7 @@ public sealed partial class MailPage
         }
         catch (Exception e)
         {
-            ShowNote(Loc.Get("Conversation_PdfFailed") + " " + e.Message, error: true);
+            ShowNote(Loc.Get("Conversation_PdfFailed") + " " + SettingsText.ErrorText(e), error: true);
             return;
         }
         if (path is null) return;
@@ -511,7 +512,7 @@ public sealed partial class MailPage
         catch (Exception e)
         {
             Log.Info("message: pdf: " + e.Message);
-            ShowNote(Loc.Get("Conversation_PdfFailed") + " " + e.Message, error: true);
+            ShowNote(Loc.Get("Conversation_PdfFailed") + " " + SettingsText.ErrorText(e), error: true);
         }
     }
 
@@ -526,7 +527,7 @@ public sealed partial class MailPage
         }
         catch (Exception e)
         {
-            ShowNote(Loc.Format("MailRead_SaveAllFailed", e.Message), error: true);
+            ShowNote(Loc.Format("MailRead_SaveAllFailed", SettingsText.ErrorText(e)), error: true);
             return;
         }
         if (path is null) return;
@@ -548,7 +549,7 @@ public sealed partial class MailPage
         {
             TryDelete(path);
             Log.Info("attachments: zip: " + e.Message);
-            ShowNote(Loc.Format("MailRead_SaveAllFailed", e.Message), error: true);
+            ShowNote(Loc.Format("MailRead_SaveAllFailed", SettingsText.ErrorText(e)), error: true);
         }
     }
 

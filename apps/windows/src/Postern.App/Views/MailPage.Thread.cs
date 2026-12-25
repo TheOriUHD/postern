@@ -12,6 +12,7 @@ using Postern.Core.Commands;
 using Postern.Core.Localization;
 using Postern.Core.Models;
 using Postern.Core.State;
+using Postern.Core.Settings;
 
 namespace Postern.App.Views;
 
@@ -228,7 +229,7 @@ public sealed partial class MailPage
         ReaderFailedSubject.Text = string.IsNullOrWhiteSpace(subject) ? "" : subject;
         ReaderFailedSubject.Visibility = string.IsNullOrWhiteSpace(subject) ? Visibility.Collapsed : Visibility.Visible;
         PinTheme(ReaderErrorBar);
-        ReaderErrorBar.Message = Loc.Format("MailRead_OpenConversationFailed", e.Message);
+        ReaderErrorBar.Message = Loc.Format("MailRead_OpenConversationFailed", SettingsText.ErrorText(e));
         ReaderErrorRetry.IsEnabled = true;
         UpdatePaneVisibility();
         Log.Info("reading pane: couldn't open the conversation: " + e.Message);
@@ -339,7 +340,7 @@ public sealed partial class MailPage
     private void ShowBodyError(Message m, PosternApiException e)
     {
         var unavailable = m.BodyState == "unavailable";
-        ShowBodyMessage(unavailable ? Loc.Get("MailRead_BodyUnavailable") : Loc.Format("MailRead_BodyLoadFailed", e.Message));
+        ShowBodyMessage(unavailable ? Loc.Get("MailRead_BodyUnavailable") : Loc.Format("MailRead_BodyLoadFailed", SettingsText.ErrorText(e)));
         BodyRetry.Visibility = unavailable ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -792,7 +793,7 @@ public sealed partial class MailPage
             }
             catch (Exception e)
             {
-                Failed(e.Message);
+                Failed(SettingsText.ErrorText(e));
             }
         }
 

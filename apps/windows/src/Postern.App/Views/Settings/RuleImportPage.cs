@@ -93,7 +93,7 @@ public sealed class RuleImportPage : SettingsPage
         }
         catch (Exception e)
         {
-            ShowError(Loc.Format("RuleImport_CantRead", e.Message));
+            ShowError(Loc.Format("RuleImport_CantRead", SettingsText.ErrorText(e)));
             return;
         }
         await PreviewAsync();

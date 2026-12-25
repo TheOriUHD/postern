@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Input;
 using Postern.Core.Api;
 using Postern.Core.Localization;
 using Postern.Core.Models;
+using Postern.Core.Settings;
 
 namespace Postern.App.Views;
 
@@ -61,7 +62,7 @@ public sealed partial class MailPage
         catch (PosternApiException ex)
         {
             _folderNotify.Remove(folder.Id);
-            ShowNote(Loc.Format("MailFolder_NotifyFailed", ex.Message), error: true);
+            ShowNote(Loc.Format("MailFolder_NotifyFailed", SettingsText.ErrorText(ex)), error: true);
         }
     }
 }

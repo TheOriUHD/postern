@@ -6,6 +6,7 @@ using Postern.Core.Api;
 using Postern.Core.Auth;
 using Postern.Core.Localization;
 using Postern.Core.Models;
+using Postern.Core.Settings;
 
 namespace Postern.App.Views.Settings;
 
@@ -122,7 +123,7 @@ internal sealed class PlusAccountSection
     private Task<PlusDeleteAccountResponse> SendDeleteAsync(PlusDeleteAccountRequest req) =>
         new HubClient(HubHttp).DeletePlusAccountAsync(Account.Hub, Account.Token, Account.EdgeHeaders, req);
 
-    private static string ErrorText(Exception e) => Loc.Get("Plus_DeleteErrorTitle") + "\n" + e.Message;
+    private static string ErrorText(Exception e) => Loc.Get("Plus_DeleteErrorTitle") + "\n" + SettingsText.ErrorText(e);
 
     private async Task DeleteAsync(PlusStatus s)
     {

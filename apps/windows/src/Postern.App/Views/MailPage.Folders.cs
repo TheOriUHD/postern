@@ -11,6 +11,7 @@ using Postern.Core.Localization;
 using Postern.Core.Models;
 using Postern.Core.State;
 using Windows.ApplicationModel.DataTransfer;
+using Postern.Core.Settings;
 
 namespace Postern.App.Views;
 
@@ -166,7 +167,7 @@ public sealed partial class MailPage
         catch (PosternApiException e)
         {
             if (_s.State.Folder(f.Id) is { } now) _s.ChangeFolders(s => s.UpsertFolder(now with { Favorite = f.Favorite, Hidden = f.Hidden, Color = f.Color }));
-            ShowNote(Loc.Format("Folder_ChangeFailed", e.Message), error: true);
+            ShowNote(Loc.Format("Folder_ChangeFailed", SettingsText.ErrorText(e)), error: true);
         }
     }
 
@@ -207,7 +208,7 @@ public sealed partial class MailPage
         }
         catch (PosternApiException e)
         {
-            ShowNote(Loc.Format("Folder_MoveFailed", e.Message), error: true);
+            ShowNote(Loc.Format("Folder_MoveFailed", SettingsText.ErrorText(e)), error: true);
         }
     }
 
@@ -234,7 +235,7 @@ public sealed partial class MailPage
         }
         catch (PosternApiException e)
         {
-            ShowNote(Loc.Format("Folder_DeleteFailed", e.Message), error: true);
+            ShowNote(Loc.Format("Folder_DeleteFailed", SettingsText.ErrorText(e)), error: true);
         }
     }
 
@@ -316,7 +317,7 @@ public sealed partial class MailPage
             {
                 args.Cancel = true;
                 Problem(e.Status == System.Net.HttpStatusCode.Conflict ? Loc.Get("Folder_NameTaken")
-                    : Loc.Format(editing is not null ? "Folder_ChangeFailed" : "Folder_CreateFailed", e.Message));
+                    : Loc.Format(editing is not null ? "Folder_ChangeFailed" : "Folder_CreateFailed", SettingsText.ErrorText(e)));
             }
             finally
             {
@@ -639,7 +640,7 @@ public sealed partial class MailPage
                         }
                         catch (PosternApiException e)
                         {
-                            ShowNote(Loc.Format("Folder_CreateFailed", e.Message), error: true);
+                            ShowNote(Loc.Format("Folder_CreateFailed", SettingsText.ErrorText(e)), error: true);
                         }
                     }
                     if (created is not null) await Move(ids, created);

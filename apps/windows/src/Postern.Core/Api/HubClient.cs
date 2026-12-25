@@ -87,7 +87,7 @@ public sealed class HubClient(HttpClient http)
         }
         catch (JsonException e)
         {
-            throw new PosternApiException(res.StatusCode, "invalid_response", "Your Hub answered, but not with your Postern+ plan.", e);
+            throw new PosternApiException(res.StatusCode, "invalid_response", Loc.Get("HubApi_NoPlan"), e);
         }
     }
 
@@ -110,7 +110,7 @@ public sealed class HubClient(HttpClient http)
         }
         catch (JsonException e)
         {
-            throw new PosternApiException(res.StatusCode, "invalid_response", "Your Hub answered, but didn't confirm the deletion.", e);
+            throw new PosternApiException(res.StatusCode, "invalid_response", Loc.Get("HubApi_NoDeletion"), e);
         }
     }
 

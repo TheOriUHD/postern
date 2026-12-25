@@ -147,7 +147,7 @@ public sealed class RuleActivityPage : SettingsPage
     private UIElement Row(JsonObject a)
     {
         var id = RuleModel.Str(a, "id");
-        var summary = RuleModel.Str(a, "summary");
+        var summary = RuleModel.ActionSummary(RuleModel.Str(a, "action"), RuleModel.Str(a, "summary"));
         var outcome = RuleModel.Str(a, "outcome");
         var undone = RuleModel.Str(a, "undoneAt");
         var tone = outcome switch { "done" => Tone.Success, "failed" => Tone.Danger, "simulated" => Tone.Accent, _ => Tone.Neutral };
@@ -181,7 +181,7 @@ public sealed class RuleActivityPage : SettingsPage
         {
             var next = await Ctx.Api.SendJsonAsync(HttpMethod.Post, $"/api/v1/rules/activity/{RulePagesKit.Enc(id)}/undo");
             if (next is JsonObject n) _load.Update(d => d.Replace(n));
-            Ctx.Toast(Loc.Format("RuleActivity_UndoneToast", RuleModel.Str(a, "summary")));
+            Ctx.Toast(Loc.Format("RuleActivity_UndoneToast", RuleModel.ActionSummary(RuleModel.Str(a, "action"), RuleModel.Str(a, "summary"))));
         }
         catch (Exception e)
         {

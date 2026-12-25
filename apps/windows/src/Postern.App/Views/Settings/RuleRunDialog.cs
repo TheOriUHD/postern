@@ -38,7 +38,7 @@ internal static class RuleRunDialog
         // What won't run on mail that's already there, said before starting.
         var draft = RuleModel.FromRule(rule);
         var skipped = draft.Then.Where(i => RuleModel.NotRunNote("periodic", i.A) is not null)
-            .Select(i => i.Type == "delete" ? Loc.Get("RuleRun_DeletePermanent") : RuleModel.ThenLabel(i.Type)).Distinct().ToList();
+            .Select(i => i.Type == "delete" ? Loc.Get("RuleRun_DeletePermanent") : RuleModel.ThenSummary(i.A)).Distinct().ToList();
         if (skipped.Count > 0) content.Children.Add(SettingsUi.Info(null, Loc.Format("RuleRun_WontRun", string.Join(", ", skipped)), InfoBarSeverity.Informational, id: "rule-run-skipped"));
         if (RuleModel.Str(rule, "mode") == "test") content.Children.Add(SettingsUi.Caption(Loc.Get("RuleRun_TestNote")));
         var err = SettingsUi.Info(null, "", InfoBarSeverity.Error, id: "rule-run-error");

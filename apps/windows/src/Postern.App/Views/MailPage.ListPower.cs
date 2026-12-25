@@ -158,7 +158,7 @@ public sealed partial class MailPage
         catch (PosternApiException e)
         {
             _s.SetSettings(before, _s.DeviceSettings);
-            ShowNote(Loc.Format("MailPalette_SettingNotSaved", e.Message), error: true);
+            ShowNote(Loc.Format("MailPalette_SettingNotSaved", SettingsText.ErrorText(e)), error: true);
         }
     }
 
@@ -367,6 +367,49 @@ public sealed partial class MailPage
             foreach (var i in sub.Items.Where(i => AutomationProperties.GetAutomationId(i) is { } a && (a.StartsWith("FlagColor-", StringComparison.Ordinal) || a == "MenuFlagDue"))) i.IsEnabled = false;
         }
         return sub;
+    }
+
+    // ───────────────────────────────────────────── row colours ──
+
+    private bool HasThreadColor => HasCapability(FlagColors.RowCapability);
+
+    /// <summary>Color ▸ the seven colours, No color (Hubs with "threadColor"). The same colours and names as flags.</summary>
+    private MenuFlyoutSubItem ColorMenu(IReadOnlyList<string> ids)
+    {
+        var threads = ThreadIdsOf(ids);
+        var all = threads.Select(Summary).Where(t => t is not null).Select(t => t!).ToList();
+        var current = all.Count > 0 && all.All(t => t.Color == all[0].Color) ? all[0].Color : null;
+        var sub = new MenuFlyoutSubItem { Text = Loc.Get("ColorMenu_Title"), Icon = Icon("\uE790") };
+        AutomationProperties.SetAutomationId(sub, "MenuColor");
+        for (var c = 0; c < FlagColors.Hex.Length; c++)
+        {
+            var color = c;
+            var item = new ToggleMenuFlyoutItem
+            {
+                Text = FlagColors.Name(c), IsChecked = current == c,
+                Icon = new FontIcon { Glyph = "\uE91F", Foreground = Ui.Brush(FlagColors.Hex[c]) },
+            };
+            AutomationProperties.SetAutomationId(item, "Color-" + c);
+            item.Click += async (_, _) => await ColorAsync(ids, color);
+            sub.Items.Add(item);
+        }
+        sub.Items.Add(new MenuFlyoutSeparator());
+        var none = Item(Loc.Get("ColorMenu_None"), "\uE894", () => ColorAsync(ids, null), auto: "Color-none");
+        none.IsEnabled = all.Any(t => t.Color is not null);
+        sub.Items.Add(none);
+        return sub;
+    }
+
+    /// <summary>Colours the conversations of the rows at once; Undo gives each its old colour back.</summary>
+    private async Task ColorAsync(IReadOnlyList<string> rowKeys, int? color)
+    {
+        var threads = ThreadIdsOf(rowKeys);
+        if (threads.Count == 0) return;
+        var label = color is { } c ? Loc.Format("ColorMenu_Colored", FlagColors.Name(c)) : Loc.Get("ColorMenu_Removed");
+        // Message rows share their conversation's colour: paint them now (commands name conversations).
+        if (IsMessageList) PatchRows([.. _threads?.Rows.Where(r => threads.Contains(r.Id)).Select(r => r.Key) ?? []], t => t with { Color = color });
+        await RunAsync(label, [MailCommand.SetColor(threads, color)]);
+        if (IsMessageList) _ = ReloadListAsync(keepSelection: true);
     }
 
     /// <summary>Flags conversations with a colour and/or due date; Undo puts each back as it was.</summary>

@@ -103,6 +103,16 @@ public static class FlagColors
 
     public static string HexOf(int? color) => Hex[Clamp(color ?? 0)];
 
+    /// <summary>The Hub capability for row colours.</summary>
+    public const string RowCapability = "threadColor";
+
+    /// <summary>
+    /// How strong the row tint is (0–1 opacity of the colour): stronger under the pointer and most
+    /// when selected, so all three can be told apart; a little more on a dark background.
+    /// </summary>
+    public static double RowTint(bool dark, bool hover, bool selected) =>
+        (dark ? 0.26 : 0.20) + (selected ? 0.20 : 0) + (hover ? 0.09 : 0);
+
     public static int Clamp(int color) => color is >= 0 and <= 6 ? color : 0;
 }
 

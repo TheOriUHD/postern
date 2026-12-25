@@ -9,6 +9,7 @@ using Postern.Core.Api;
 using Postern.Core.Compose;
 using Postern.Core.Localization;
 using Postern.Core.Models;
+using Postern.Core.Settings;
 
 namespace Postern.App.Views;
 
@@ -137,7 +138,7 @@ public sealed partial class ComposeWindow
         catch (PosternApiException e)
         {
             Log.Info("compose: ai draft: " + e.Code + " " + e.Message);
-            ShowInfo(e.Message, InfoBarSeverity.Error, Loc.Get("Compose_AiFailed"));
+            ShowInfo(SettingsText.ErrorText(e), InfoBarSeverity.Error, Loc.Get("Compose_AiFailed"));
         }
         finally
         {

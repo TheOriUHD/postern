@@ -9,6 +9,7 @@ using Postern.Core.Commands;
 using Postern.Core.Display;
 using Postern.Core.Localization;
 using Postern.Core.Models;
+using Postern.Core.Settings;
 
 namespace Postern.App.Views;
 
@@ -353,11 +354,11 @@ public sealed partial class MailPage
         }
         catch (PosternApiException e)
         {
-            ShowNote(Loc.Format("Invite_AddFailed", e.Message), error: true);
+            ShowNote(Loc.Format("Invite_AddFailed", SettingsText.ErrorText(e)), error: true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
         {
-            ShowNote(Loc.Format("Invite_AddFailed", e.Message), error: true);
+            ShowNote(Loc.Format("Invite_AddFailed", SettingsText.ErrorText(e)), error: true);
         }
     }
 }

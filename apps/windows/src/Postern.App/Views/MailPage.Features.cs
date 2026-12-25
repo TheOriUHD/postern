@@ -11,6 +11,7 @@ using Postern.Core.Api;
 using Postern.Core.Compose;
 using Postern.Core.Localization;
 using Postern.Core.Models;
+using Postern.Core.Settings;
 
 namespace Postern.App.Views;
 
@@ -91,7 +92,7 @@ public sealed partial class MailPage
         }
         catch (PosternApiException e)
         {
-            ShowNote(e.Message, error: true);
+            ShowNote(SettingsText.ErrorText(e), error: true);
             if (_shownMessage?.Id == m.Id) ReceiptBar.IsOpen = true;
         }
     }
@@ -142,7 +143,7 @@ public sealed partial class MailPage
         }
         catch (PosternApiException e)
         {
-            ShowNote(e.Message, error: true);
+            ShowNote(SettingsText.ErrorText(e), error: true);
         }
     }
 
@@ -159,7 +160,7 @@ public sealed partial class MailPage
         }
         catch (PosternApiException e)
         {
-            ShowNote(e.Code == "network" ? e.Message : Loc.Get("Compose_TooLateToUndo"), error: true);
+            ShowNote(e.Code == "network" ? SettingsText.ErrorText(e) : Loc.Get("Compose_TooLateToUndo"), error: true);
         }
     }
 
@@ -214,7 +215,7 @@ public sealed partial class MailPage
         }
         catch (PosternApiException e)
         {
-            ShowNote(e.Message, error: true);
+            ShowNote(SettingsText.ErrorText(e), error: true);
         }
     }
 
@@ -348,7 +349,7 @@ public sealed partial class MailPage
         }
         catch (PosternApiException e)
         {
-            ShowNote(e.Message, error: true);
+            ShowNote(SettingsText.ErrorText(e), error: true);
             await LoadNudgesAsync();
         }
     }

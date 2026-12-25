@@ -51,6 +51,8 @@ public sealed record MailCommand
     /// <summary>Flags with a colour and/or due date (capability "listPower"); <paramref name="setDue"/> sends dueAt (null clears it).</summary>
     public static MailCommand FlagWith(IReadOnlyList<string> t, int? color, bool setDue = false, DateTimeOffset? dueAt = null) =>
         new() { Type = "thread.flag", ThreadIds = t, Value = true, Color = color, SetsDue = setDue, DueAt = setDue ? dueAt : null };
+    /// <summary>Colours conversations in the mail list (capability "threadColor"); null takes the colour off.</summary>
+    public static MailCommand SetColor(IReadOnlyList<string> t, int? color) => new() { Type = "thread.color", ThreadIds = t, Color = color };
     public static MailCommand Archive(IReadOnlyList<string> t) => new() { Type = "thread.archive", ThreadIds = t };
     public static MailCommand MoveToInbox(IReadOnlyList<string> t) => new() { Type = "thread.moveToInbox", ThreadIds = t };
     public static MailCommand Trash(IReadOnlyList<string> t) => new() { Type = "thread.trash", ThreadIds = t };
@@ -140,6 +142,7 @@ public sealed record MailCommand
                 if (Color is { } col) o["color"] = col;
                 if (SetsDue) o["dueAt"] = Date(DueAt);
                 break;
+            case "thread.color": o["threadIds"] = Arr(ThreadIds); o["color"] = Color; break;
             case "thread.archive" or "thread.moveToInbox" or "thread.trash" or "thread.delete": o["threadIds"] = Arr(ThreadIds); break;
             case "thread.spam": o["threadIds"] = Arr(ThreadIds); o["spam"] = Value ?? true; break;
             case "thread.move": o["threadIds"] = Arr(ThreadIds); o["folderId"] = FolderId; break;
@@ -223,6 +226,7 @@ public static class CommandLogic
             "thread.flag" => cmd.Value != true
                 ? t with { Flagged = false, FlagColor = null, FlagDueAt = null }
                 : t with { Flagged = true, FlagColor = cmd.Color ?? t.FlagColor, FlagDueAt = cmd.SetsDue ? cmd.DueAt : t.FlagDueAt },
+            "thread.color" => t with { Color = cmd.Color },
             "thread.archive" => t with { InInbox = false, FolderIds = Uniq(WithoutRoles(c, t.FolderIds, FolderRoles.Inbox).Concat(FoldersByRole(c, t.MailboxIds, FolderRoles.Archive))) },
             "thread.moveToInbox" => t with { InInbox = true, Screened = false, FolderIds = Uniq(WithoutRoles(c, t.FolderIds, FolderRoles.Trash, FolderRoles.Spam, FolderRoles.Archive).Concat(FoldersByRole(c, t.MailboxIds, FolderRoles.Inbox))) },
             "thread.trash" => t with { InInbox = false, Pinned = false, FolderIds = FoldersByRole(c, t.MailboxIds, FolderRoles.Trash) },
@@ -282,6 +286,9 @@ public static class CommandLogic
                 }
                 return o;
             }
+            case "thread.color":
+                // Each conversation back to the colour (or none) it had.
+                return Threads().Where(t => t.Color != cmd.Color).GroupBy(t => t.Color).Select(g => MailCommand.SetColor(Ids(g), g.Key)).ToList();
             case "thread.archive":
                 return NonEmpty(MailCommand.MoveToInbox(Ids(Threads().Where(t => t.InInbox))));
             case "thread.moveToInbox":

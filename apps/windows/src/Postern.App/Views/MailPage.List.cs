@@ -44,6 +44,7 @@ public sealed partial class MailPage
     private void InitList()
     {
         ThreadList.Loaded += (_, _) => HookListScroll();
+        ThreadList.ActualThemeChanged += (_, _) => RepaintRows();
         _ruleTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
         _ruleTimer.Tick += async (_, _) => await LoadRuleAttentionAsync();
         _ruleTimer.Start();
@@ -488,6 +489,7 @@ public sealed partial class MailPage
         // Compact rows: subject, two spaces, snippet in one line (the snippet only with preview lines).
         if (item.CompactSnippet.Length > 0) Mark(root.FindName("CompactText") as TextBlock, (item.Subject, 0), (item.Snippet, item.Subject.Length + 2));
         else Mark(root.FindName("CompactText") as TextBlock, (item.Subject, 0));
+        PaintRow(root, item, container.IsSelected, item.Key == _hoverId);
         // The sender's initials (Settings → Appearance → Sender pictures).
         if (root.FindName("RowAvatar") is AvatarView avatar && item.ShowAvatar)
         {
@@ -518,6 +520,41 @@ public sealed partial class MailPage
                 h.Ranges.Add(new TextRange { StartIndex = start + offset, Length = length });
             }
         if (h is not null) tb.TextHighlighters.Add(h);
+    }
+
+    // ───────────────────────────────────────────── row colours ──
+
+    /// <summary>
+    /// Tints a coloured conversation's whole row. The tint is see-through over the list's own hover
+    /// and selection fill, and gets stronger (with a frame when selected) so the states stay apart.
+    /// </summary>
+    private void PaintRow(FrameworkElement root, ThreadItem item, bool selected, bool hover)
+    {
+        if (root.FindName("RowTint") is not Border tint) return;
+        if (item.RowColor is not { } color)
+        {
+            tint.Background = null;
+            tint.BorderThickness = new Thickness(0);
+            return;
+        }
+        var opacity = FlagColors.RowTint(root.ActualTheme == ElementTheme.Dark, hover, selected);
+        // High contrast keeps Windows' own colours: a frame only, never a fill under the text.
+        var contrast = _accessibility.HighContrast;
+        tint.Background = contrast ? null : new SolidColorBrush(color) { Opacity = opacity };
+        tint.BorderBrush = new SolidColorBrush(color);
+        tint.BorderThickness = new Thickness(selected || contrast ? 1.5 : 0);
+    }
+
+    private readonly Windows.UI.ViewManagement.AccessibilitySettings _accessibility = new();
+
+    /// <summary>Paints the rows on screen again (selection or theme changed).</summary>
+    private void RepaintRows(IEnumerable<object>? items = null)
+    {
+        var rows = items?.OfType<ThreadItem>() ?? _threads?.Rows;
+        if (rows is null) return;
+        foreach (var item in rows)
+            if (!item.IsHeader && ThreadList.ContainerFromItem(item) is ListViewItem { ContentTemplateRoot: FrameworkElement root } container)
+                PaintRow(root, item, container.IsSelected, item.Key == _hoverId);
     }
 
     // ───────────────────────────────────────────── quick actions ──
@@ -570,6 +607,7 @@ public sealed partial class MailPage
     {
         if (row.FindName("RowHover") is not FrameworkElement hover) return;
         hover.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (row.DataContext is ThreadItem item) PaintRow(row, item, ThreadList.SelectedItems.Contains(item), show);
         if (!show || hover is not Border { Child: Panel buttons }) return;
         foreach (var b in buttons.Children.OfType<Button>())
         {

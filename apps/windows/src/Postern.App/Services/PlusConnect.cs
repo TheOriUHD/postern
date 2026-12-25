@@ -50,6 +50,6 @@ public static class PlusConnect
     public static async Task OpenInBrowserAsync(Uri url)
     {
         if (!await Windows.System.Launcher.LaunchUriAsync(url))
-            throw new InvalidOperationException("Windows couldn't open your browser.");
+            throw new InvalidOperationException(Postern.Core.Localization.Loc.Get("PlusConnect_NoBrowser"));
     }
 }

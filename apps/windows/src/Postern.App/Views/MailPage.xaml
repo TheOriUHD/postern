@@ -40,6 +40,17 @@
                 <Ellipse Width="10" Height="10" Fill="{x:Bind Marker, Mode=OneWay}" Visibility="{x:Bind MarkerVisibility}" />
                 <TextBlock Grid.Column="1" Text="{x:Bind Label, Mode=OneWay}" FontWeight="{x:Bind Weight}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- "!" on a mailbox that isn't working: hovering says what is wrong, a click offers the fix. -->
+                    <Button Visibility="{x:Bind ProblemVisibility, Mode=OneWay}" Click="OnNavProblem" Width="26" Height="26" Padding="0" Margin="0,0,4,0"
+                            Background="Transparent" BorderThickness="0" AutomationProperties.AutomationId="NavProblem"
+                            AutomationProperties.Name="{x:Bind ProblemName, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Problem, Mode=OneWay}">
+                        <Grid Width="16" Height="16">
+                            <Ellipse Fill="{ThemeResource SystemFillColorCriticalBrush}" Visibility="{x:Bind ErrorMarkVisibility, Mode=OneWay}" />
+                            <Ellipse Fill="{ThemeResource SystemFillColorCautionBrush}" Visibility="{x:Bind WarningMarkVisibility, Mode=OneWay}" />
+                            <TextBlock Text="!" FontSize="11" FontWeight="Bold" Foreground="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" TextLineBounds="Tight" />
+                        </Grid>
+                    </Button>
                     <TextBlock Text="{x:Bind UnreadText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" FontWeight="SemiBold" />
                     <TextBlock Text="{x:Bind ItemsText, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}"
@@ -67,6 +78,8 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
+                <!-- The row's own colour (rule or by hand), painted in MailPage.PaintRow. -->
+                <Border x:Name="RowTint" Grid.ColumnSpan="3" Margin="-4,-8,-8,-8" CornerRadius="4" IsHitTestVisible="False" />
                 <!-- The mailbox's colour marker on every row. -->
                 <Rectangle Width="4" Margin="0,0,10,0" Fill="{x:Bind Marker}" RadiusX="2" RadiusY="2" ToolTipService.ToolTip="{x:Bind MailboxLabel}" />
                 <!-- The sender's initials (Settings → Appearance → Sender pictures); its person is set in PrepareRow. -->
@@ -170,6 +183,8 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
+                <!-- The row's own colour (rule or by hand), painted in MailPage.PaintRow. -->
+                <Border x:Name="RowTint" Grid.ColumnSpan="6" Margin="-4,2,-8,2" CornerRadius="4" IsHitTestVisible="False" />
                 <Rectangle Fill="{x:Bind Marker}" RadiusX="2" RadiusY="2" Margin="0,6" ToolTipService.ToolTip="{x:Bind MailboxLabel}" />
                 <Ellipse Grid.Column="1" Width="7" Height="7" Fill="{StaticResource PosternAccentBrush}" Visibility="{x:Bind UnreadDot}" VerticalAlignment="Center" />
                 <Grid Grid.Column="2">

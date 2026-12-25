@@ -8,6 +8,7 @@ using Postern.Core.Api;
 using Postern.Core.Compose;
 using Postern.Core.Localization;
 using Postern.Core.Models;
+using Postern.Core.Settings;
 
 namespace Postern.App.Views;
 
@@ -171,7 +172,7 @@ public sealed partial class ComposeWindow
         catch (PosternApiException e)
         {
             Log.Info("compose: template files: " + e.Message);
-            ShowInfo(e.Message, InfoBarSeverity.Error, Loc.Format("Compose_TemplateFilesFailed", t.Name));
+            ShowInfo(SettingsText.ErrorText(e), InfoBarSeverity.Error, Loc.Format("Compose_TemplateFilesFailed", t.Name));
             return false;
         }
         finally
@@ -255,7 +256,7 @@ public sealed partial class ComposeWindow
         catch (Exception e) when (e is PosternApiException or IOException or UnauthorizedAccessException)
         {
             Log.Info("compose: cloud link: " + e.Message);
-            ShowInfo(e.Message, InfoBarSeverity.Error, Loc.Format("Cloud_ShareFailed", name));
+            ShowInfo(SettingsText.ErrorText(e), InfoBarSeverity.Error, Loc.Format("Cloud_ShareFailed", name));
             return false;
         }
         finally
@@ -276,7 +277,7 @@ public sealed partial class ComposeWindow
         }
         catch (PosternApiException e)
         {
-            ShowInfo(e.Message, InfoBarSeverity.Error);
+            ShowInfo(SettingsText.ErrorText(e), InfoBarSeverity.Error);
         }
     }
 
