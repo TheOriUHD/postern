@@ -23,13 +23,16 @@ func (p *Platform) Run(ctx context.Context) error {
 	p.cleanup(ctx)
 	p.processDeletionRequests(ctx)
 	p.maybeCompact(ctx)
-	if !p.d.Store.MailOpen() {
+	if p.d.Store.MailOpen() {
+		p.resendSettings(ctx)
+	} else {
 		// mail.db opens when a user unlocks (POSTERN_INDEX_LOCK): tell every
 		// app, which then loads what it couldn't while it was locked.
 		go func() {
 			select {
 			case <-p.d.Store.MailReady():
 				p.log.Info("the mail index is unlocked")
+				p.resendSettings(ctx)
 				data := marshalWS(map[string]string{"type": "account.unlocked"})
 				p.ws.each(func(c *wsConn) { c.enqueue(wsOut{data: data}) })
 			case <-ctx.Done():

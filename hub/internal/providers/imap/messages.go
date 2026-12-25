@@ -23,6 +23,12 @@ func (a *Adapter) fetchMessages(ctx context.Context, c *imapclient.Client, folde
 	set := goimap.UIDSetNum(uids...)
 	bufs, err := c.Fetch(set, a.metaFetchOptions()).Collect()
 	if err != nil {
+		// The parser gave up on a response, which ends the connection. Ask for the
+		// plain headers from the next attempt on, so one odd message can't keep the
+		// whole mailbox from syncing.
+		if isParseError(err) && !a.plain.Swap(true) {
+			a.log.Warn("imap: the server sent a message summary that can't be read; using the message headers instead", "folder", folder, "err", err)
+		}
 		return nil, mapError(err)
 	}
 	want := make(map[goimap.UID]bool, len(uids))

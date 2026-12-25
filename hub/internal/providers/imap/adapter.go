@@ -40,6 +40,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -85,6 +86,7 @@ type Adapter struct {
 	gm       *gmSide                // Gmail X-GM-THRID side channel
 	noIdle   bool                   // set by Watch when IDLE is unsupported
 	noIdleMu sync.Mutex
+	plain    atomic.Bool // the server sent an envelope or structure we can't read (fetchMessages)
 
 	vacAddrs []string // own addresses for the Sieve vacation (managesieve_vacation.go)
 }
@@ -375,7 +377,7 @@ func (a *Adapter) dial(ctx context.Context, opts *imapclient.Options) (*imapclie
 			_ = raw.Close()
 			return nil, fmt.Errorf("imap: tls handshake with %s: %w", addr, err)
 		}
-		c = imapclient.New(tc, opts)
+		c = imapclient.New(newQuoteFilter(tc), opts)
 	case provider.SecurityStartTLS:
 		c, err = imapclient.NewStartTLS(raw, opts)
 		if err != nil {
@@ -386,7 +388,7 @@ func (a *Adapter) dial(ctx context.Context, opts *imapclient.Options) (*imapclie
 		if !isLocalHost(sc.Host) {
 			a.log.Warn("imap: plaintext connection to non-loopback host (explicitly configured)", "host", sc.Host)
 		}
-		c = imapclient.New(raw, opts)
+		c = imapclient.New(newQuoteFilter(raw), opts)
 	default:
 		_ = raw.Close()
 		return nil, fmt.Errorf("imap: unknown security %q", sec)
@@ -426,6 +428,15 @@ func isConnError(err error) bool {
 	return errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, net.ErrClosed) ||
 		errors.Is(err, syscall.ECONNRESET) || errors.Is(err, syscall.EPIPE) || errors.Is(err, os.ErrDeadlineExceeded) ||
 		strings.Contains(err.Error(), "use of closed network connection") || strings.Contains(err.Error(), "connection closed")
+}
+
+// isParseError reports a response the IMAP library couldn't parse.
+func isParseError(err error) bool {
+	if err == nil {
+		return false
+	}
+	s := err.Error()
+	return strings.Contains(s, "in response-data") || strings.Contains(s, "imapwire: expected")
 }
 
 // errNoSuchFolder marks a NONEXISTENT/TRYCREATE response.

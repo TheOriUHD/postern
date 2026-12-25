@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"mime"
 	"mime/quotedprintable"
+	"net/mail"
 	"net/textproto"
 	"postern/hub/internal/mail/mailmime"
 	"regexp"
@@ -41,7 +43,15 @@ const (
 	rawRecentWindow = 3 * 24 * time.Hour
 )
 
+// plainHeaderSection also carries what the envelope would.
+var plainHeaderSection = &goimap.FetchItemBodySection{Specifier: goimap.PartSpecifierHeader, Peek: true,
+	HeaderFields: append([]string{"From", "Sender", "To", "Cc", "Bcc", "Reply-To", "Subject", "Date", "Content-Type"}, headerFields...)}
+
 func (a *Adapter) metaFetchOptions() *goimap.FetchOptions {
+	if a.plain.Load() {
+		return &goimap.FetchOptions{UID: true, Flags: true, InternalDate: true, RFC822Size: true,
+			BodySection: []*goimap.FetchItemBodySection{plainHeaderSection}, ModSeq: a.condstore()}
+	}
 	return &goimap.FetchOptions{
 		UID:           true,
 		Flags:         true,
@@ -187,7 +197,13 @@ func (a *Adapter) toMessage(folder string, uv uint32, b *imapclient.FetchMessage
 			m.InReplyTo = env.InReplyTo[0]
 		}
 	}
-	if raw := b.FindBodySection(headerSection); len(raw) > 0 {
+	raw := b.FindBodySection(headerSection)
+	if len(raw) == 0 {
+		if raw = b.FindBodySection(plainHeaderSection); len(raw) > 0 {
+			envelopeFromHeader(&m, parseHeader(raw))
+		}
+	}
+	if len(raw) > 0 {
 		h := parseHeader(raw)
 		for _, k := range headerFields {
 			if v := h.Values(k); len(v) > 0 {
@@ -213,6 +229,63 @@ func (a *Adapter) toMessage(folder string, uv uint32, b *imapclient.FetchMessage
 		m.HasAttachments = hasAttachments(b.BodyStructure)
 	}
 	return m
+}
+
+// envelopeFromHeader fills what toMessage otherwise takes from ENVELOPE and
+// BODYSTRUCTURE.
+func envelopeFromHeader(m *provider.Message, h textproto.MIMEHeader) {
+	from := headerAddresses(h, "From")
+	if len(from) == 0 {
+		from = headerAddresses(h, "Sender")
+	}
+	if len(from) > 0 {
+		m.From = &from[0]
+	}
+	m.To, m.Cc, m.Bcc = headerAddresses(h, "To"), headerAddresses(h, "Cc"), headerAddresses(h, "Bcc")
+	m.ReplyTo = headerAddresses(h, "Reply-To")
+	if len(m.ReplyTo) == 1 && m.From != nil && strings.EqualFold(m.ReplyTo[0].Email, m.From.Email) {
+		m.ReplyTo = nil
+	}
+	m.Subject = decodeHeaderWords(h.Get("Subject"))
+	if d, err := mail.ParseDate(h.Get("Date")); err == nil {
+		m.Date = d
+	}
+	m.HasAttachments = strings.HasPrefix(strings.ToLower(strings.TrimSpace(h.Get("Content-Type"))), "multipart/mixed")
+}
+
+func decodeHeaderWords(v string) string {
+	dec := mime.WordDecoder{CharsetReader: charset.Reader}
+	if s, err := dec.DecodeHeader(v); err == nil {
+		return s
+	}
+	return v
+}
+
+var looseAddress = regexp.MustCompile(`[^\s<>"(),;:]+@[^\s<>"(),;:]+`)
+
+// headerAddresses reads an address header; one that isn't valid still yields
+// the addresses in it.
+func headerAddresses(h textproto.MIMEHeader, field string) []provider.Address {
+	v := strings.Join(h.Values(field), ", ")
+	if strings.TrimSpace(v) == "" {
+		return nil
+	}
+	p := mail.AddressParser{WordDecoder: &mime.WordDecoder{CharsetReader: charset.Reader}}
+	if l, err := p.ParseList(v); err == nil {
+		out := make([]provider.Address, 0, len(l))
+		for _, a := range l {
+			out = append(out, provider.Address{Name: strings.TrimSpace(a.Name), Email: a.Address})
+		}
+		return out
+	}
+	var out []provider.Address
+	at := 0
+	for _, loc := range looseAddress.FindAllStringIndex(v, -1) {
+		name := strings.Trim(decodeHeaderWords(v[at:loc[0]]), " \t<>,;\"\\")
+		out = append(out, provider.Address{Name: name, Email: v[loc[0]:loc[1]]})
+		at = loc[1]
+	}
+	return out
 }
 
 func parseHeader(raw []byte) textproto.MIMEHeader {
