@@ -472,7 +472,7 @@ func (s *Service) oauthCallback(w http.ResponseWriter, r *http.Request, flowKind
 		name = "Microsoft"
 	}
 	fail := func(returnTo, msg string) {
-		http.Redirect(w, r, withQuery(returnTo, "mailboxError", msg), http.StatusFound)
+		http.Redirect(w, r, withQuery(returnTo, "mailboxError", httpx.Localize(r, msg)), http.StatusFound)
 	}
 	state := q.Get("state")
 	if state == "" {
@@ -859,13 +859,14 @@ func (s *Service) hDeviceStatus(w http.ResponseWriter, r *http.Request) error {
 		}
 	case "complete":
 		if m, err := s.loadMailbox(r.Context(), s.d.Store.R, p.UserID, f.mailboxID); err == nil {
-			api := m.api()
+			api := s.localMailbox(r.Context(), p.UserID, m.api())
 			out.Mailbox = &api
 		}
 	case "expired", "error":
 	default:
 		out.Status = "error"
 	}
+	out.Message = httpx.Localize(r, out.Message)
 	return httpx.OK(w, out)
 }
 

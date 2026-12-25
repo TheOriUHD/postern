@@ -11,6 +11,7 @@ import (
 
 	hubcore "postern/hub/internal/core"
 	"postern/hub/internal/httpx"
+	"postern/hub/internal/i18n"
 	"postern/hub/internal/ids"
 	"postern/hub/internal/mail/mailapi"
 	"postern/hub/internal/provider"
@@ -241,7 +242,7 @@ func (s *Service) recoverOutbox(ctx context.Context) error {
 				r.Status = statusScheduled
 			} else {
 				r.Status = statusFailed
-				r.Error = "Sending was interrupted and the message may already have been delivered. Check your Sent folder before sending it again."
+				r.Error = i18n.Translate(s.userLang(ctx, r.UserID), "Sending was interrupted and the message may already have been delivered. Check your Sent folder before sending it again.")
 				if _, err := tx.Exec(`UPDATE compose_outbox SET status = 'failed', error = ?, submit_started_at = NULL, updated_at = ? WHERE id = ?`,
 					r.Error, store.FormatTime(now), r.ID); err != nil {
 					return err
@@ -498,6 +499,8 @@ func (s *Service) classify(err error, attempts int) (retry bool, after time.Dura
 
 func (s *Service) finishFailure(ctx context.Context, item *outboxRow, cause error) {
 	retry, after, msg := s.classify(cause, item.Attempts)
+	// Stored as the user reads it: the apps show item.Error as it is.
+	msg = i18n.Translate(s.userLang(ctx, item.UserID), msg)
 	now := s.clock.Now()
 	var next time.Time
 	err := s.d.Store.Tx(ctx, func(tx *store.Tx) error {
@@ -545,4 +548,10 @@ func (s *Service) notifyFailure(ctx context.Context, item *outboxRow, msg string
 		Snippet:   msg,
 		At:        s.clock.Now(),
 	})
+}
+
+// userLang is the language of text stored for a user (outbox errors).
+func (s *Service) userLang(ctx context.Context, userID string) i18n.Lang {
+	l, _ := i18n.ForUser(ctx, s.d.Settings, s.d.Store.R, userID, i18n.Device{})
+	return l.Lang
 }

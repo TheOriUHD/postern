@@ -103,7 +103,12 @@ func TestTranslate(t *testing.T) {
 func TestCatalogArgs(t *testing.T) {
 	for lang, cat := range catalogs {
 		for en, tr := range cat {
-			if strings.Count(en, "%s") != strings.Count(tr, "%s") || strings.Count(tr, "%") != strings.Count(tr, "%s") {
+			// Same arguments, unless the translation drops some ("%[1]s", or none).
+			want, got := len(verbRe.FindAllString(en, -1)), len(verbRe.FindAllString(tr, -1))
+			if got != want && got != 0 && !strings.Contains(tr, "%[") {
+				t.Errorf("%s: %q → %q: arguments differ", lang, en, tr)
+			}
+			if got > want || strings.Count(tr, "%") != got {
 				t.Errorf("%s: %q → %q: arguments differ", lang, en, tr)
 			}
 			if strings.TrimSpace(tr) == "" {

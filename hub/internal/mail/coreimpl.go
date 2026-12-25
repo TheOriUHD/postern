@@ -262,6 +262,7 @@ func (s *Service) SearchThreads(ctx context.Context, userID, q string, mailboxID
 // serve the mail plane; control-plane routes are proxied to the Hub by
 // clientmode (DIRECT-MODE.md §3).
 func (s *Service) routes(srv *api.Server) {
+	srv.SetLanguage(s.requestLanguage)
 	a, adm, pub := api.Authed, api.Admin, api.Public
 	h := func(pattern string, access api.Access, fn httpx.HandlerFunc) {
 		srv.Handle(pattern, access, s.webActivity(fn))
@@ -398,7 +399,7 @@ func (s *Service) hSyncHealth(w http.ResponseWriter, r *http.Request) error {
 	owners := map[string]string{}
 	now := s.nowUTC()
 	for _, m := range rows {
-		h := SyncHealth{Mailbox: m.api(), LastError: m.LastError, LastErrorAt: m.LastErrorAt}
+		h := SyncHealth{Mailbox: s.localMailbox(r.Context(), httpx.MustPrincipal(r).UserID, m.api()), LastError: m.LastError, LastErrorAt: m.LastErrorAt}
 		_ = s.d.Store.R.QueryRowContext(ctx, `SELECT COUNT(*) FROM mail_messages WHERE mailbox_id = ?`, m.ID).Scan(&h.MessageCount)
 		if _, ok := owners[m.UserID]; !ok {
 			var e string

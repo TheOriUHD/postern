@@ -17,6 +17,7 @@ package i18n
 import (
 	"fmt"
 	"regexp"
+	"sort"
 	"strings"
 	"sync"
 
@@ -162,21 +163,46 @@ func Translate(l Lang, s string) string {
 		if m == nil {
 			continue
 		}
+		// A translation without arguments leaves out the English detail.
+		if !strings.Contains(p.target, "%") {
+			return p.target
+		}
 		args := make([]any, len(m)-1)
 		for i, a := range m[1:] {
 			if tr, ok := cat[a]; ok {
 				a = tr
+			} else if p.nested {
+				a = Translate(l, a)
 			}
 			args[i] = a
 		}
 		return fmt.Sprintf(p.target, args...)
 	}
+	// "steps.0.to: Add at least one recipient": the rule editor's field path
+	// means nothing in a translated sentence.
+	if m := fieldPathRe.FindStringSubmatch(s); m != nil {
+		if tr := Translate(l, m[1]); tr != m[1] {
+			return tr
+		}
+	}
 	return s
 }
+
+var (
+	// verbRe finds the arguments of a catalog entry.
+	verbRe      = regexp.MustCompile(`%(?:\[\d+\])?[sdqv]`)
+	fieldPathRe = regexp.MustCompile(`(?s)^(?:(?:steps|conditions|exceptions)(?:\.[A-Za-z0-9_]+)*|match|mode): (.+)$`)
+)
+
+// nestedArgs lists entries whose argument is another message (never user
+// content), translated too.
+var nestedArgs = map[string]bool{"Invalid query: %s": true, "Invalid query: %v": true, "Invalid search: %v": true}
 
 type pattern struct {
 	re     *regexp.Regexp
 	target string
+	lit    int  // length of the fixed text
+	nested bool // the arguments are messages of the Hub themselves
 }
 
 var (
@@ -184,8 +210,9 @@ var (
 	patCache = map[Lang][]pattern{}
 )
 
-// patternsFor compiles the catalog entries with %s arguments into regular
-// expressions, longest first so the most specific entry wins.
+// patternsFor compiles the catalog entries with arguments (%s, %d, %q, %v)
+// into regular expressions, most fixed text first so the most specific entry
+// wins. Translate passes every argument as a string.
 func patternsFor(l Lang) []pattern {
 	patMu.Lock()
 	defer patMu.Unlock()
@@ -194,20 +221,30 @@ func patternsFor(l Lang) []pattern {
 	}
 	var ps []pattern
 	for en, tr := range catalogs[l] {
-		if !strings.Contains(en, "%s") {
+		verbs := verbRe.FindAllString(en, -1)
+		if len(verbs) == 0 {
 			continue
 		}
-		parts := strings.Split(en, "%s")
 		var b strings.Builder
-		b.WriteString("^")
-		for i, part := range parts {
+		b.WriteString("(?s)^")
+		lit := 0
+		for i, part := range verbRe.Split(en, -1) {
 			if i > 0 {
-				b.WriteString("(.+?)")
+				switch verbs[i-1][len(verbs[i-1])-1] {
+				case 'd':
+					b.WriteString(`(-?\d+)`)
+				case 'q':
+					b.WriteString(`"(.*?)"`)
+				default:
+					b.WriteString("(.+?)")
+				}
 			}
+			lit += len(part)
 			b.WriteString(regexp.QuoteMeta(part))
 		}
 		b.WriteString("$")
-		ps = append(ps, pattern{re: regexp.MustCompile("(?s)" + b.String()), target: tr})
+		target := verbRe.ReplaceAllStringFunc(tr, func(v string) string { return v[:len(v)-1] + "s" })
+		ps = append(ps, pattern{re: regexp.MustCompile(b.String()), target: target, lit: lit, nested: nestedArgs[en]})
 	}
 	// Longer literal text first: "Snoozed conversation" before "Snoozed: %s".
 	sortPatterns(ps)
@@ -216,10 +253,10 @@ func patternsFor(l Lang) []pattern {
 }
 
 func sortPatterns(ps []pattern) {
-	lit := func(p pattern) int { return len(p.re.String()) }
-	for i := 1; i < len(ps); i++ {
-		for j := i; j > 0 && lit(ps[j]) > lit(ps[j-1]); j-- {
-			ps[j], ps[j-1] = ps[j-1], ps[j]
+	sort.Slice(ps, func(i, j int) bool {
+		if ps[i].lit != ps[j].lit {
+			return ps[i].lit > ps[j].lit
 		}
-	}
+		return ps[i].re.String() < ps[j].re.String()
+	})
 }

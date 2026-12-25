@@ -21,6 +21,7 @@ import (
 
 	"postern/hub/internal/config"
 	"postern/hub/internal/core"
+	"postern/hub/internal/i18n"
 )
 
 // HandlerFunc is an HTTP handler that may return an error. Returned errors
@@ -194,9 +195,46 @@ func WriteError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err er
 	}
 	var body errorBody
 	body.Error.Code = e.Code
-	body.Error.Message = e.Message
+	body.Error.Message = Localize(r, e.Message)
 	body.Error.Details = e.Details
 	WriteJSON(w, e.Status, body)
+}
+
+type languageKey struct{}
+
+// WithLanguage returns ctx carrying the language of the signed-in user.
+// resolve runs only when something has to be translated.
+func WithLanguage(ctx context.Context, resolve func() i18n.Lang) context.Context {
+	return context.WithValue(ctx, languageKey{}, resolve)
+}
+
+// LanguageFrom is the language of the request ctx belongs to, if known.
+func LanguageFrom(ctx context.Context) (i18n.Lang, bool) {
+	if fn, ok := ctx.Value(languageKey{}).(func() i18n.Lang); ok {
+		return fn(), true
+	}
+	return i18n.EN, false
+}
+
+// Language is the language of text the Hub writes in the answer to r: the
+// account's setting (WithLanguage), else the request's Accept-Language.
+func Language(r *http.Request) i18n.Lang {
+	if r == nil {
+		return i18n.EN
+	}
+	if l, ok := LanguageFrom(r.Context()); ok {
+		return l
+	}
+	return i18n.ParseAcceptLanguage(r.Header.Get("Accept-Language")).Lang
+}
+
+// Localize puts English text the Hub wrote (never a code or a value clients
+// parse) into the language of r.
+func Localize(r *http.Request, s string) string {
+	if s == "" {
+		return s
+	}
+	return i18n.Translate(Language(r), s)
 }
 
 // MaxJSONBody is the default request body limit for JSON endpoints.

@@ -39,6 +39,13 @@ func (s *Service) hCommands(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	for i := range res {
+		if res[i].Error != nil {
+			e := *res[i].Error
+			e.Message = httpx.Localize(r, e.Message)
+			res[i].Error = &e
+		}
+	}
 	out := map[string]any{"results": res}
 	// Where the change feed stands now that the batch is committed: a client
 	// keeps its optimistic state until its cursor got there (and not merely

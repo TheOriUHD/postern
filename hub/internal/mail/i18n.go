@@ -2,7 +2,10 @@ package mail
 
 import (
 	"context"
+	"net/http"
 
+	"postern/hub/internal/core"
+	"postern/hub/internal/httpx"
 	"postern/hub/internal/i18n"
 	"postern/hub/internal/mail/mailapi"
 )
@@ -33,4 +36,34 @@ func (s *Service) warnLang(ctx context.Context, env *mbxEnv) i18n.Lang {
 		env.lang, env.langLoaded = s.userLang(ctx, env.mbx.UserID), true
 	}
 	return env.lang
+}
+
+// requestLanguage is the language of a signed-in user's request: the
+// account's setting, else the Accept-Language of the device asking.
+func (s *Service) requestLanguage(r *http.Request, p *core.Principal) i18n.Lang {
+	l, _ := i18n.ForUser(r.Context(), s.d.Settings, s.d.Store.R, p.UserID, i18n.FromRequest(r))
+	return l.Lang
+}
+
+// localMailbox puts Mailbox.statusMessage (stored in English, syncerror.go)
+// into the language of the request ctx belongs to, else the user's.
+func (s *Service) localMailbox(ctx context.Context, userID string, m Mailbox) Mailbox {
+	if m.StatusMessage == "" {
+		return m
+	}
+	lang, ok := httpx.LanguageFrom(ctx)
+	if !ok {
+		lang = s.userLang(ctx, userID)
+	}
+	m.StatusMessage = i18n.Translate(lang, m.StatusMessage)
+	return m
+}
+
+// emittedMailbox is localMailbox for the change feed, which all of the
+// user's devices share: always the user's language, not one request's.
+func (s *Service) emittedMailbox(ctx context.Context, userID string, m Mailbox) Mailbox {
+	if m.StatusMessage != "" {
+		m.StatusMessage = i18n.Translate(s.userLang(ctx, userID), m.StatusMessage)
+	}
+	return m
 }

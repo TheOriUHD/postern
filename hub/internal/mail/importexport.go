@@ -182,7 +182,7 @@ func (s *Service) hCreateImport(w http.ResponseWriter, r *http.Request) error {
 		s.imports.jobs = map[string]*importJob{}
 	}
 	s.imports.jobs[j.job.ID] = j
-	httpx.WriteJSON(w, http.StatusCreated, j.snapshot())
+	httpx.WriteJSON(w, http.StatusCreated, localImport(r, j.snapshot()))
 	return nil
 }
 
@@ -192,7 +192,7 @@ func (s *Service) hGetImport(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	return httpx.OK(w, j.snapshot())
+	return httpx.OK(w, localImport(r, j.snapshot()))
 }
 
 // spoolChunk seals data as chunk n of the job.
@@ -357,7 +357,7 @@ func (s *Service) hDeleteImport(w http.ResponseWriter, r *http.Request) error {
 	out := j.job
 	j.mu.Unlock()
 	_ = os.RemoveAll(s.importDir(j.userID, out.ID))
-	return httpx.OK(w, out)
+	return httpx.OK(w, localImport(r, out))
 }
 
 // importMessage is one message to store.
@@ -865,4 +865,10 @@ func scanLinesKeepEmpty(data []byte, atEOF bool) (int, []byte, error) {
 		return len(data), data, nil
 	}
 	return 0, nil, nil
+}
+
+// localImport puts a job's error text into the language of r.
+func localImport(r *http.Request, j ImportJob) ImportJob {
+	j.Error = httpx.Localize(r, j.Error)
+	return j
 }

@@ -73,7 +73,7 @@ export function errorText(e: unknown): string {
     }
     if (e.code === "reauth_required" && e.details?.password) return t("Incorrect password.");
     // Sign-in answers 401 with this; elsewhere a 401 means the session ended.
-    if (e.code === "unauthorized" && e.status === 401 && !/password/i.test(e.message)) return t("You're signed out. Sign in again.");
+    if (e.code === "unauthorized" && e.status === 401 && !/passwor[dt]/i.test(e.message)) return t("You're signed out. Sign in again.");
     return codeText(e.code) ?? e.message;
   }
   if (e instanceof Error && e.message) return e.message;

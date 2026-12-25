@@ -142,6 +142,8 @@ func (s *Service) hDiscover(w http.ResponseWriter, r *http.Request) error {
 	if out.Provider == string(provider.KindGmail) && !googleOK && len(out.AuthMethods) == 0 {
 		out.Help = "Gmail sign-in needs a Google OAuth client configured by the Hub admin (and an HTTPS address). You can use an app password with IMAP instead."
 	}
+	out.Help = httpx.Localize(r, out.Help)
+	out.ProviderLabel = httpx.Localize(r, out.ProviderLabel)
 	return httpx.OK(w, out)
 }
 
@@ -333,7 +335,7 @@ func (s *Service) hAddMailbox(w http.ResponseWriter, r *http.Request) error {
 			if err != nil {
 				return err
 			}
-			return httpx.OK(w, m.api())
+			return httpx.OK(w, s.localMailbox(ctx, p.UserID, m.api()))
 		}
 	}
 	nm := newMailbox{ID: req.ID, IdentityID: req.IdentityID, Email: email, DisplayName: req.DisplayName, Color: req.Color}
@@ -389,7 +391,7 @@ func (s *Service) hAddMailbox(w http.ResponseWriter, r *http.Request) error {
 	}
 	s.kickContactSync(m.ID) // look for its address book (provcontacts.go)
 	s.securityEvent(ctx, r, p.UserID, "mailbox_added", email)
-	return httpx.OK(w, m.api())
+	return httpx.OK(w, s.localMailbox(r.Context(), p.UserID, m.api()))
 }
 
 func (s *Service) hListMailboxes(w http.ResponseWriter, r *http.Request) error {
@@ -414,7 +416,7 @@ func (s *Service) mailboxesAPI(ctx context.Context, userID string) ([]Mailbox, e
 	}
 	out := make([]Mailbox, 0, len(rows))
 	for _, m := range rows {
-		out = append(out, m.api())
+		out = append(out, s.localMailbox(ctx, userID, m.api()))
 	}
 	return out, nil
 }
@@ -468,7 +470,7 @@ func (s *Service) hPatchMailbox(w http.ResponseWriter, r *http.Request) error {
 			return err
 		}
 		out = m.api()
-		return s.d.Changes.Upsert(tx, p.UserID, entMailbox, id, out)
+		return s.d.Changes.Upsert(tx, p.UserID, entMailbox, id, s.emittedMailbox(r.Context(), p.UserID, out))
 	})
 	if err != nil {
 		return err
@@ -476,7 +478,7 @@ func (s *Service) hPatchMailbox(w http.ResponseWriter, r *http.Request) error {
 	if wake {
 		s.getWorker(id, p.UserID).wake()
 	}
-	return httpx.OK(w, out)
+	return httpx.OK(w, s.localMailbox(r.Context(), p.UserID, out))
 }
 
 func (s *Service) hDeleteMailbox(w http.ResponseWriter, r *http.Request) error {
@@ -692,7 +694,7 @@ func (s *Service) hUpdateCredentials(w http.ResponseWriter, r *http.Request) err
 	if err != nil {
 		return err
 	}
-	return httpx.OK(w, m.api())
+	return httpx.OK(w, s.localMailbox(r.Context(), p.UserID, m.api()))
 }
 
 // saveCredentials stores new credentials, resets the auth state and wakes the worker.
@@ -836,7 +838,7 @@ func (s *Service) addOAuthMailboxFromDevice(w http.ResponseWriter, r *http.Reque
 	if err != nil {
 		return err
 	}
-	return httpx.OK(w, m.api())
+	return httpx.OK(w, s.localMailbox(r.Context(), p.UserID, m.api()))
 }
 
 // validSound reports a protocol MailboxSound.

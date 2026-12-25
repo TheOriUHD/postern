@@ -21,6 +21,7 @@ import (
 	"postern/hub/internal/config"
 	"postern/hub/internal/core"
 	"postern/hub/internal/httpx"
+	"postern/hub/internal/i18n"
 )
 
 // Access controls who may call a route.
@@ -55,6 +56,17 @@ type Server struct {
 	// gates run after authentication and may refuse a request (hosted
 	// mode: routes managed by Postern+, read-only plans).
 	gates []func(*http.Request) error
+	// language resolves a signed-in user's language (SetLanguage).
+	language func(*http.Request, *core.Principal) i18n.Lang
+}
+
+// SetLanguage sets how the language of a signed-in user's requests is found
+// (error messages and other text the Hub writes). Without it, and for
+// anonymous requests, the Accept-Language header decides.
+func (s *Server) SetLanguage(fn func(*http.Request, *core.Principal) i18n.Lang) {
+	s.mu.Lock()
+	s.language = fn
+	s.mu.Unlock()
 }
 
 // AddGate registers a check that runs for every request after
@@ -243,6 +255,13 @@ func (s *Server) authenticate(next http.Handler) http.Handler {
 			}
 			if p != nil {
 				r = r.WithContext(httpx.WithPrincipal(r.Context(), p))
+				s.mu.Lock()
+				lang := s.language
+				s.mu.Unlock()
+				if lang != nil {
+					req := r
+					r = r.WithContext(httpx.WithLanguage(r.Context(), sync.OnceValue(func() i18n.Lang { return lang(req, p) })))
+				}
 			}
 		}
 		next.ServeHTTP(w, r)

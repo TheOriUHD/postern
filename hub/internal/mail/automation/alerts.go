@@ -601,12 +601,12 @@ func (s *Service) handleTestChannel(w http.ResponseWriter, r *http.Request) erro
 		return httpx.Internal(err)
 	}
 	if why := c.incomplete(in.Channel); why != "" {
-		return httpx.OK(w, map[string]any{"ok": false, "error": why})
+		return httpx.OK(w, map[string]any{"ok": false, "error": httpx.Localize(r, why)})
 	}
 	err = s.sendToChannel(r.Context(), p.UserID, c, in.Channel, channelPayload{Title: "Postern test",
 		Message: "This channel works. Alerts about your rules will arrive here.", Level: "info"})
 	if err != nil {
-		return httpx.OK(w, map[string]any{"ok": false, "error": testError(err)})
+		return httpx.OK(w, map[string]any{"ok": false, "error": httpx.Localize(r, testError(err))})
 	}
 	return httpx.OK(w, map[string]any{"ok": true})
 }

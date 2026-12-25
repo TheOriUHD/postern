@@ -326,7 +326,7 @@ func (s *Service) emitMailbox(ctx context.Context, tx *store.Tx, userID, id stri
 	if err != nil {
 		return err
 	}
-	return s.d.Changes.Upsert(tx, userID, entMailbox, id, m.api())
+	return s.d.Changes.Upsert(tx, userID, entMailbox, id, s.emittedMailbox(ctx, userID, m.api()))
 }
 
 // ─── folders ───
