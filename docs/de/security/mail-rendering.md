@@ -147,8 +147,8 @@ Mit **Von bekannten Personen laden** laden Bilder für:
   hat dir mindestens 3 E-Mails über mindestens 72 Stunden gesendet, weniger als die Hälfte
   davon im Spam.
 
-Von selbst nie laden sie bei E-Mails im Spam, bei E-Mails mit einer Warnung wegen gefälschten
-Absenders, ähnlich aussehender Domain oder fehlgeschlagener Authentifizierung und bei
+Von selbst nie laden sie bei E-Mails im Spam, bei E-Mails, die als **Verdächtig**
+oder **Möglicher Betrug** markiert sind, und bei
 unbekannten Personen auf öffentlichen Mail-Diensten wie gmail.com.
 
 Werden Bilder zurückgehalten, zeigt die E-Mail „Bilder sind ausgeblendet, damit der Absender

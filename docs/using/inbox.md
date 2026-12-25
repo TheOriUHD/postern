@@ -346,7 +346,7 @@ images load. Choose the rule in **Settings → Reading & sending → Pictures in
 Under **Load from people I know**, an established sender is a company domain whose mail your
 provider verified (DMARC, or a DKIM signature of that domain) and that has sent you at least 3
 messages over at least 3 days, fewer than half of them in Spam. Images never load by themselves
-for mail in Spam, mail with a forged-sender or lookalike-domain warning, or unknown people on
+for mail in Spam, mail marked **Suspicious** or **Possible scam**, or unknown people on
 public mail services such as gmail.com. Images in mail you sent always load.
 
 When images are held back, the message shows **Images are hidden so the sender can't see when

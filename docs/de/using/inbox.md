@@ -375,8 +375,8 @@ entscheidet pro Nachricht, ob die übrigen externen Bilder geladen werden. Wähl
 Bei **Von bekannten Personen laden** ist ein etablierter Absender eine Firmendomain, deren Mail
 dein Anbieter verifiziert hat (DMARC oder eine DKIM-Signatur dieser Domain) und die dir
 mindestens 3 Nachrichten über mindestens 3 Tage gesendet hat, weniger als die Hälfte davon in
-Spam. Bilder werden nie von selbst geladen bei Mail in Spam, bei Mail mit einer Warnung wegen
-gefälschten Absenders oder ähnlich aussehender Domain und bei unbekannten Personen auf
+Spam. Bilder werden nie von selbst geladen bei Mail in Spam, bei Mail, die als
+**Verdächtig** oder **Möglicher Betrug** markiert ist, und bei unbekannten Personen auf
 öffentlichen Maildiensten wie gmail.com. Bilder in Mail, die du gesendet hast, werden immer
 geladen.
 
