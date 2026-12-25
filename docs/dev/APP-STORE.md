@@ -9,7 +9,7 @@ Mac App Store build is the next one: [Mac](#mac) at the end.
 | What | Where |
 |---|---|
 | Version 0.9.3, build 1, the same in the app, the notification service and the watch app and its widgets | `apps/mobile/app.json` (`version`; the plugins pass it on; `apps/mobile/ios` is generated from it), `apps/watch/project.yml` |
-| iPhone screenshots, 6.9" (1320×2868) and 6.3" (1206×2622); iPad 13" (2064×2752) | `apps/ios/store/` |
+| iPhone screenshots, 6.9" (1320×2868) and 6.3" (1206×2622); iPad 13" landscape (2752×2064); iPhone Duo | `apps/ios/store/`, see [Store media](#store-media) |
 | Apple Watch screenshots, Ultra 3 49 mm (422×514) and 41 mm (352×430), made-up people only | `apps/mobile/store/watch/`, from `apps/watch/scripts/screenshots.sh` against `STORE=1 dev-hub.sh` (`SEARCH=Friday`) |
 | Privacy manifest: no tracking, no collected data, reasons for UserDefaults, file timestamps, boot time | `apps/mobile/ios/Postern/PrivacyInfo.xcprivacy` (generated) |
 | Usage texts: camera (pairing QR), photos (attachments), contacts (photos, stay on the device), Face ID (App Lock), local network (the Hub) | `apps/mobile/app.json` |
@@ -147,11 +147,29 @@ asks the other device at once, the Reconnecting pill sits in the navigation bar.
 (build 202612101352) is uploaded but not submitted: 0.9.4 is still Waiting for Review, and only
 one macOS version can be in flight. Submit 0.9.5 once 0.9.4 is through (or if it is rejected again).
 
-Screenshots with headlines for Mac, iPhone and iPad come from `scripts/store-frames.py`, from
-the raw shots in `apps/mac/store/raw/` (`apps/mac/scripts/ui-test.sh StoreShots`, drives the
-screen) and `apps/ios/store/raw/` (the built-in demo of the native app). Watch screenshots stay unframed. The framed iPhone and
-iPad shots are in App Store Connect's Asset Library, not placed and not submitted: a live
-version's screenshots are locked, so they go in with the next iOS version. 
+**2026-12-25: Mac 0.11.1 submitted** (build 202612251558, automatic release) with five new
+screenshots; the 0.10.0 submission was cancelled. The iPhone and iPad search and header artwork
+was submitted the same day on its own. Once it is approved: live iOS version → Header and Search
+Results → Browse Assets → Save. The new iPhone, iPad and Duo screenshots wait for the next iOS
+version, because a live version's screenshots are locked.
+
+## Store media
+
+1. Raw shots, from debug builds with made-up mail and without taking the screen:
+   `scripts/store-shots/mac.sh` → `apps/mac/store/raw/`, `scripts/store-shots/ios.sh` →
+   `apps/ios/store/raw/`.
+2. `scripts/store-frames.py` puts headlines around them and writes `apps/mac/store/`,
+   `apps/ios/store/<set>/` and `apps/ios/store/creative/`. The wording is at the top of the file.
+3. Look at every edge at full size before uploading. Watch screenshots stay unframed.
+
+| Artwork (iPhone and iPad only) | Size | Keep text inside |
+|---|---|---|
+| `creative/search-result.png`, shown in search | 3840×2560 | 2168×1030 at (836, 765) |
+| `creative/header.png`, top of the product page | 3840×1646 | 1646×661 at (1097, 493) |
+
+The Mac has no such slot: search shows its first screenshots, so those have to work alone.
+
+## Mac review notes
 
 Review notes for the Mac version:
 

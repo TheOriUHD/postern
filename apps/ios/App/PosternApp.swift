@@ -46,6 +46,9 @@ struct PosternApp: App {
                 .task {
                     AppLock.shared.show()
                     AppLock.shared.unlock()
+                    #if DEBUG
+                    if await DevShots.startDemo(session) { return }
+                    #endif
                     await SessionStarter.start(session)
                 }
                 .onChange(of: scenePhase) { _, phase in

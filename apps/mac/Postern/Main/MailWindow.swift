@@ -67,7 +67,8 @@ struct MailWindowRoot: View {
 #if DEBUG
 /// Development only: POSTERN_DEV_WINDOW=1280x800 gives the mail window that size in points, at
 /// the top left of the screen, and POSTERN_DEV_APPEARANCE=light|dark the app that appearance
-/// whatever the system uses (the App Store screenshots, PosternUITests/StoreShots).
+/// whatever the system uses (the App Store screenshots). POSTERN_DEV_ACTIVE=1 draws the windows as
+/// active while the app stays in the background, so screenshots don't take over the screen.
 private struct DevWindowSize: NSViewRepresentable {
     final class Sizer: NSView {
         override func viewDidMoveToWindow() {
@@ -76,6 +77,7 @@ private struct DevWindowSize: NSViewRepresentable {
                 NSApp.appearance = NSAppearance(named: look == "dark" ? .darkAqua : .aqua)
             }
             let parts = (ProcessInfo.processInfo.environment["POSTERN_DEV_WINDOW"] ?? "").split(separator: "x").compactMap { Double($0) }
+            if ProcessInfo.processInfo.environment["POSTERN_DEV_ACTIVE"] != nil { Self.drawAsActive(window) }
             guard parts.count == 2, window != nil else { return }
             // After SwiftUI has placed the window.
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
@@ -87,6 +89,37 @@ private struct DevWindowSize: NSViewRepresentable {
     }
     func makeNSView(context: Context) -> Sizer { Sizer() }
     func updateNSView(_ view: Sizer, context: Context) {}
+}
+
+extension DevWindowSize.Sizer {
+    private static var patched = false
+
+    private static func tables(in view: NSView?) -> [NSTableView] {
+        guard let view else { return [] }
+        return (view as? NSTableView).map { [$0] } ?? view.subviews.flatMap { tables(in: $0) }
+    }
+
+    static func drawAsActive(_ window: NSWindow?) {
+        if !patched {
+            patched = true
+            let yes: @convention(block) (AnyObject) -> Bool = { _ in true }
+            for name in ["isKeyWindow", "isMainWindow", "hasKeyAppearance", "hasMainAppearance", "_hasKeyAppearance", "_hasMainAppearance",
+                         "_hasActiveAppearance", "_hasActiveControls", "_hasActiveAppearanceIgnoringKeyFocus"] {
+                if let m = class_getInstanceMethod(NSWindow.self, NSSelectorFromString(name)) { method_setImplementation(m, imp_implementationWithBlock(yes)) }
+            }
+            if let m = class_getInstanceMethod(NSApplication.self, #selector(getter: NSApplication.isActive)) { method_setImplementation(m, imp_implementationWithBlock(yes)) }
+        }
+        guard let window else { return }
+        window.ignoresMouseEvents = true // no hover from wherever the pointer happens to be
+        for delay in [0.5, 2.0, 4.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                if let list = tables(in: window.contentView).max(by: { $0.numberOfRows < $1.numberOfRows }) { window.makeFirstResponder(list) }
+                NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApp)
+                NotificationCenter.default.post(name: NSWindow.didBecomeMainNotification, object: window)
+                NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
+            }
+        }
+    }
 }
 #endif
 

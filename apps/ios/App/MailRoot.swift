@@ -148,6 +148,9 @@ private struct MailColumns: View {
                 relaying = false
             }
         }
+        #if DEBUG
+        .task { await DevShots.show(model, column: $compactColumn, columns: $columns, wide: width == .regular) }
+        #endif
         .modifier(SessionBridges(model: model) { compactColumn = .detail })
         .modifier(LinkHandling(model: model) { compactColumn = .detail })
         // A hardware keyboard: the menu bar and ⌘ overlay act on this window; j, k, e … as on the web.

@@ -264,19 +264,19 @@ struct ComposeView: View {
             if model.store.identities.count > 1 || model.smartFromHint != nil || !model.signatureChoices.isEmpty || model.offersSigning {
                 Divider().padding(.leading, 16)
                 FieldRow(label: "From:") {
-                    if model.store.identities.count > 1 || model.smartFromHint != nil {
-                        fromMenu
-                    } else {
-                        Text(model.identity?.label ?? "").foregroundStyle(.secondary)
+                    // A narrow reading pane has no room for all three: signing and signature go below.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) {
+                            sender
+                            Spacer(minLength: 8)
+                            senderOptions
+                        }
+                        VStack(alignment: .leading, spacing: 6) {
+                            sender
+                            HStack(spacing: 12) { senderOptions }
+                        }
                     }
-                    Spacer()
-                    if model.offersSigning {
-                        Toggle("Signed", isOn: $model.isSigned)
-                            .toggleStyle(.checkbox)
-                            .help("Digitally sign this message with your certificate")
-                            .accessibilityIdentifier("compose.signed")
-                    }
-                    if !model.signatureChoices.isEmpty { signatureMenu }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             if let hint = model.smartFromHint {
@@ -293,6 +293,25 @@ struct ComposeView: View {
             }
             Divider()
         }
+    }
+
+    @ViewBuilder private var sender: some View {
+        if model.store.identities.count > 1 || model.smartFromHint != nil {
+            fromMenu
+        } else {
+            Text(model.identity?.label ?? "").foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private var senderOptions: some View {
+        if model.offersSigning {
+            Toggle("Signed", isOn: $model.isSigned)
+                .toggleStyle(.checkbox)
+                .fixedSize()
+                .help("Digitally sign this message with your certificate")
+                .accessibilityIdentifier("compose.signed")
+        }
+        if !model.signatureChoices.isEmpty { signatureMenu }
     }
 
     private var fromMenu: some View {
@@ -326,7 +345,7 @@ struct ComposeView: View {
     /// Mail's Signature pop-up: None, or the signature of any of your addresses.
     private var signatureMenu: some View {
         HStack(spacing: 6) {
-            Text("Signature:").foregroundStyle(.secondary)
+            Text("Signature:").foregroundStyle(.secondary).fixedSize()
             Picker("Signature", selection: Binding(get: { model.signatureChoiceId ?? (model.signatureRemoved || model.signature == nil ? "" : "custom") },
                                                    set: { model.chooseSignature($0.isEmpty || $0 == "custom" ? nil : $0) })) {
                 Text("None").tag("")
