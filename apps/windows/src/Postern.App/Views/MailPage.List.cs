@@ -482,8 +482,11 @@ public sealed partial class MailPage
         }
         container.IsEnabled = true;
         container.ClearValue(Control.IsTabStopProperty);
-        container.ClearValue(FrameworkElement.MinHeightProperty);
+        // The column layout's rows are as low as a Windows details view's.
+        if (_columnsOn) container.MinHeight = 28;
+        else container.ClearValue(FrameworkElement.MinHeightProperty);
         if (container.ContentTemplateRoot is not FrameworkElement root) return;
+        if (root.FindName("Cells") is ColumnsPanel cells) cells.Layout = _columnLayout;
         Mark(root.FindName("SubjectText") as TextBlock, (item.Subject, 0));
         Mark(root.FindName("SnippetText") as TextBlock, (item.Snippet, 0));
         // Compact rows: subject, two spaces, snippet in one line (the snippet only with preview lines).

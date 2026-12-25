@@ -28,6 +28,7 @@ namespace Postern.Core.Json;
 [JsonSerializable(typeof(ThreadPage))]
 [JsonSerializable(typeof(ThreadDetail))]
 [JsonSerializable(typeof(Message))]
+[JsonSerializable(typeof(AiCheck))]
 [JsonSerializable(typeof(MessageBody))]
 [JsonSerializable(typeof(EmbeddedMessage))]
 [JsonSerializable(typeof(MessageHeaders))]

@@ -279,17 +279,22 @@ internal static class ReadingWidgets
     /// Opens a link clicked in a message. When the Hub marked it (the text shows another domain
     /// than the address), asks first: "The link text shows paypal.com but it opens evil.example."
     /// </summary>
-    public static async Task OpenLinkAsync(AppSession s, string uri, IReadOnlyDictionary<string, LinkInfo> links, XamlRoot? root, ElementTheme theme)
+    public static async Task OpenLinkAsync(AppSession s, string uri, IReadOnlyDictionary<string, LinkInfo> links, XamlRoot? root, ElementTheme theme, bool confirm = false)
     {
-        if (LinkSafety.Find(links, uri) is { Mismatch: { } shown } info && root is not null)
+        var found = LinkSafety.Find(links, uri);
+        var shown = found?.Mismatch;
+        // In a message that is probably fake every web link is asked about, naming the real host.
+        var host = found?.Host ?? (confirm ? LinkSafety.HostOf(uri) : null);
+        if ((shown is not null || confirm) && host is not null)
         {
-            var host = info.Host;
+            // Never a silent open: without a window to ask in, nothing happens.
+            if (root is null) return;
             var d = new ContentDialog
             {
                 XamlRoot = root,
                 RequestedTheme = theme,
                 Title = Loc.Get("MailLink_CheckTitle"),
-                Content = new TextBlock { Text = Loc.Format("MailLink_CheckBody", shown, host), TextWrapping = TextWrapping.Wrap },
+                Content = new TextBlock { Text = shown is not null ? Loc.Format("MailLink_CheckBody", shown, host) : Loc.Format("MailRisk_LinkBody", host), TextWrapping = TextWrapping.Wrap },
                 PrimaryButtonText = Loc.Format("MailLink_Open", host),
                 CloseButtonText = Loc.Get("MailLink_Cancel"),
                 DefaultButton = ContentDialogButton.Close,

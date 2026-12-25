@@ -51,6 +51,7 @@ public sealed partial class MailPage
     {
         if (!_readingInit) return;
         ApplyPaneMode(_s.Setting("readingPane", "right"));
+        ApplyColumnsPane();
         ApplySwipe(Postern.Core.Settings.ListSettings.From(_s.AccountSettings));
         if (_s.SettingBool("splitInbox", false) && !_splitsLoaded) _ = LoadSplitsAsync();
         UpdateSplitTabs();
@@ -92,6 +93,7 @@ public sealed partial class MailPage
                 Place(ReaderPane, 1, 2, 1, new Thickness(4, 0, 8, 8));
                 break;
         }
+        ApplyColumnsPane();
         UpdatePaneVisibility();
     }
 
@@ -132,6 +134,8 @@ public sealed partial class MailPage
     {
         if (_s.Api is not { } api || _detail is not { } d) return;
         var messages = ShownMessages(d).Where(m => !m.IsDraft).ToList();
+        // One message that is probably fake: no outside pictures anywhere on this page.
+        if (messages.Any(IsDangerous)) remote = "block";
         var bodies = await Task.WhenAll(messages.Select(async m =>
         {
             try
@@ -147,6 +151,9 @@ public sealed partial class MailPage
         if (ct.IsCancellationRequested || _detail != d) return;
         _links = LinkSafety.Index(string.Concat(bodies.Select(b => b?.Html)));
         ImagesShown = remote is null && bodies.Any(b => b?.RemoteContent == "blocked");
+        var risky = messages.Any(IsDangerous);
+        _confirmLinks = risky;
+        if (risky) ImagesShown = false;
         if (ImagesShown && _shownMessage is { } sm) BuildImagesBar(sm);
         string F(Address a) => string.IsNullOrWhiteSpace(a.Name) ? a.Email : $"{a.Name} <{a.Email}>";
         var parts = messages.Select((m, i) => new MailDocument.ConversationPart(

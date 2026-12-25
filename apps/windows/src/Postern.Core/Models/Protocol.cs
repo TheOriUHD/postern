@@ -294,6 +294,8 @@ public sealed record ThreadSummary
     public int? Color { get; init; }
     /// <summary>Due date of the flag, if one was set.</summary>
     public DateTimeOffset? FlagDueAt { get; init; }
+    /// <summary>The highest <see cref="Message.Risk"/> of the conversation's messages ("scamCheck"); see <see cref="RiskLevel"/>.</summary>
+    public string? Risk { get; init; }
     /// <summary>Bytes of all messages (of this message in message lists).</summary>
     public long? Size { get; init; }
     /// <summary>Message lists (unit=message, conversations off): the message this row stands for; <see cref="Id"/> is still the conversation.</summary>
@@ -302,6 +304,8 @@ public sealed record ThreadSummary
     public DateTimeOffset? SentAt { get; init; }
     public string? SentMessageId { get; init; }
     public string? SentSnippet { get; init; }
+    /// <summary>Who that message went to (To, else Cc and Bcc; max 5): the person of a row in Sent. Null from older Hubs.</summary>
+    public List<Address>? SentTo { get; init; }
 
     /// <summary>The row as <paramref name="view"/> lists it: Sent goes by the time and the words of the user's own message,
     /// not of a reply that came later. Unchanged in every other view, and for message rows.</summary>
@@ -334,6 +338,7 @@ public sealed record SecurityWarning
 {
     public const string FirstTimeSender = "first_time_sender";
     public const string Impersonation = "impersonation", ReplyToMismatch = "reply_to_mismatch";
+    public const string BrandImpersonation = "brand_impersonation", SuspiciousDomain = "suspicious_domain", SuspiciousLink = "suspicious_link";
     /// <summary>
     /// "display_name_spoof" | "lookalike_domain" | "link_mismatch" | "auth_failed" | "first_time_sender" |
     /// "impersonation" | "reply_to_mismatch". Newer Hubs may add kinds: any kind but first_time_sender is shown as a warning.
@@ -457,6 +462,27 @@ public sealed record ListUnsubscribe
     public bool OneClick { get; init; }
 }
 
+/// <summary>How likely a received message is fake (capability "scamCheck"). Absent = nothing found, or marked safe.</summary>
+public static class RiskLevel
+{
+    public const string Suspicious = "suspicious", Dangerous = "dangerous";
+}
+
+/// <summary>What an AI model thinks of a message ("aiScreening"). It only ever adds to the Hub's checks.</summary>
+public sealed record AiCheck
+{
+    /// <summary>"legit" | "suspicious" | "dangerous".</summary>
+    public string Verdict { get; init; } = "";
+    /// <summary>0 (genuine) to 100 (certainly fake).</summary>
+    public double Score { get; init; }
+    /// <summary>One sentence, in the account's language.</summary>
+    public string Reason { get; init; } = "";
+    public DateTimeOffset? CheckedAt { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsLegit => Verdict == "legit";
+}
+
 public sealed record Message
 {
     public string Id { get; init; } = "";
@@ -489,6 +515,13 @@ public sealed record Message
     /// </summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public IEnumerable<SecurityWarning> DangerWarnings => Warnings.Where(w => w.Kind != SecurityWarning.FirstTimeSender);
+    /// <summary>Received mail ("scamCheck"): <see cref="RiskLevel"/>, or null.</summary>
+    public string? Risk { get; init; }
+    /// <summary>The part of the sender's address that says who owns it ("evil.top" in "dhl.paket.evil.top").</summary>
+    public string? SenderDomain { get; init; }
+    public AiCheck? AiCheck { get; init; }
+    /// <summary>The user said this message is safe; <see cref="Risk"/> stays absent.</summary>
+    public bool? MarkedSafe { get; init; }
     public CalendarInvite? Invite { get; init; }
     /// <summary>"available" | "fetchable" | "unavailable".</summary>
     public string BodyState { get; init; } = "";

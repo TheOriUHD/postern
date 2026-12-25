@@ -383,6 +383,11 @@ public sealed partial class MailPage
         Add(Loc.Get(compact ? "MailPalette_DensityComfortable" : "MailPalette_DensityCompact"), "App", () => SetAccountSettingAsync("density", compact ? "comfortable" : "compact"));
         foreach (var (label, value) in new[] { (Loc.Get("MailPalette_PaneRight"), "right"), (Loc.Get("MailPalette_PaneBottom"), "bottom"), (Loc.Get("MailPalette_PaneOff"), "off") })
             if (_s.Setting("readingPane", "right") != value) Add(label, "App", () => SetAccountSettingAsync("readingPane", value));
+        if (HasColumns)
+        {
+            var columns = _ls.ListLayout == "columns";
+            Add(Loc.Get(columns ? "MailPalette_RowLayout" : "MailPalette_ColumnLayout"), "App", () => SetAccountSettingAsync("listLayout", columns ? "rows" : "columns"));
+        }
         Add(Loc.Get("MailPalette_CheckMail"), "App", CheckMailAsync, "F5");
         Add(Loc.Get("MailPalette_OpenHub"), "App", Do(OpenHub));
         if (HostWindow is MainWindow { CanLock: true } main) Add(Loc.Get("MailPalette_Lock"), "App", Do(() => main.LockNow()));

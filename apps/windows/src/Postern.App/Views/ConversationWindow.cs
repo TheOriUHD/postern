@@ -31,7 +31,7 @@ namespace Postern.App.Views;
 public sealed class ConversationWindow : Window
 {
     /// <summary>What a window shows, loaded with the given picture policy (null: the user's default, "load").</summary>
-    private sealed record Loaded(string Subject, List<MailDocument.ConversationPart> Parts, bool Blocked, string Html, MessageSignature? Signature = null, List<Attachment>? Attachments = null);
+    private sealed record Loaded(string Subject, List<MailDocument.ConversationPart> Parts, bool Blocked, string Html, MessageSignature? Signature = null, List<Attachment>? Attachments = null, Message? Risky = null);
 
     public static void Open(AppSession s, string threadId, bool print)
     {
@@ -69,6 +69,9 @@ public sealed class ConversationWindow : Window
     private readonly ScrollViewer _attachments = new() { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled, Margin = new Thickness(12, 0, 12, 8), Visibility = Visibility.Collapsed };
     private readonly Border _hover;
     private readonly TextBlock _hoverText;
+    /// <summary>A message here looks fake ("scamCheck"): said at the top, and its links ask first.</summary>
+    private readonly InfoBar _risk = new() { IsOpen = false, IsClosable = false, Margin = new Thickness(12, 0, 12, 8) };
+    private bool _confirmLinks;
     private readonly InfoBar _note = new() { IsOpen = false, IsClosable = true, Margin = new Thickness(12, 0, 12, 8) };
     private readonly Grid _root = new();
     private readonly TextBlock _title = new() { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
@@ -175,8 +178,11 @@ public sealed class ConversationWindow : Window
             await LoadAsync("load");
         };
         _images.ActionButton = show;
-        Grid.SetRow(_images, 1);
-        _root.Children.Add(_images);
+        var bars = new StackPanel();
+        bars.Children.Add(_risk);
+        bars.Children.Add(_images);
+        Grid.SetRow(bars, 1);
+        _root.Children.Add(bars);
         Grid.SetRow(_note, 2);
         _root.Children.Add(_note);
         AutomationProperties.SetAutomationId(_attachments, "ConversationAttachments");
@@ -261,12 +267,12 @@ public sealed class ConversationWindow : Window
                     return;
                 }
                 e.Cancel = true;
-                _ = ReadingWidgets.OpenLinkAsync(_s, e.Uri, _links, _root.XamlRoot, _root.ActualTheme);
+                _ = ReadingWidgets.OpenLinkAsync(_s, e.Uri, _links, _root.XamlRoot, _root.ActualTheme, _confirmLinks);
             };
             core.NewWindowRequested += (sender, e) =>
             {
                 e.Handled = true;
-                _ = ReadingWidgets.OpenLinkAsync(_s, e.Uri, _links, _root.XamlRoot, _root.ActualTheme);
+                _ = ReadingWidgets.OpenLinkAsync(_s, e.Uri, _links, _root.XamlRoot, _root.ActualTheme, _confirmLinks);
             };
             // The status bar is off; its text (the link under the pointer) shows in our own bubble.
             core.StatusBarTextChanged += (sender, _) => ReadingWidgets.ShowHover(_hover, _hoverText, sender.StatusBarText, _links);
@@ -361,7 +367,15 @@ public sealed class ConversationWindow : Window
             var subject = string.IsNullOrWhiteSpace(loaded.Subject) ? Loc.Get("Conversation_NoSubject") : loaded.Subject;
             _title.Text = subject;
             Title = Loc.Format("Conversation_WindowTitle", subject);
-            _images.IsOpen = remote is null && loaded.Blocked;
+            _confirmLinks = loaded.Risky?.Risk == RiskLevel.Dangerous;
+            _images.IsOpen = remote is null && loaded.Blocked && !_confirmLinks;
+            _risk.IsOpen = loaded.Risky is not null;
+            if (loaded.Risky is { } bad)
+            {
+                _risk.Severity = _confirmLinks ? InfoBarSeverity.Error : InfoBarSeverity.Warning;
+                _risk.Title = Loc.Get(_confirmLinks ? "MailRisk_TitleDangerous" : "MailRisk_TitleSuspicious");
+                _risk.Message = Loc.Get("MailRisk_SentFrom") + " " + bad.From.Email;
+            }
             _links = LinkSafety.Index(loaded.Html);
             ShowSignature(loaded.Signature);
             ShowAttachments(loaded.Attachments ?? []);
@@ -493,6 +507,8 @@ public sealed class ConversationWindow : Window
         var detail = await api.GetThreadAsync(threadId);
         var messages = detail.Messages.Where(m => !m.IsDraft).ToList();
         if (messages.Count == 0) messages = detail.Messages;
+        var risky = Riskiest(s, messages);
+        if (risky?.Risk == RiskLevel.Dangerous) remote = "block";
         var bodies = await Task.WhenAll(messages.Select(async m =>
         {
             try
@@ -506,8 +522,11 @@ public sealed class ConversationWindow : Window
             }
         }));
         var parts = messages.Select((m, i) => Part(m, bodies[i])).ToList();
-        return new Loaded(detail.Thread.Subject, parts, bodies.Any(b => b?.RemoteContent == "blocked"), string.Concat(bodies.Select(b => b?.Html)));
+        return new Loaded(detail.Thread.Subject, parts, bodies.Any(b => b?.RemoteContent == "blocked"), string.Concat(bodies.Select(b => b?.Html)), Risky: risky);
     }
+
+    private static Message? Riskiest(AppSession s, IEnumerable<Message> messages) => !s.Has("scamCheck") ? null
+        : messages.Where(m => m.Risk is not null).OrderByDescending(m => m.Risk == RiskLevel.Dangerous).FirstOrDefault();
 
     private static MailDocument.ConversationPart Part(Message m, MessageBody? body) => new(
         Format(m.From),
@@ -519,8 +538,10 @@ public sealed class ConversationWindow : Window
 
     private static async Task<Loaded> LoadMessageAsync(AppSession s, Message m, string? remote)
     {
+        var risky = Riskiest(s, [m]);
+        if (risky?.Risk == RiskLevel.Dangerous) remote = "block";
         var body = await s.Api!.GetMessageBodyAsync(m.Id, remote);
-        return new Loaded(m.Subject, [Part(m, body)], body.RemoteContent == "blocked", body.Html ?? "", body.Signature);
+        return new Loaded(m.Subject, [Part(m, body)], body.RemoteContent == "blocked", body.Html ?? "", body.Signature, Risky: risky);
     }
 
     private static async Task<Loaded> LoadAttachedAsync(AppSession s, Attachment a, string? remote)

@@ -23,10 +23,12 @@ public sealed class AiPage : SettingsPage
     private string _baseUrl = "";
     private string _apiKey = "";
     private bool _busy;
+    private ComboBox? _screening;
+    private bool _providerReady;
 
     public AiPage(SettingsContext ctx) : base(ctx)
     {
-        _page = NewPage(Loc.Get("Ai_Title"), Loc.Get("Ai_Description"));
+        _page = NewPage(Loc.Get("Ai_Title"), Loc.Get(ctx.Has("aiScreening") ? "Ai_DescriptionScreening" : "Ai_Description"));
         Hook(() => Ctx.SettingsChanged += OnSettings, () => Ctx.SettingsChanged -= OnSettings);
         if (Ctx.SettingsLoaded) Build();
         else _page.Body.Children.Add(SettingsUi.Spinner());
@@ -69,13 +71,27 @@ public sealed class AiPage : SettingsPage
         };
         service.Children.Add(_config.View);
         _config.Reload();
+
+        // Off by default; only with a provider the Hub can reach.
+        if (!Ctx.Has("aiScreening")) return;
+        var screening = SettingsUi.Section(_page.Body, null, id: "ai-section-screening");
+        _screening = _live.Choice([("off", Loc.Get("Ai_ScreeningOff")), ("rate", Loc.Get("Ai_ScreeningRate")), ("spam", Loc.Get("Ai_ScreeningSpam"))],
+            () => Ctx.A("aiScreening", "off"), v => _ = Ctx.SetAccountAsync("aiScreening", v), Loc.Get("Ai_Screening"), "ai-screening");
+        _screening.Width = 340;
+        // The config may already have arrived.
+        _screening.IsEnabled = _providerReady;
+        screening.Children.Add(SettingsUi.Card(Loc.Get("Ai_Screening"), Loc.Get("Ai_ScreeningDescription"), _screening, Glyphs.Sparkle, "ai-screening-card"));
     }
 
     private void Take(JsonObject c)
     {
-        _provider = RuleModel.Str(c, "provider") is { Length: > 0 } p ? p : "anthropic";
         _model = RuleModel.Str(c, "model");
         _baseUrl = RuleModel.Str(c, "baseUrl");
+        _provider = AiProviders.Choice(RuleModel.Str(c, "provider"), _baseUrl);
+        // OpenAI's address is implied by the choice and never shown.
+        if (_provider == AiProviders.OpenAi) _baseUrl = "";
+        _providerReady = Postern.Core.Api.PosternApiClient.AiConfigured(c);
+        if (_screening is not null) _screening.IsEnabled = _providerReady;
     }
 
     private UIElement Form(JsonObject cfg)
@@ -83,7 +99,7 @@ public sealed class AiPage : SettingsPage
         var hasKey = RuleModel.Bool(cfg, "hasKey", false);
         var sp = new StackPanel { Spacing = 4 };
 
-        var provider = SettingsUi.Choice([("anthropic", "Anthropic"), ("openai-compatible", Loc.Get("Ai_ProviderOpenAi"))], _provider, v => { }, Loc.Get("Ai_Provider"), "ai-provider", 240);
+        var provider = SettingsUi.Choice([(AiProviders.Anthropic, "Anthropic"), (AiProviders.OpenAi, "OpenAI"), (AiProviders.Other, Loc.Get("Ai_ProviderOther"))], _provider, v => { }, Loc.Get("Ai_Provider"), "ai-provider", 260);
 
         var modelDesc = SettingsUi.Caption("");
         var model = new TextBox { Text = _model, Width = 280, IsSpellCheckEnabled = false };
@@ -101,16 +117,16 @@ public sealed class AiPage : SettingsPage
 
         void Sync()
         {
-            modelDesc.Text = _provider == "anthropic"
+            modelDesc.Text = _provider == AiProviders.Anthropic
                 ? Loc.Get("Ai_ModelHintAnthropic")
                 : Loc.Get("Ai_ModelHintOther");
-            model.PlaceholderText = _provider == "anthropic" ? Loc.Get("Ai_ModelAutomatic") : "llama3.1";
-            urlCard.Visibility = _provider == "openai-compatible" ? Visibility.Visible : Visibility.Collapsed;
+            model.PlaceholderText = _provider == AiProviders.Anthropic ? Loc.Get("Ai_ModelAutomatic") : _provider == AiProviders.OpenAi ? "" : "llama3.1";
+            urlCard.Visibility = _provider == AiProviders.Other ? Visibility.Visible : Visibility.Collapsed;
         }
         provider.SelectionChanged += (s, e) =>
         {
             if (provider.SelectedIndex < 0) return;
-            _provider = provider.SelectedIndex == 0 ? "anthropic" : "openai-compatible";
+            _provider = provider.SelectedIndex switch { 0 => AiProviders.Anthropic, 1 => AiProviders.OpenAi, _ => AiProviders.Other };
             Sync();
         };
         Sync();
@@ -156,9 +172,10 @@ public sealed class AiPage : SettingsPage
         _busy = true;
         try
         {
-            var body = new JsonObject { ["provider"] = _provider };
+            var (provider, baseUrl) = AiProviders.Values(_provider, _baseUrl);
+            var body = new JsonObject { ["provider"] = provider };
             if (_model.Length > 0) body["model"] = _model;
-            if (_baseUrl.Length > 0) body["baseUrl"] = _baseUrl;
+            if (baseUrl is not null) body["baseUrl"] = baseUrl;
             if (_apiKey.Length > 0) body["apiKey"] = _apiKey;
             var c = await Ctx.Api.SendJsonAsync(HttpMethod.Put, "/api/v1/ai/config", body) as JsonObject ?? new JsonObject();
             _apiKey = "";

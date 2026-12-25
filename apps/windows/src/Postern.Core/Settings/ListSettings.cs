@@ -59,6 +59,10 @@ public sealed record ListSettings
     /// <summary>"comfortable" | "compact".</summary>
     public string Density { get; init; } = "comfortable";
     public SnoozeTimes SnoozeTimes { get; init; } = SnoozeTimes.Default;
+    /// <summary>"rows" | "columns" ("listColumns").</summary>
+    public string ListLayout { get; init; } = "rows";
+    /// <summary>The table's columns, in the order shown (always with "subject").</summary>
+    public IReadOnlyList<string> Columns { get; init; } = State.ColumnModel.Default;
 
     public bool Compact => Density == "compact";
 
@@ -94,6 +98,9 @@ public sealed record ListSettings
             ConversationView = RuleModel.Bool(a, "conversationView", true),
             Density = Pick("density", "comfortable", "comfortable", "compact"),
             SnoozeTimes = SnoozeTimes.From(a["snoozeTimes"]),
+            ListLayout = Pick("listLayout", "rows", "rows", "columns"),
+            Columns = State.ColumnModel.Normalize(a["listColumns"] is JsonArray cols
+                ? cols.Select(c => c is JsonValue v && v.TryGetValue<string>(out var id) ? id : "").ToList() : null),
         };
     }
 }

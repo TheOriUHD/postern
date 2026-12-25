@@ -163,6 +163,20 @@ How the markers were checked:
 - [x] Window title `(n) Place · Postern` — app/App.tsx — client-side, from counts — DesktopRules.WindowTitle (Core tests); seen as "(11) Inbox · Postern" in UI runs.
 - [x] After archive/trash/spam/move from an open thread, go to next, previous or the list per the "After archiving or deleting" setting; Undo reopens it — features/mail/actions.ts (`afterRemoval`) — client-side — next conversation opens; Undo reopens the archived one (ReaderBar)
 
+### Fake-mail warnings, AI screening and column layout (contract docs/dev/private/scam-check-and-columns.md)
+
+Verified against a dev Hub with `--dev-fake-scam` (the real Hub part was still being built): tests/Postern.UiTests/ScamAndColumnsTests.cs.
+
+- [~] Risk mark in rows and columns ("Possible scam" / "Suspicious") — ThreadSummary.risk (scamCheck)
+- [~] Warning banner with the real address, reasons, AI line, Move to Spam, This is safe with Undo — thread.markSafe
+- [~] Dangerous mail: remote pictures off, every web link asks first — GET /messages/{id}/body?remote=block
+- [~] Sender line emphasises senderDomain; quiet AI line for "legit"
+- [~] AI settings: Anthropic / OpenAI / other; "Check new mail for scams" — PUT /ai/config, settings.aiScreening
+- [~] Message menu "Check with AI" — POST /ai/check (aiScreening)
+- [~] Column layout: sort, reorder, resize, choose and reset columns, narrow fallbacks, pane bottom/right/off — settings listLayout, listColumns (listColumns); widths in %LOCALAPPDATA%\Postern\columns.json
+- [~] "Mail list: Rows / Columns" in Settings → Appearance and the command palette
+- [~] Sent view shows who the message went to — ThreadSummary.sentTo
+
 ## 2. Thread and message actions
 
 ### 2.1 Thread toolbar

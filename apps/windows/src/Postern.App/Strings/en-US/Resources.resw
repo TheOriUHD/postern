@@ -781,9 +781,6 @@
   <data name="Ai_Provider" xml:space="preserve">
     <value>Provider</value>
   </data>
-  <data name="Ai_ProviderOpenAi" xml:space="preserve">
-    <value>OpenAI-compatible or local</value>
-  </data>
   <data name="Ai_Save" xml:space="preserve">
     <value>Save</value>
   </data>
@@ -10378,5 +10375,119 @@ Click to preview · right-click to save · drag to a folder</value>
   </data>
   <data name="PlusConnect_NoBrowser" xml:space="preserve">
     <value>Windows couldn't open your browser.</value>
+  </data>
+  <data name="MailRisk_WordDangerous" xml:space="preserve">
+    <value>Possible scam</value>
+  </data>
+  <data name="MailRisk_WordSuspicious" xml:space="preserve">
+    <value>Suspicious</value>
+  </data>
+  <data name="MailRisk_TitleDangerous" xml:space="preserve">
+    <value>This is probably not from who it says it is</value>
+  </data>
+  <data name="MailRisk_TitleSuspicious" xml:space="preserve">
+    <value>Be careful with this message</value>
+  </data>
+  <data name="MailRisk_SentFrom" xml:space="preserve">
+    <value>Really sent from:</value>
+  </data>
+  <data name="MailRisk_Ai" xml:space="preserve">
+    <value>AI check: {0} of 100 – {1}</value>
+  </data>
+  <data name="MailRisk_AiQuiet" xml:space="preserve">
+    <value>AI check: nothing suspicious ({0} of 100)</value>
+  </data>
+  <data name="MailRisk_MoveToSpam.Content" xml:space="preserve">
+    <value>Move to Spam</value>
+  </data>
+  <data name="MailRisk_ThisIsSafe.Content" xml:space="preserve">
+    <value>This is safe</value>
+  </data>
+  <data name="MailRisk_MarkedSafe" xml:space="preserve">
+    <value>Marked as safe</value>
+  </data>
+  <data name="MailRisk_LinkBody" xml:space="preserve">
+    <value>This message is probably fake. The link goes to {0}. Open it only if you are sure.</value>
+  </data>
+  <data name="MailFail_MarkSafe" xml:space="preserve">
+    <value>Couldn't mark it as safe, so the warning was put back. {0}</value>
+  </data>
+  <data name="MailMsg_CheckAi" xml:space="preserve">
+    <value>Check with AI</value>
+  </data>
+  <data name="MailAi_Checking" xml:space="preserve">
+    <value>Checking with AI…</value>
+  </data>
+  <data name="MailAi_CheckFailed" xml:space="preserve">
+    <value>The AI check didn't work. {0}</value>
+  </data>
+  <data name="Column_Flag" xml:space="preserve">
+    <value>Flag</value>
+  </data>
+  <data name="Column_Attachment" xml:space="preserve">
+    <value>Attachment</value>
+  </data>
+  <data name="Column_From" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="Column_To" xml:space="preserve">
+    <value>To</value>
+  </data>
+  <data name="Column_Subject" xml:space="preserve">
+    <value>Subject</value>
+  </data>
+  <data name="Column_Tags" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="Column_Date" xml:space="preserve">
+    <value>Date</value>
+  </data>
+  <data name="Column_Mailbox" xml:space="preserve">
+    <value>Mailbox</value>
+  </data>
+  <data name="Column_Size" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="Column_Reset" xml:space="preserve">
+    <value>Reset columns</value>
+  </data>
+  <data name="Appearance_MailList" xml:space="preserve">
+    <value>Mail list</value>
+  </data>
+  <data name="Appearance_MailListDescription" xml:space="preserve">
+    <value>Columns shows one line per conversation in a table with a header.</value>
+  </data>
+  <data name="Appearance_ListRows" xml:space="preserve">
+    <value>Rows</value>
+  </data>
+  <data name="Appearance_ListColumns" xml:space="preserve">
+    <value>Columns</value>
+  </data>
+  <data name="MailPalette_ColumnLayout" xml:space="preserve">
+    <value>Use column layout</value>
+  </data>
+  <data name="MailPalette_RowLayout" xml:space="preserve">
+    <value>Use row layout</value>
+  </data>
+  <data name="Ai_ProviderOther" xml:space="preserve">
+    <value>Other (OpenAI-compatible)</value>
+  </data>
+  <data name="Ai_Screening" xml:space="preserve">
+    <value>Check new mail for scams</value>
+  </data>
+  <data name="Ai_ScreeningDescription" xml:space="preserve">
+    <value>Only mail from people you don't know is checked. Its sender, subject, links and text are sent to your AI provider. Postern's own checks always run, also without AI.</value>
+  </data>
+  <data name="Ai_ScreeningOff" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Ai_ScreeningRate" xml:space="preserve">
+    <value>Show a rating</value>
+  </data>
+  <data name="Ai_ScreeningSpam" xml:space="preserve">
+    <value>Show a rating and move scams to Spam</value>
+  </data>
+  <data name="Ai_DescriptionScreening" xml:space="preserve">
+    <value>Optional. You bring your own key. Your Hub talks to the AI service, and nothing is sent unless you click “Summarize”, “Draft with AI” or “Check with AI”, or switch on the scam check below.</value>
   </data>
 </root>

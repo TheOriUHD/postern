@@ -53,6 +53,10 @@ public sealed record MailCommand
         new() { Type = "thread.flag", ThreadIds = t, Value = true, Color = color, SetsDue = setDue, DueAt = setDue ? dueAt : null };
     /// <summary>Colours conversations in the mail list (capability "threadColor"); null takes the colour off.</summary>
     public static MailCommand SetColor(IReadOnlyList<string> t, int? color) => new() { Type = "thread.color", ThreadIds = t, Color = color };
+    /// <summary>"This is safe" ("scamCheck"): takes the risk off the conversations; safe: false brings it back.</summary>
+    public static MailCommand MarkSafe(IReadOnlyList<string> t, bool safe) => new() { Type = "thread.markSafe", ThreadIds = t, Value = safe };
+    /// <summary>For the undo of <see cref="MarkSafe"/> on screen: each conversation's risk before (never sent).</summary>
+    public IReadOnlyDictionary<string, string>? Risks { get; init; }
     public static MailCommand Archive(IReadOnlyList<string> t) => new() { Type = "thread.archive", ThreadIds = t };
     public static MailCommand MoveToInbox(IReadOnlyList<string> t) => new() { Type = "thread.moveToInbox", ThreadIds = t };
     public static MailCommand Trash(IReadOnlyList<string> t) => new() { Type = "thread.trash", ThreadIds = t };
@@ -143,6 +147,7 @@ public sealed record MailCommand
                 if (SetsDue) o["dueAt"] = Date(DueAt);
                 break;
             case "thread.color": o["threadIds"] = Arr(ThreadIds); o["color"] = Color; break;
+            case "thread.markSafe": o["threadIds"] = Arr(ThreadIds); o["safe"] = Value ?? true; break;
             case "thread.archive" or "thread.moveToInbox" or "thread.trash" or "thread.delete": o["threadIds"] = Arr(ThreadIds); break;
             case "thread.spam": o["threadIds"] = Arr(ThreadIds); o["spam"] = Value ?? true; break;
             case "thread.move": o["threadIds"] = Arr(ThreadIds); o["folderId"] = FolderId; break;
@@ -227,6 +232,7 @@ public static class CommandLogic
                 ? t with { Flagged = false, FlagColor = null, FlagDueAt = null }
                 : t with { Flagged = true, FlagColor = cmd.Color ?? t.FlagColor, FlagDueAt = cmd.SetsDue ? cmd.DueAt : t.FlagDueAt },
             "thread.color" => t with { Color = cmd.Color },
+            "thread.markSafe" => t with { Risk = cmd.Value != false ? null : cmd.Risks?.GetValueOrDefault(t.Id) ?? t.Risk },
             "thread.archive" => t with { InInbox = false, FolderIds = Uniq(WithoutRoles(c, t.FolderIds, FolderRoles.Inbox).Concat(FoldersByRole(c, t.MailboxIds, FolderRoles.Archive))) },
             "thread.moveToInbox" => t with { InInbox = true, Screened = false, FolderIds = Uniq(WithoutRoles(c, t.FolderIds, FolderRoles.Trash, FolderRoles.Spam, FolderRoles.Archive).Concat(FoldersByRole(c, t.MailboxIds, FolderRoles.Inbox))) },
             "thread.trash" => t with { InInbox = false, Pinned = false, FolderIds = FoldersByRole(c, t.MailboxIds, FolderRoles.Trash) },
@@ -289,6 +295,14 @@ public static class CommandLogic
             case "thread.color":
                 // Each conversation back to the colour (or none) it had.
                 return Threads().Where(t => t.Color != cmd.Color).GroupBy(t => t.Color).Select(g => MailCommand.SetColor(Ids(g), g.Key)).ToList();
+            case "thread.markSafe":
+                if (cmd.Value != false)
+                {
+                    // Only the conversations that carried a mark get it back.
+                    var risky = Threads().Where(t => t.Risk is not null).ToList();
+                    return risky.Count == 0 ? [] : [MailCommand.MarkSafe(Ids(risky), false) with { Risks = risky.ToDictionary(t => t.Id, t => t.Risk!) }];
+                }
+                return NonEmpty(MailCommand.MarkSafe(cmd.ThreadIds, true));
             case "thread.archive":
                 return NonEmpty(MailCommand.MoveToInbox(Ids(Threads().Where(t => t.InInbox))));
             case "thread.moveToInbox":

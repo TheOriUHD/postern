@@ -75,7 +75,11 @@ public sealed partial class MailPage : ICommandContext
             foreach (var c in _iconOnly) IconOnly(c, !c.IsInOverflow);
         });
         _runner = new CommandRunner(new ApiCommandSender(() => _s.Api), () => this);
-        _runner.Applied += cmds => OnUi(() => ApplyLocally(cmds));
+        _runner.Applied += cmds => OnUi(() =>
+        {
+            ApplyRiskLocally(cmds);
+            ApplyLocally(cmds);
+        });
         _runner.Failed += (cmds, message) => OnUi(() =>
         {
             ShowNote(Loc.Format(FailKey(cmds[0].Type), message), error: true);
@@ -118,6 +122,7 @@ public sealed partial class MailPage : ICommandContext
         "thread.markRead" => "MailFail_MarkRead",
         "thread.flag" => "MailFail_Flag",
         "thread.color" => "MailFail_Color",
+        "thread.markSafe" => "MailFail_MarkSafe",
         "thread.move" => "MailFail_Move",
         "thread.snooze" => "MailFail_Snooze",
         "thread.followUp" => "MailFail_FollowUp",
@@ -1310,6 +1315,7 @@ public sealed partial class MailPage : ICommandContext
         }
         f.Items.Add(Item(Loc.Get("MailMsg_ViewSource"), Glyph.Code, () => ViewSourceAsync(m), auto: "MsgMenuSource"));
         AddDepthItems(f, m);
+        if (CanCheckWithAi && !own && !m.IsDraft) f.Items.Add(Item(Loc.Get("MailMsg_CheckAi"), "\uE945", () => CheckWithAiAsync(m), auto: "MsgMenuCheckAi"));
         f.Items.Add(new MenuFlyoutSeparator());
         f.Items.Add(Item(Loc.Get("MailMsg_TrashMessage"), Glyph.Delete, () => TrashMessage(m), auto: "MsgMenuTrash"));
         if (!own) f.Items.Add(Item(Loc.Format("MailReader_Block", m.From.Email), Glyph.Block, () => Block(m.From.Email), auto: "MsgMenuBlock"));
@@ -1621,11 +1627,19 @@ public sealed partial class MailPage : ICommandContext
         var compact = _s.Setting("density", "comfortable") == "compact";
         if (_compact == compact) return;
         _compact = compact;
+        ApplyRowTemplate();
+    }
+
+    /// <summary>The list's rows: comfortable, compact, or the column layout's one-line cells.</summary>
+    private void ApplyRowTemplate()
+    {
+        var columns = _columnsOn;
         // A new selector: the ListView only re-templates its rows when the selector itself changes.
+        ThreadList.ItemContainerStyle = (Style)Resources[columns ? "ThreadContainerColumns" : "ThreadContainer"];
         ThreadList.ItemTemplateSelector = new ThreadTemplateSelector
         {
-            Row = (DataTemplate)Resources[compact ? "ThreadTemplateCompact" : "ThreadTemplate"],
-            Header = (DataTemplate)Resources["ThreadHeaderTemplate"],
+            Row = (DataTemplate)Resources[columns ? "ThreadTemplateColumns" : _compact == true ? "ThreadTemplateCompact" : "ThreadTemplate"],
+            Header = (DataTemplate)Resources[columns ? "ThreadHeaderColumns" : "ThreadHeaderTemplate"],
         };
     }
 }

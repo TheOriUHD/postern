@@ -78,6 +78,11 @@ public sealed class AppearancePage : SettingsPage
             _live.Choice([("right", Loc.Get("Appearance_PaneRight")), ("bottom", Loc.Get("Appearance_PaneBottom")), ("off", Loc.Get("Appearance_PaneOff"))], () => Ctx.A("readingPane", "right"), v => Set("readingPane", v), Loc.Get("Appearance_ReadingPane"), "appearance-reading-pane"),
             Glyphs.Of(0xE89F), "appearance-reading-pane-card"));
 
+        if (Ctx.Has(Postern.Core.State.ColumnModel.Capability))
+            s.Children.Add(SettingsUi.Card(Loc.Get("Appearance_MailList"), Loc.Get("Appearance_MailListDescription"),
+                _live.Choice([("rows", Loc.Get("Appearance_ListRows")), ("columns", Loc.Get("Appearance_ListColumns"))], () => Ctx.A("listLayout", "rows"), v => Set("listLayout", v), Loc.Get("Appearance_MailList"), "appearance-list-layout"),
+                Glyphs.Of(0xE8FD), "appearance-list-layout-card"));
+
         // On a Hub with "listPower" the setting turns conversations off (one row per message); older Hubs only unfold them.
         var (fold, foldDesc) = Ctx.Has(Postern.Core.State.ListPower.Capability)
             ? (Loc.Get("Appearance_Conversations"), Loc.Get("Appearance_ConversationsDescription"))

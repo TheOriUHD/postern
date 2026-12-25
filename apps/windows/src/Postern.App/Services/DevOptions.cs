@@ -20,6 +20,9 @@ namespace Postern.App.Services;
 ///   --dev-fake-search 1                    answer top results, Search on server, saved searches
 ///                                          and the attachment list from the dev Hub's mail
 ///                                          (DevSearchFake), with their capabilities
+///   --dev-fake-scam rows|columns           fake-mail warnings, AI screening and the column layout
+///                                          over the dev Hub's mail (DevScamFake); the value is the
+///                                          list layout to start with
 /// Debug builds also honour POSTERN_APP_DATA (see AppPaths).
 /// Used to check the app over SSH on the Windows build machine, where nobody can click.
 /// </summary>
@@ -46,6 +49,9 @@ public sealed record DevOptions(Uri? Hub, string? TokenFile, int SmokeSeconds, s
 
     /// <summary>--dev-fake-search (Debug): see <see cref="DevSearchFake"/>.</summary>
     public static bool FakeSearch { get; private set; }
+
+    /// <summary>--dev-fake-scam (Debug): see <see cref="DevScamFake"/>; the list layout to start with, or null (off).</summary>
+    public static string? FakeScam { get; private set; }
 
     private static readonly HashSet<string> Extra = [];
 
@@ -81,6 +87,10 @@ public sealed record DevOptions(Uri? Hub, string? TokenFile, int SmokeSeconds, s
                 case "--dev-fake-search":
                     FakeSearch = args[++i] != "0";
                     if (FakeSearch) Extra.UnionWith(["searchTop", "searchServer", "savedSearches", "attachmentList"]);
+                    break;
+                case "--dev-fake-scam":
+                    FakeScam = args[++i] == "columns" ? "columns" : "rows";
+                    Extra.UnionWith(["scamCheck", "aiScreening", "listColumns", "ai"]);
                     break;
                 case "--smoke-seconds":
                     int.TryParse(args[++i], out smoke);

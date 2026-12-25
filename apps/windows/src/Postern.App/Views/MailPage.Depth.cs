@@ -183,7 +183,7 @@ public sealed partial class MailPage
         return env.CreateWebResourceResponse(new MemoryStream(bytes).AsRandomAccessStream(), 200, "OK", "Content-Type: text/html; charset=utf-8");
     }
 
-    private void OpenLink(string uri) => _ = ReadingWidgets.OpenLinkAsync(_s, uri, _links, XamlRoot, ActualTheme);
+    private void OpenLink(string uri) => _ = ReadingWidgets.OpenLinkAsync(_s, uri, _links, XamlRoot, ActualTheme, _confirmLinks);
 
     private MailDocument.PrintHeader? PrintHeaderFor(Message? m)
     {

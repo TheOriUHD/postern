@@ -99,6 +99,8 @@ public sealed partial class MailPage : UserControl
         InitReading();
         InitFolderNotify();
         InitList();
+        InitColumns();
+        InitRisk();
         InitThread();
         InitDepth();
         InitSearchDepth();
@@ -482,6 +484,8 @@ public sealed partial class MailPage : UserControl
             TagChips = tags,
             PreviewLines = _ls.ShownPreviewLines,
             ShowAvatar = _ls.ShowAvatars,
+            Risk = HasScamCheck ? t.Risk : null,
+            Recipients = InSentView && t.SentTo is { Count: > 0 } sentTo ? sentTo : null,
         };
         if (_query.View == "snoozed" && t.SnoozedUntil is { } su) item.DateOverride = Postern.Core.Commands.Presets.Describe(su.LocalDateTime, DateTime.Now);
         else if (DateSlot(t) is { } size) item.DateOverride = size;
@@ -504,11 +508,13 @@ public sealed partial class MailPage : UserControl
         if (ShowAttachmentsView()) return;
         if (IsSpecialView)
         {
+            ColumnHeader.Visibility = Visibility.Collapsed;
             await LoadSpecialAsync();
             return;
         }
         SpecialList.Visibility = Visibility.Collapsed;
         ThreadList.Visibility = Visibility.Visible;
+        UpdateColumns();
         UpdateListChrome();
         UpdateListPowerChrome();
         _ = LoadNudgesAsync();
@@ -745,6 +751,7 @@ public sealed partial class MailPage : UserControl
             var d = await FetchThreadAsync(api, threadId, cts.Token);
             if (cts.IsCancellationRequested) return;
             _detail = d;
+            SettleRisk(d);
             ReaderEmpty.Visibility = Visibility.Collapsed;
             ReaderFailed.Visibility = Visibility.Collapsed;
             Reader.Visibility = Visibility.Visible;
@@ -815,7 +822,7 @@ public sealed partial class MailPage : UserControl
         if (api is null) return;
         _shownMessage = m;
         ResetMessageView(m);
-        MsgFrom.Text = string.IsNullOrEmpty(m.From.Name) ? m.From.Email : $"{m.From.Name} <{m.From.Email}>";
+        ShowFrom(m);
         MsgAvatar.Address = m.From;
         ShowBrand(m);
         var to = new List<string>();
@@ -823,16 +830,7 @@ public sealed partial class MailPage : UserControl
         if (m.Cc.Count > 0) to.Add(Loc.Format("MailRead_Cc", Ui.People(m.Cc)));
         MsgTo.Text = string.Join("  ·  ", to);
         MsgDate.Text = Ui.LongDate(m.Date);
-        PinTheme(WarningBar);
-        var warnings = m.DangerWarnings.ToList();
-        WarningBar.IsOpen = warnings.Count > 0;
-        if (warnings.Count > 0)
-        {
-            WarningBar.Title = Loc.Get("MailRead_WarningTitle");
-            WarningBar.Message = string.Join(" ", warnings.Select(w => w.Message));
-        }
-        // Report phishing from the warning itself (not in Spam, where it already is).
-        WarningReport.Visibility = _query.View == "spam" ? Visibility.Collapsed : Visibility.Visible;
+        ShowSafety(m);
         ShowTrackers(null);
         ShowAttachments(m);
         ShowInvite(m);
@@ -841,6 +839,9 @@ public sealed partial class MailPage : UserControl
         ImagesShown = false;
 
         var cts = _readerCts ?? new CancellationTokenSource();
+        // A message that is probably fake gets no pictures from outside until "This is safe".
+        var dangerous = IsDangerous(m);
+        if (dangerous) remote = "block";
         var cached = remote is null && _detail?.NewestBody is { } nb && nb.MessageId == m.Id ? nb : null;
         // The text is on its way: three quiet lines instead of the previous message (web msg-loading).
         if (cached is null && remote is null) ShowBodySkeleton(true);
@@ -851,7 +852,7 @@ public sealed partial class MailPage : UserControl
             if (cts.IsCancellationRequested || _shownMessage?.Id != m.Id) return;
             ShowSignature(body.Signature);
             ShowMessageExtras(m, body);
-            ImagesShown = body.RemoteContent == "blocked";
+            ImagesShown = !dangerous && body.RemoteContent == "blocked";
             if (ImagesShown) BuildImagesBar(m);
             ShowTrackers(body);
             if (ShowsWholeConversation) await RenderConversationAsync(remote, cts.Token);

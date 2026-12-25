@@ -175,16 +175,24 @@ public sealed class ThreadItem(ThreadSummary t, Brush marker, string mailboxLabe
     public bool IsHeader => HeaderLabel is not null;
 
     /// <summary>Content identity (records with lists compare by reference): unchanged rows are left alone.</summary>
-    public string Fingerprint => _fingerprint ??= IsHeader ? Id : System.Text.Json.JsonSerializer.Serialize(Summary, Postern.Core.Json.PosternJsonContext.Default.ThreadSummary) + "|" + MailboxLabel + "|" + PreviewLines + "|" + ShowAvatar + "|" + DateOverride;
+    public string Fingerprint => _fingerprint ??= IsHeader ? Id : System.Text.Json.JsonSerializer.Serialize(Summary, Postern.Core.Json.PosternJsonContext.Default.ThreadSummary) + "|" + MailboxLabel + "|" + PreviewLines + "|" + ShowAvatar + "|" + DateOverride + "|" + Risk + "|" + (Recipients is not null);
     private string? _fingerprint;
     public Brush Marker { get; } = marker;
     public string MailboxLabel { get; } = mailboxLabel;
     public bool IsUnread => Summary.UnreadCount > 0;
-    public string Sender => Summary.Participants.Count > 1
-        ? string.Join(", ", Summary.Participants.TakeLast(3).Select(p => FirstName(p)))
-        : Summary.LastFrom.Display;
+    public string Sender => Recipients is { } to ? Names(to)
+        : Summary.Participants.Count > 1
+            ? string.Join(", ", Summary.Participants.TakeLast(3).Select(p => FirstName(p)))
+            : Summary.LastFrom.Display;
+    private static string Names(IReadOnlyList<Address> people) =>
+        people.Count == 1 ? people[0].Display : string.Join(", ", people.Take(3).Select(FirstName));
     public string Subject => string.IsNullOrWhiteSpace(Summary.Subject) ? Loc.Get("Mail_NoSubject") : Summary.Subject;
     public string Snippet => Summary.Snippet;
+    /// <summary>The conversation looks fake ("scamCheck"; set only while the Hub has it).</summary>
+    public string? Risk { get; init; }
+    /// <summary>In Sent: who the message went to (ThreadSummary.sentTo), shown in place of the sender; null elsewhere and from older Hubs.</summary>
+    public IReadOnlyList<Address>? Recipients { get; init; }
+    public string SizeText => Summary.Size is { } bytes ? Ui.Size(bytes) : "";
     /// <summary>Lines of preview text (Settings → Appearance → Preview); 0 hides it.</summary>
     public int PreviewLines { get; init; } = 2;
     public int PreviewMaxLines => Math.Max(1, PreviewLines);
@@ -194,7 +202,7 @@ public sealed class ThreadItem(ThreadSummary t, Brush marker, string mailboxLabe
     /// <summary>Sender pictures (initials) in rows (Settings → Appearance → Sender pictures).</summary>
     public bool ShowAvatar { get; init; }
     public Visibility AvatarVisibility => ShowAvatar ? Visibility.Visible : Visibility.Collapsed;
-    public Address AvatarAddress => Summary.LastFrom;
+    public Address AvatarAddress => Recipients?[0] ?? Summary.LastFrom;
     public string? DateOverride { get; set; }
     public string Date => DateOverride ?? Ui.ShortDate(Summary.SortKey ?? Summary.LastMessageAt);
     public string Count => Summary.MessageCount > 1 ? Summary.MessageCount.ToString(CultureInfo.CurrentCulture) : "";
@@ -229,7 +237,8 @@ public sealed class ThreadItem(ThreadSummary t, Brush marker, string mailboxLabe
         string.Join(", ", new[]
         {
             IsUnread ? Loc.Get("MailList_Unread") : null,
-            Summary.LastFrom.Display + (Summary.IsVip ? ", " + Loc.Get("MailList_Vip") : ""),
+            (Recipients is { } to ? Names(to) : Summary.LastFrom.Display) + (Summary.IsVip ? ", " + Loc.Get("MailList_Vip") : ""),
+            Risk is null ? null : RiskMark.Word(Risk),
             Subject,
             Date,
             Summary.HasAttachments ? Loc.Get("MailList_HasAttachments") : null,

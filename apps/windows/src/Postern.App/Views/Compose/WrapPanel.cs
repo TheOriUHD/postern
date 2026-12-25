@@ -11,7 +11,7 @@ namespace Postern.App.Views.Compose;
 /// child (the text box) takes what is left of its line, so typing continues after the chips.
 /// Children are centred on their line.
 /// </summary>
-internal sealed class WrapPanel : Panel
+public sealed partial class WrapPanel : Panel
 {
     public double HorizontalSpacing { get; set; } = 4;
     public double VerticalSpacing { get; set; } = 4;

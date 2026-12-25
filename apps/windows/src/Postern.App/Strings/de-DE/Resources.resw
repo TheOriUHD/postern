@@ -769,9 +769,6 @@
   <data name="Ai_Provider" xml:space="preserve">
     <value>Anbieter</value>
   </data>
-  <data name="Ai_ProviderOpenAi" xml:space="preserve">
-    <value>OpenAI-kompatibel oder lokal</value>
-  </data>
   <data name="Ai_Save" xml:space="preserve">
     <value>Speichern</value>
   </data>
@@ -10149,5 +10146,119 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   </data>
   <data name="PlusConnect_NoBrowser" xml:space="preserve">
     <value>Windows konnte deinen Browser nicht öffnen.</value>
+  </data>
+  <data name="MailRisk_WordDangerous" xml:space="preserve">
+    <value>Möglicher Betrug</value>
+  </data>
+  <data name="MailRisk_WordSuspicious" xml:space="preserve">
+    <value>Verdächtig</value>
+  </data>
+  <data name="MailRisk_TitleDangerous" xml:space="preserve">
+    <value>Diese Mail ist wahrscheinlich nicht vom angegebenen Absender</value>
+  </data>
+  <data name="MailRisk_TitleSuspicious" xml:space="preserve">
+    <value>Sei bei dieser Mail vorsichtig</value>
+  </data>
+  <data name="MailRisk_SentFrom" xml:space="preserve">
+    <value>Tatsächlich gesendet von:</value>
+  </data>
+  <data name="MailRisk_Ai" xml:space="preserve">
+    <value>KI-Prüfung: {0} von 100 – {1}</value>
+  </data>
+  <data name="MailRisk_AiQuiet" xml:space="preserve">
+    <value>KI-Prüfung: nichts Verdächtiges ({0} von 100)</value>
+  </data>
+  <data name="MailRisk_MoveToSpam.Content" xml:space="preserve">
+    <value>In Spam verschieben</value>
+  </data>
+  <data name="MailRisk_ThisIsSafe.Content" xml:space="preserve">
+    <value>Das ist sicher</value>
+  </data>
+  <data name="MailRisk_MarkedSafe" xml:space="preserve">
+    <value>Als sicher markiert</value>
+  </data>
+  <data name="MailRisk_LinkBody" xml:space="preserve">
+    <value>Diese Mail ist wahrscheinlich gefälscht. Der Link führt zu {0}. Öffne ihn nur, wenn du sicher bist.</value>
+  </data>
+  <data name="MailFail_MarkSafe" xml:space="preserve">
+    <value>Das Markieren als sicher hat nicht geklappt, die Warnung ist wieder da. {0}</value>
+  </data>
+  <data name="MailMsg_CheckAi" xml:space="preserve">
+    <value>Mit KI prüfen</value>
+  </data>
+  <data name="MailAi_Checking" xml:space="preserve">
+    <value>Wird mit KI geprüft …</value>
+  </data>
+  <data name="MailAi_CheckFailed" xml:space="preserve">
+    <value>Die KI-Prüfung hat nicht geklappt. {0}</value>
+  </data>
+  <data name="Column_Flag" xml:space="preserve">
+    <value>Markierung</value>
+  </data>
+  <data name="Column_Attachment" xml:space="preserve">
+    <value>Anhang</value>
+  </data>
+  <data name="Column_From" xml:space="preserve">
+    <value>Von</value>
+  </data>
+  <data name="Column_To" xml:space="preserve">
+    <value>An</value>
+  </data>
+  <data name="Column_Subject" xml:space="preserve">
+    <value>Betreff</value>
+  </data>
+  <data name="Column_Tags" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="Column_Date" xml:space="preserve">
+    <value>Datum</value>
+  </data>
+  <data name="Column_Mailbox" xml:space="preserve">
+    <value>Postfach</value>
+  </data>
+  <data name="Column_Size" xml:space="preserve">
+    <value>Größe</value>
+  </data>
+  <data name="Column_Reset" xml:space="preserve">
+    <value>Spalten zurücksetzen</value>
+  </data>
+  <data name="Appearance_MailList" xml:space="preserve">
+    <value>Mailliste</value>
+  </data>
+  <data name="Appearance_MailListDescription" xml:space="preserve">
+    <value>Spalten zeigt jede Unterhaltung in einer Zeile einer Tabelle mit Kopfzeile.</value>
+  </data>
+  <data name="Appearance_ListRows" xml:space="preserve">
+    <value>Zeilen</value>
+  </data>
+  <data name="Appearance_ListColumns" xml:space="preserve">
+    <value>Spalten</value>
+  </data>
+  <data name="MailPalette_ColumnLayout" xml:space="preserve">
+    <value>Spaltenlayout verwenden</value>
+  </data>
+  <data name="MailPalette_RowLayout" xml:space="preserve">
+    <value>Zeilenlayout verwenden</value>
+  </data>
+  <data name="Ai_ProviderOther" xml:space="preserve">
+    <value>Anderer (OpenAI-kompatibel)</value>
+  </data>
+  <data name="Ai_Screening" xml:space="preserve">
+    <value>Neue Mails auf Betrug prüfen</value>
+  </data>
+  <data name="Ai_ScreeningDescription" xml:space="preserve">
+    <value>Geprüft werden nur Mails von Unbekannten. Absender, Betreff, Links und Text gehen dafür an deinen KI-Anbieter. Posterns eigene Prüfungen laufen immer, auch ohne KI.</value>
+  </data>
+  <data name="Ai_ScreeningOff" xml:space="preserve">
+    <value>Aus</value>
+  </data>
+  <data name="Ai_ScreeningRate" xml:space="preserve">
+    <value>Bewertung anzeigen</value>
+  </data>
+  <data name="Ai_ScreeningSpam" xml:space="preserve">
+    <value>Bewertung anzeigen und Betrug in Spam verschieben</value>
+  </data>
+  <data name="Ai_DescriptionScreening" xml:space="preserve">
+    <value>Optional. Du bringst deinen eigenen Schlüssel mit. Dein Hub spricht mit dem KI-Dienst, und es wird nichts gesendet, solange du nicht auf „Zusammenfassen“, „Mit KI entwerfen“ oder „Mit KI prüfen“ klickst oder unten die Betrugsprüfung einschaltest.</value>
   </data>
 </root>

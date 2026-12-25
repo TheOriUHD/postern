@@ -69,6 +69,8 @@ public sealed partial class MailPage
         _listShapeKey = shape;
         _listLookKey = look;
         UpdateListPowerChrome();
+        UpdateColumns();
+        ApplyColumnsPane();
         if (_threads is null) return;
         if (shapeChanged)
         {

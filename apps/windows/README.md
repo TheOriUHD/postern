@@ -77,6 +77,8 @@ in an SSH session.
 Debug builds accept these options. Release builds ignore them.
 
 - `--dev-hub URL --dev-token-file FILE`: skip onboarding and use a test device token.
+- `--dev-fake-scam rows|columns`: sample fake-mail warnings, AI screening and the column layout over
+  the dev Hub's mail.
 - `--dev-engine-file FILE`: the app writes its engine's address and token there, so tests can
   call the engine API. dev-hub.ps1 points it at `POSTERN_APP_DATA\dev-engine.json`.
 - `--open TARGET`: open a screen at start. Examples: `compose`, `palette`, `shortcuts`,
