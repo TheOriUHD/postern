@@ -274,19 +274,13 @@ var _ mailapi.ControlPlane = (*Engine)(nil)
 // unchanged, null clears snoozedUntil / followUpAt (mailapi uses a pointer
 // to "" for "clear").
 func markUpdateJSON(u mailapi.MarkUpdate) map[string]any {
-	m := map[string]any{"messageIdHeaders": nonNil(u.MessageIDHeaders)}
-	if u.Pinned != nil {
-		m["pinned"] = *u.Pinned
+	// The struct's own encoding leaves out unset fields; only the times need
+	// their "" (clear) turned into null.
+	m := map[string]any{}
+	if b, err := json.Marshal(u); err == nil {
+		_ = json.Unmarshal(b, &m)
 	}
-	if u.Muted != nil {
-		m["muted"] = *u.Muted
-	}
-	if u.Screened != nil {
-		m["screened"] = *u.Screened
-	}
-	if u.NotifyReplies != nil {
-		m["notifyReplies"] = *u.NotifyReplies
-	}
+	m["messageIdHeaders"] = nonNil(u.MessageIDHeaders)
 	for k, v := range map[string]*string{"snoozedUntil": u.SnoozedUntil, "followUpAt": u.FollowUpAt} {
 		if v == nil {
 			continue

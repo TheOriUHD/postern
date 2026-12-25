@@ -750,6 +750,12 @@ func parseMarkUpdates(raw json.RawMessage) ([]mailapi.MarkUpdate, error) {
 		if err := json.Unmarshal(m["messageIdHeaders"], &u.MessageIDHeaders); err != nil {
 			return nil, httpx.BadRequest("messageIdHeaders is required")
 		}
+		for k, dst := range map[string]any{"flagColor": &u.FlagColor, "flagDueAt": &u.FlagDueAt, "color": &u.Color, "receiptState": &u.ReceiptState,
+			"nudgeDismissed": &u.NudgeDismissed} {
+			if v, ok := m[k]; ok && json.Unmarshal(v, dst) != nil {
+				return nil, httpx.BadRequest("Invalid %s", k)
+			}
+		}
 		for k, dst := range map[string]**bool{"pinned": &u.Pinned, "muted": &u.Muted, "screened": &u.Screened, "notifyReplies": &u.NotifyReplies} {
 			if v, ok := m[k]; ok && string(v) != "null" {
 				var b bool
