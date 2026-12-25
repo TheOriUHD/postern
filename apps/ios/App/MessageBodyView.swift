@@ -20,6 +20,8 @@ struct MessageBodyView: View {
     @Environment(\.openURL) private var openURL
 
     private var plain: Bool { detail.isPlainText(message.id) }
+    /// Marked dangerous: pictures stay off and links ask before they open.
+    private var dangerous: Bool { message.risk == .dangerous }
 
     var body: some View {
         switch detail.shownBody(message.id) {
@@ -37,7 +39,7 @@ struct MessageBodyView: View {
                         Button("Show Formatted") { detail.setPlainText(message.id, false) }
                     }
                     .font(.subheadline)
-                } else if body.remoteContent == .blocked {
+                } else if body.remoteContent == .blocked, !dangerous {
                     HStack {
                         Label("Pictures aren’t loaded", systemImage: "photo")
                             .foregroundStyle(.secondary)
@@ -66,14 +68,14 @@ struct MessageBodyView: View {
                 }
                 let content = EmailDocument.content(for: body, plainText: plain)
                 MailWebView(html: content.html, appearance: content.appearance, engineOrigin: engineOrigin, stripLinks: stripLinks, height: $height,
-                            hover: { hovered = $0 }, check: { checking = $0 })
+                            hover: { hovered = $0 }, check: { checking = $0 }, confirmLinks: dangerous)
                     .frame(height: height)
                     // Designed mail sits on a white sheet with rounded corners.
                     .clipShape(RoundedRectangle(cornerRadius: content.appearance == .themed ? 0 : 12))
                     .overlay(alignment: .bottomLeading) { LinkStatusBar(link: hovered) }
                     .animation(.easeOut(duration: 0.12), value: hovered)
             }
-            .linkMismatchAlert($checking) { openURL(stripLinks ? LinkCleaner.clean($0) : $0) }
+            .linkMismatchAlert($checking, risky: dangerous) { openURL(stripLinks ? LinkCleaner.clean($0) : $0) }
         case .failed(let error):
             HStack {
                 Text(error).foregroundStyle(.secondary)
@@ -106,6 +108,8 @@ struct MailWebView: UIViewRepresentable {
     var hover: (LinkInfo?) -> Void = { _ in }
     /// A link whose text shows another domain was activated: ask before opening it.
     var check: (LinkInfo) -> Void = { _ in }
+    /// Every web link asks first.
+    var confirmLinks = false
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openURL) private var openURL
     /// Dynamic Type: the message text follows the reading size the person chose.
@@ -139,6 +143,7 @@ struct MailWebView: UIViewRepresentable {
         let strip = stripLinks
         context.coordinator.hover = hover
         context.coordinator.check = check
+        context.coordinator.confirmLinks = confirmLinks
         context.coordinator.mismatched = EmailDocument.mismatchedLinks(in: html)
         // http, https and mailto only; everything else (file:, javascript:, custom schemes) is dropped.
         context.coordinator.open = { url in
@@ -186,6 +191,7 @@ struct MailWebView: UIViewRepresentable {
         var open: (URL) -> Void = { _ in }
         var hover: (LinkInfo?) -> Void = { _ in }
         var check: (LinkInfo) -> Void = { _ in }
+        var confirmLinks = false
         /// Links whose text shows another domain (in case the page script didn't stop the tap).
         var mismatched: [String: String] = [:]
 
@@ -206,7 +212,14 @@ struct MailWebView: UIViewRepresentable {
 
         /// A tap on a link: ask first when its text shows another domain.
         func activate(_ url: URL) {
-            if let shown = mismatched[url.absoluteString] { check(LinkInfo(url: url, shown: shown)) } else { open(url) }
+            let web = ["http", "https"].contains(url.scheme?.lowercased() ?? "")
+            if confirmLinks, web {
+                check(LinkInfo(url: url, shown: mismatched[url.absoluteString]))
+            } else if let shown = mismatched[url.absoluteString] {
+                check(LinkInfo(url: url, shown: shown))
+            } else {
+                open(url)
+            }
         }
 
         func webView(_ webView: WKWebView, contextMenuConfigurationFor elementInfo: WKContextMenuElementInfo, completionHandler: @escaping (UIContextMenuConfiguration?) -> Void) {
@@ -214,7 +227,7 @@ struct MailWebView: UIViewRepresentable {
             let web = ["http", "https"].contains(url.scheme?.lowercased() ?? "")
             let info = LinkInfo(url: url, shown: mismatched[url.absoluteString])
             let title = web ? info.host : url.absoluteString
-            completionHandler(UIContextMenuConfiguration(identifier: nil, previewProvider: web ? { LinkPreviewController(link: info) } : nil) { [weak self] _ in
+            completionHandler(UIContextMenuConfiguration(identifier: nil, previewProvider: web && !confirmLinks ? { LinkPreviewController(link: info) } : nil) { [weak self] _ in
                 var actions: [UIMenuElement] = []
                 if let scheme = url.scheme?.lowercased(), ["http", "https", "mailto"].contains(scheme) {
                     actions.append(UIAction(title: String(localized: "Open"), image: UIImage(systemName: "safari")) { _ in

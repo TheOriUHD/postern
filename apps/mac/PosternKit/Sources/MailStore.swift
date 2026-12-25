@@ -461,12 +461,32 @@ public final class MailStore {
         senderVIP[key] = found.first { $0.emails.contains { $0.caseInsensitiveCompare(email) == .orderedSame } }?.vip ?? false
     }
 
+    /// Risk levels taken off by "This is safe", for its Undo.
+    @ObservationIgnored private var clearedRisk: [ID: RiskLevel] = [:]
+
+    /// The AI service of the account is set up (a key or a local address).
+    public private(set) var aiProviderReady = false
+
+    /// "Check with AI" is offered: the Hub has it, AI is on and a provider is set up.
+    public var canCheckWithAI: Bool { has("aiScreening") && settings.aiEnabled && aiProviderReady }
+
+    public func refreshAIProvider() async {
+        guard has("aiScreening"), settings.aiEnabled else { return }
+        if let c = try? await api.aiConfig() { noteAIConfig(c) }
+    }
+
+    /// The AI settings were loaded or saved.
+    public func noteAIConfig(_ c: SettingsAIConfig) { aiProviderReady = c.ready }
+
     /// Shows what the commands will do in every list and conversation, before sending them.
     public func applyOptimistic(_ commands: [MailCommand]) {
         for c in commands {
             if case .senderVIP(let email, let vip) = c { senderVIP[email.lowercased()] = vip }
             for id in c.threadIds {
-                guard let t = threadCache[id] else { continue }
+                guard var t = threadCache[id] else { continue }
+                if case .markSafe(_, let safe) = c {
+                    if safe { if let r = t.risk { clearedRisk[id] = r } } else { t.risk = clearedRisk[id] ?? t.risk }
+                }
                 if let next = Optimistic.apply(c, to: t, folders: folderIndex) {
                     threadCache[id] = next
                     emit(.upsert(next))

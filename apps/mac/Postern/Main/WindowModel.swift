@@ -181,6 +181,8 @@ final class WindowModel {
     /// Mailbox ▸ Subscriptions: every mailing list and newsletter.
     var subscriptionsShown = false
     var sourceMessage: Message?
+    /// Messages "Check with AI" is asking about right now.
+    private(set) var checkingAI: Set<ID> = []
     /// The reply being written under the open conversation.
     private(set) var inlineReply: ComposeModel?
     /// "No reply yet" at the top of the Inbox.
@@ -263,6 +265,23 @@ final class WindowModel {
     var hasListPower: Bool { store.has("listPower") }
     /// Conversations can have a row colour ("threadColor").
     var hasThreadColor: Bool { store.has("threadColor") }
+
+    /// The Hub keeps the column layout ("listColumns").
+    var hasColumns: Bool { store.has("listColumns") }
+    var showsColumns: Bool { hasColumns && store.settings.listLayout == .columns }
+
+    func setListLayout(_ layout: ListLayout) {
+        guard layout != store.settings.listLayout else { return }
+        updateSettings(SettingsPatch(account: ["listLayout": .string(layout.rawValue)])) { $0.listLayout = layout }
+    }
+
+    /// The table's columns and their order.
+    func setColumns(_ columns: [ListColumn]) {
+        updateSettings(SettingsPatch(account: ["listColumns": ColumnLayout.value(columns)])) { $0.listColumns = columns }
+    }
+
+    /// Where the open conversation goes: beside the list, under it, or in its place.
+    var readingPane: String { store.settings.readingPane }
 
     /// The list shows one row per message (conversations off).
     var messageMode: Bool { list.isMessageList }
@@ -688,6 +707,9 @@ final class WindowModel {
                     if !flagged { $0.flagColor = nil; $0.flagDueAt = nil }
                 }
             case .color(let ids, let color): list.update(Set(ids)) { $0.color = color }
+            case .markSafe(let ids, let safe):
+                let keys = list.threads.filter { ids.contains($0.id) }.map(\.rowKey)
+                if safe { list.update(Set(keys)) { $0.risk = nil } } else { list.refreshSoon() }
             case .messageTrash(let ids): if v != "trash" { list.remove(Set(ids)) }
             case .messageArchive(let ids): if v == "inbox" { list.remove(Set(ids)) }
             case .messageMove(let ids, _): if v != "all" && v != "search" { list.remove(Set(ids)) }
@@ -860,6 +882,33 @@ final class WindowModel {
         guard !t.isEmpty else { return }
         act([.color(threadIds: t, color: color)], label: String(localized: "Color"),
             note: color.map { String(localized: "Colored \(FlagColors.name($0))") } ?? String(localized: "Color removed"))
+    }
+
+    /// "This is safe": takes the warning off (Undo puts it back).
+    func markSafe(_ threadId: ID) {
+        act([.markSafe(threadIds: [threadId], safe: true)], label: String(localized: "This is safe"), note: String(localized: "Marked as safe"))
+    }
+
+    func isOwn(_ email: String) -> Bool {
+        store.mailboxes.contains { $0.email.caseInsensitiveCompare(email) == .orderedSame }
+            || store.identities.contains { $0.email.caseInsensitiveCompare(email) == .orderedSame }
+    }
+
+    func checkWithAI(_ message: Message, in detail: ThreadDetailStore) {
+        guard !checkingAI.contains(message.id) else { return }
+        checkingAI.insert(message.id)
+        Task {
+            defer { checkingAI.remove(message.id) }
+            do {
+                let check = try await store.api.aiCheck(messageId: message.id)
+                detail.setAiCheck(check, of: message.id)
+                await detail.load()
+                await list.refresh()
+                if check.verdict == .legit { ToastCenter.shared.show(check.quietLine) }
+            } catch {
+                ToastCenter.shared.show(String(localized: "Couldn't check with AI: \(error.localizedDescription)"))
+            }
+        }
     }
 
     func togglePin(_ ids: Set<ID>? = nil) {

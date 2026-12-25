@@ -98,13 +98,15 @@ final class LinkPreviewController: UIViewController {
 
 extension View {
     /// "Check this link": where a link whose text shows another domain really goes.
-    func linkMismatchAlert(_ link: Binding<LinkInfo?>, open: @escaping (URL) -> Void) -> some View {
-        let text = link.wrappedValue?.mismatchMessage
+    func linkMismatchAlert(_ link: Binding<LinkInfo?>, risky: Bool = false, open: @escaping (URL) -> Void) -> some View {
+        // A message marked dangerous says so instead of naming the link's text.
+        let message: (LinkInfo) -> (title: String, body: String, open: String, cancel: String) = { risky ? $0.riskMessage : $0.mismatchMessage }
+        let text = link.wrappedValue.map(message)
         return alert(text?.title ?? "", isPresented: Binding(get: { link.wrappedValue != nil }, set: { if !$0 { link.wrappedValue = nil } }), presenting: link.wrappedValue) { l in
-            Button(l.mismatchMessage.open) { open(l.url) }
+            Button(message(l).open) { open(l.url) }
             Button("Cancel", role: .cancel) {}
         } message: { l in
-            Text(l.mismatchMessage.body)
+            Text(message(l).body)
         }
     }
 }

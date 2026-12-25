@@ -86,6 +86,9 @@ public struct SettingsAccount: Codable, Sendable, Hashable {
     public var readReceipts: ReadReceipts = .ask
     public var requestReadReceipts: Bool = false
     public var nudges: Bool = true
+    public var aiScreening: AiScreening = .off
+    public var listLayout: ListLayout = .rows
+    public var listColumns: [ListColumn] = ListColumn.standard
 
     public enum ReadReceipts: String, Codable, Sendable, CaseIterable { case ask, never }
 
@@ -137,7 +140,7 @@ public struct SettingsAccount: Codable, Sendable, Hashable {
         case defaultReply, sendShortcut, afterArchive, language, timeFormat, aiEnabled, hubMailCopy, timeZone
         case stripLinkTracking, warnExternalRecipients, confirmBeforeSend, phishingReportAddress
         case swipeLeftLong, swipeRightLong, sortBy, sortOrder, dateGroups, previewLines, showAvatars, snoozeTimes
-        case sendAndArchive, readReceipts, requestReadReceipts, nudges
+        case sendAndArchive, readReceipts, requestReadReceipts, nudges, aiScreening, listLayout, listColumns
     }
 
     public init(from decoder: Decoder) throws {
@@ -184,6 +187,9 @@ public struct SettingsAccount: Codable, Sendable, Hashable {
         readReceipts = try c.lenient(.readReceipts, fallback: d.readReceipts)
         requestReadReceipts = try c.decodeIfPresent(Bool.self, forKey: .requestReadReceipts) ?? d.requestReadReceipts
         nudges = try c.decodeIfPresent(Bool.self, forKey: .nudges) ?? d.nudges
+        aiScreening = (try? c.lenient(.aiScreening, fallback: d.aiScreening)) ?? d.aiScreening
+        listLayout = (try? c.lenient(.listLayout, fallback: d.listLayout)) ?? d.listLayout
+        listColumns = ColumnLayout.cleaned((try? c.decodeIfPresent([String].self, forKey: .listColumns)) ?? nil)
     }
 }
 
@@ -292,7 +298,7 @@ extension SettingsAccount {
         case defaultReply, sendShortcut, afterArchive, language, timeFormat, aiEnabled, hubMailCopy, timeZone
         case stripLinkTracking, warnExternalRecipients, confirmBeforeSend, phishingReportAddress
         case swipeLeftLong, swipeRightLong, sortBy, sortOrder, dateGroups, previewLines, showAvatars, snoozeTimes
-        case sendAndArchive, readReceipts, requestReadReceipts, nudges
+        case sendAndArchive, readReceipts, requestReadReceipts, nudges, aiScreening, listLayout, listColumns
     }
 }
 

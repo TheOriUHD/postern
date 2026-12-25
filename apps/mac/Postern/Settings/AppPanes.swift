@@ -329,6 +329,16 @@ struct AppearancePane: View {
                     Text("Where an open conversation appears next to the list.")
                 }
                 .pickerStyle(.segmented)
+                if session.store?.has("listColumns") ?? false {
+                    Picker(selection: store.binding(\.listLayout, .listLayout)) {
+                        Text("Rows").tag(ListLayout.rows)
+                        Text("Columns").tag(ListLayout.columns)
+                    } label: {
+                        Text("Mail list")
+                        Text("Columns shows one line per conversation in a table with a header.")
+                    }
+                    .pickerStyle(.segmented)
+                }
                 Toggle(isOn: store.binding(\.conversationView, .conversationView)) {
                     Text("Group messages into conversations")
                     Text(listPower ? "Turn off to list every message on its own. Opening one still shows the whole conversation."
@@ -833,6 +843,8 @@ private struct ShortcutRecorder: View {
 /// Optional AI features with the user's own key (web AiSettings).
 struct AIPane: View {
     @Environment(SettingsStore.self) private var store
+    @Environment(AppSession.self) private var session
+    private var mail: MailStore? { session.store }
     @State private var config: SettingsLoad<SettingsAIConfig> = .loading
     @State private var provider = "anthropic"
     @State private var model = ""
@@ -842,6 +854,13 @@ struct AIPane: View {
     @State private var saved = false
 
     private var available: Bool { store.hub?.has("ai") == true }
+    private var screening: Bool { store.hub?.has("aiScreening") == true }
+    private var choice: AIProviderChoice { AIProviderChoice(rawValue: provider) ?? .anthropic }
+    /// Screening needs a provider that is saved and usable.
+    private var ready: Bool {
+        if case .loaded(let c) = config { return c.ready }
+        return false
+    }
 
     var body: some View {
         Form {
@@ -867,15 +886,17 @@ struct AIPane: View {
                     case .failed(let m): SettingsLoadFailed(message: m) { await load() }
                     case .loaded(let c):
                         Picker("Provider", selection: $provider) {
-                            Text("Anthropic").tag("anthropic")
-                            Text("OpenAI-compatible or local").tag("openai-compatible")
+                            Text("Anthropic").tag(AIProviderChoice.anthropic.rawValue)
+                            Text("OpenAI").tag(AIProviderChoice.openai.rawValue)
+                            Text("Other (OpenAI-compatible)").tag(AIProviderChoice.compatible.rawValue)
                         }
-                        .pickerStyle(.segmented)
-                        TextField(text: $model, prompt: Text(provider == "anthropic" ? "Automatic" : "llama3.1")) {
+                        .pickerStyle(.menu)
+                        .onChange(of: provider) { baseUrl = choice.field(from: baseUrl) }
+                        TextField(text: $model, prompt: Text(verbatim: choice == .anthropic ? String(localized: "Automatic") : choice == .openai ? "gpt-5-mini" : "llama3.1")) {
                             Text("Model")
-                            Text(provider == "anthropic" ? "Leave it empty to use Haiku for summaries and Sonnet for drafting. A model you enter is used for both." : "The model name your service expects. It's used for summaries and drafting.")
+                            Text(choice == .anthropic ? "Leave it empty to use Haiku for summaries and Sonnet for drafting. A model you enter is used for both." : "The model name your service expects. It's used for summaries and drafting.")
                         }
-                        if provider == "openai-compatible" {
+                        if choice == .compatible {
                             TextField(text: $baseUrl, prompt: Text("http://ollama.local:11434/v1")) {
                                 Text("Web address")
                                 Text("For example http://ollama.local:11434/v1")
@@ -892,6 +913,20 @@ struct AIPane: View {
                         }
                     }
                 }
+                if screening {
+                    Section {
+                        Picker("Check new mail for scams", selection: store.binding(\.aiScreening, .aiScreening)) {
+                            Text("Off").tag(AiScreening.off)
+                            Text("Show a rating").tag(AiScreening.rate)
+                            Text("Show a rating and move scams to Spam").tag(AiScreening.spam)
+                        }
+                        .pickerStyle(.radioGroup)
+                        .disabled(!ready)
+                    } footer: {
+                        Text("Only mail from people you don't know is checked. Its sender, subject, links and text are sent to your AI provider. Postern's own checks always run, also without AI.")
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
         }
         .formStyle(.grouped)
@@ -902,7 +937,8 @@ struct AIPane: View {
         do {
             let c = try await store.api.aiConfig()
             config = .loaded(c)
-            provider = c.provider
+            provider = AIProviderChoice(provider: c.provider, baseUrl: c.baseUrl).rawValue
+            mail?.noteAIConfig(c)
             model = c.model
             baseUrl = c.baseUrl ?? ""
         } catch { config = .failed(SettingsErrorText.describe(error)) }
@@ -911,8 +947,10 @@ struct AIPane: View {
     private func save() {
         saved = false
         action.run(fallback: String(localized: "The AI settings weren't saved. Try again.")) {
-            let c = try await store.api.setAIConfig(provider: provider, model: model.isEmpty ? nil : model, baseUrl: baseUrl.isEmpty ? nil : baseUrl, apiKey: apiKey.isEmpty ? nil : apiKey)
+            let url = choice.baseUrl(typed: baseUrl)
+            let c = try await store.api.setAIConfig(provider: choice.provider, model: model.isEmpty ? nil : model, baseUrl: url, apiKey: apiKey.isEmpty ? nil : apiKey)
             config = .loaded(c)
+            mail?.noteAIConfig(c)
             apiKey = ""
             saved = true
         }

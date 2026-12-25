@@ -48,6 +48,8 @@ struct ThreadListView: View {
     @Bindable var model: WindowModel
     @AppStorage("listDensity") private var localDensity: ListDensity = .standard
     @AppStorage("listAvatars") private var avatars = false
+    /// How wide the list is: a table needs room.
+    @State private var width: CGFloat = 0
 
     private var settings: AccountSettings { model.store.settings }
 
@@ -101,13 +103,17 @@ struct ThreadListView: View {
         .onChange(of: model.query) { _, _ in model.syncList() }
         .navigationTitle(model.title)
         .navigationSubtitle(model.subtitle)
-        .navigationSplitViewColumnWidth(min: 330, ideal: 380, max: 560)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
     @ViewBuilder
     private var threads: some View {
         let list = model.list
-        if !list.loaded {
+        let table = model.showsColumns && ColumnLayout.usesTable(settings.listLayout, width: width)
+        if !list.loaded && table && list.error == nil {
+            // The header stays while another order or place loads.
+            columns(list)
+        } else if !list.loaded {
             SkeletonList(density: density)
         } else if let error = list.error, list.threads.isEmpty {
             ContentUnavailableView {
@@ -120,9 +126,50 @@ struct ThreadListView: View {
             }
         } else if list.threads.isEmpty {
             EmptyListView(model: model)
+        } else if table {
+            columns(list)
         } else {
             threadList(list)
         }
+    }
+
+    private func columns(_ list: ThreadListStore) -> some View {
+        VStack(spacing: 0) {
+            ColumnTable(model: model, listId: ObjectIdentifier(list), rows: tableRows(list),
+                        columns: settings.listColumns, shown: ColumnLayout.shown(settings.listColumns, width: width),
+                        selection: model.selection, cursor: model.markingCursor,
+                        sort: list.query.effectiveSort, order: list.query.effectiveOrder, sortable: model.hasListPower,
+                        recipients: model.query.view == "sent", highlight: model.activeSearch,
+                        tags: model.store.tags, mailboxes: model.store.mailboxes, listPower: model.hasListPower)
+                .accessibilityIdentifier("threadTable")
+            if !list.hasMore, let extras = model.searchExtras, extras.offersServerSearch {
+                ServerSearchBar(extras: extras)
+            }
+        }
+    }
+
+    private func tableRows(_ list: ThreadListStore) -> [ColumnTable.Row] {
+        var out: [ColumnTable.Row] = []
+        func add(_ title: String?, _ threads: [ThreadSummary]) {
+            if let title { out.append(.header(title)) }
+            out += threads.map(ColumnTable.Row.thread)
+        }
+        let extras = model.searchExtras
+        let top = extras?.top ?? []
+        if !top.isEmpty {
+            add(String(localized: "Top Results"), top)
+            let ids = Set(top.map(\.id))
+            let rest = list.threads.filter { !ids.contains($0.id) }
+            if !rest.isEmpty { add(String(localized: "All Results"), rest) }
+        } else {
+            out.reserveCapacity(list.threads.count + 8)
+            for section in sections(list.threads) { add(section.title, section.rows) }
+        }
+        if !list.hasMore, let extras, extras.offersServerSearch {
+            let more = extras.serverOnly(excluding: list.threads)
+            if !more.isEmpty { add(String(localized: "On the Server"), more) }
+        }
+        return out
     }
 
     private var multipleMailboxes: Bool { model.store.mailboxes.count > 1 }
@@ -213,7 +260,7 @@ struct ThreadListView: View {
                 ThreadRow(thread: t, store: model.store, density: density, avatars: settings.showAvatars, showMailbox: multipleMailboxes,
                           highlight: model.activeSearch, previewLines: settings.previewLines, listPower: model.hasListPower,
                           showsSize: model.list.query.effectiveSort == .size,
-                          selected: model.selection.contains(key))
+                          selected: model.selection.contains(key), recipients: model.query.view == "sent")
             }
             .tag(key)
             // A selected row keeps the system's highlight; its colour shows as a swatch.
@@ -292,21 +339,9 @@ private struct HoverRow<Content: View>: View {
         content()
             .overlay(alignment: .topTrailing) {
                 if hovering && model.selection.count <= 1 {
-                    HStack(spacing: 0) {
-                        if archiveMeaningless {
-                            button(model.query.view == "spam" ? "Not Junk" : "Move to Inbox", "tray.and.arrow.down") { model.moveToInbox(key) }
-                        } else {
-                            button("Archive", "archivebox") { model.archive(key) }
-                        }
-                        button(model.inTrashOrSpam ? "Delete Forever…" : "Move to Trash", "trash") { model.trash(key) }
-                        button(thread.flagged ? "Unstar" : "Star", thread.flagged ? "star.slash" : "star") { model.toggleFlag(key) }
-                        button(thread.isUnread ? "Mark as Read" : "Mark as Unread", thread.isUnread ? "envelope.open" : "envelope.badge") { model.toggleRead(key) }
-                    }
-                    .padding(2)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
-                    .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator, lineWidth: 0.5))
-                    .padding(.top, 2)
-                    .transition(.opacity)
+                    HoverButtons(model: model, thread: thread)
+                        .padding(.top, 2)
+                        .transition(.opacity)
                 }
             }
             .onHover { hovering = $0 }
@@ -317,6 +352,31 @@ private struct HoverRow<Content: View>: View {
             .accessibilityAction(named: Text("Move to Trash")) { model.trash(key) }
             .accessibilityAction(named: Text(thread.flagged ? "Unstar" : "Star")) { model.toggleFlag(key) }
             .accessibilityAction(named: Text(thread.isUnread ? "Mark as Read" : "Mark as Unread")) { model.toggleRead(key) }
+    }
+}
+
+/// Archive (or Move to Inbox), Trash, Flag and Read/Unread, floating over a row.
+struct HoverButtons: View {
+    let model: WindowModel
+    let thread: ThreadSummary
+
+    private var key: Set<ID> { [thread.rowKey] }
+    private var archiveMeaningless: Bool { ["archive", "trash", "spam", "sent"].contains(model.query.view) }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            if archiveMeaningless {
+                button(model.query.view == "spam" ? "Not Junk" : "Move to Inbox", "tray.and.arrow.down") { model.moveToInbox(key) }
+            } else {
+                button("Archive", "archivebox") { model.archive(key) }
+            }
+            button(model.inTrashOrSpam ? "Delete Forever…" : "Move to Trash", "trash") { model.trash(key) }
+            button(thread.flagged ? "Unstar" : "Star", thread.flagged ? "star.slash" : "star") { model.toggleFlag(key) }
+            button(thread.isUnread ? "Mark as Read" : "Mark as Unread", thread.isUnread ? "envelope.open" : "envelope.badge") { model.toggleRead(key) }
+        }
+        .padding(2)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator, lineWidth: 0.5))
     }
 
     private func button(_ title: LocalizedStringResource, _ symbol: String, _ action: @escaping () -> Void) -> some View {
@@ -565,6 +625,8 @@ struct ThreadRow: View {
     var showsSize = false
     /// Part of the selection: the row's colour moves from the background into a swatch.
     var selected = false
+    /// The Sent view: the row names who you wrote to.
+    var recipients = false
 
     static func minHeight(_ d: ListDensity) -> CGFloat {
         switch d {
@@ -627,6 +689,9 @@ struct ThreadRow: View {
                     .font(.system(size: 13, weight: unread ? .semibold : .regular))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
+                    // The mark loses its word before the name gets squeezed.
+                    .layoutPriority(1)
+                if let risk = thread.risk { RiskMark(level: risk).layoutPriority(0.5) }
                 if thread.messageCount > 1 && !thread.isMessageRow {
                     Text("\(thread.messageCount)")
                         .font(.caption2.monospacedDigit())
@@ -665,10 +730,13 @@ struct ThreadRow: View {
 
     private var compact: some View {
         HStack(spacing: 8) {
-            Text(senders)
-                .font(.system(size: 12.5, weight: unread ? .semibold : .regular))
-                .lineLimit(1)
-                .frame(width: 150, alignment: .leading)
+            HStack(spacing: 4) {
+                if let risk = thread.risk { RiskMark(level: risk, showsWord: false) }
+                Text(senders)
+                    .font(.system(size: 12.5, weight: unread ? .semibold : .regular))
+                    .lineLimit(1)
+            }
+            .frame(width: 150, alignment: .leading)
             Text(highlighted(thread.subject.isEmpty ? String(localized: "(No Subject)") : thread.subject))
                 .font(.system(size: 12.5, weight: unread ? .medium : .regular))
                 .foregroundStyle(unread ? .primary : .secondary)
@@ -766,6 +834,7 @@ struct ThreadRow: View {
 
     private var senders: String {
         let me = Set(store.mailboxes.map { $0.email.lowercased() })
+        if recipients { return thread.recipientNames(own: me).joined(separator: ", ") }
         // First names for people only: "The Daily Byte" stays whole instead of becoming "The".
         let names = thread.participants.map { $0.shortName(me: me, meLabel: String(localized: "me")) }
         var seen = Set<String>()
@@ -788,6 +857,7 @@ struct ThreadRow: View {
     private var accessibilityText: String {
         var parts = [senders, thread.subject, thread.snippet, dateText]
         if unread { parts.insert(String(localized: "Unread"), at: 0) }
+        if let risk = thread.risk { parts.insert(risk.word, at: 0) }
         if thread.flagged { parts.append(listPower ? String(localized: "Flagged \(FlagColors.name(thread.flagColor))") : String(localized: "Starred")) }
         if listPower, thread.flagged, let due = thread.flagDueAt { parts.append(FlagDue.label(due)) }
         if let color = thread.color { parts.append(String(localized: "Color: \(FlagColors.name(color))")) }

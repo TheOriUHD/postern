@@ -15,6 +15,8 @@ public enum MailCommand: Sendable, Hashable {
     case flagWith(threadIds: [ID], color: Int?, due: Due)
     /// The row colour in the mail list (capability "threadColor"); nil takes it off.
     case color(threadIds: [ID], color: Int?)
+    /// "This is safe" on a conversation marked risky ("scamCheck"); safe: false takes it back.
+    case markSafe(threadIds: [ID], safe: Bool)
     case archive(threadIds: [ID])
     case moveToInbox(threadIds: [ID])
     case trash(threadIds: [ID])
@@ -64,7 +66,7 @@ public enum MailCommand: Sendable, Hashable {
 
     public var threadIds: [ID] {
         switch self {
-        case .markRead(let t, _), .flag(let t, _), .flagWith(let t, _, _), .color(let t, _), .archive(let t), .moveToInbox(let t), .trash(let t), .spam(let t, _), .delete(let t),
+        case .markRead(let t, _), .flag(let t, _), .flagWith(let t, _, _), .color(let t, _), .markSafe(let t, _), .archive(let t), .moveToInbox(let t), .trash(let t), .spam(let t, _), .delete(let t),
              .move(let t, _), .tag(let t, _, _), .snooze(let t, _), .pin(let t, _), .mute(let t, _), .followUp(let t, _),
              .notifyReplies(let t, _), .reportPhishing(let t):
             return t
@@ -78,6 +80,7 @@ public enum MailCommand: Sendable, Hashable {
         case .markRead: "thread.markRead"
         case .flag, .flagWith: "thread.flag"
         case .color: "thread.color"
+        case .markSafe: "thread.markSafe"
         case .archive: "thread.archive"
         case .moveToInbox: "thread.moveToInbox"
         case .trash: "thread.trash"
@@ -132,6 +135,7 @@ public enum MailCommand: Sendable, Hashable {
         case .archive(let t), .moveToInbox(let t), .trash(let t), .delete(let t), .reportPhishing(let t): ids("threadIds", t)
         case .color(let t, let color): ids("threadIds", t); o["color"] = color.map { .number(Double(FlagColors.clamp($0))) } ?? .null
         case .spam(let t, let spam): ids("threadIds", t); o["spam"] = .bool(spam)
+        case .markSafe(let t, let safe): ids("threadIds", t); o["safe"] = .bool(safe)
         case .move(let t, let f): ids("threadIds", t); o["folderId"] = .string(f)
         case .tag(let t, let tag, let add): ids("threadIds", t); o["tagId"] = .string(tag); o["add"] = .bool(add)
         case .snooze(let t, let until): ids("threadIds", t); date("until", until)
@@ -233,6 +237,8 @@ public enum Optimistic {
             case .at(let d): t.flagDueAt = d
             }
         case .color(_, let color): t.color = color.map(FlagColors.clamp)
+        // Taking it back needs the level it had: MailStore keeps it.
+        case .markSafe(_, let safe): if safe { t.risk = nil }
         case .archive:
             t.inInbox = false
             t.folderIds = uniq(folders.without(t.folderIds, roles: [.inbox]) + folders.folders(t.mailboxIds, role: .archive))
@@ -355,6 +361,8 @@ public enum Inverse {
             return restoreFlags(threads)
         case .color(_, let color):
             return grouped(\.color).filter { $0.0 != color }.map { .color(threadIds: ids($0.1), color: $0.0) }
+        case .markSafe(_, let safe):
+            return nonEmpty([.markSafe(threadIds: ids(threads.filter { ($0.risk != nil) == safe }), safe: !safe)])
         case .archive:
             return nonEmpty([.moveToInbox(threadIds: ids(threads.filter(\.inInbox)))])
         case .moveToInbox:
@@ -408,7 +416,7 @@ public enum Inverse {
 extension MailCommand {
     public var isThreadCommand: Bool {
         switch self {
-        case .markRead, .flag, .flagWith, .color, .archive, .moveToInbox, .trash, .spam, .delete, .move, .tag, .snooze, .pin, .mute, .followUp, .notifyReplies, .reportPhishing: true
+        case .markRead, .flag, .flagWith, .color, .markSafe, .archive, .moveToInbox, .trash, .spam, .delete, .move, .tag, .snooze, .pin, .mute, .followUp, .notifyReplies, .reportPhishing: true
         default: false
         }
     }

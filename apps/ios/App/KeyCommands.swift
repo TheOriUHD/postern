@@ -414,6 +414,13 @@ struct CommandPalette: View {
         out.append(Item(id: "check", title: String(localized: "Check for New Mail"), group: String(localized: "App"), symbol: "arrow.clockwise") {
             Task { await model.refresh() }
         })
+        if ColumnList.available && model.hasColumns {
+            let columns = model.showsColumns
+            out.append(Item(id: "app.listLayout", title: columns ? String(localized: "Use Row Layout") : String(localized: "Use Column Layout"),
+                            group: String(localized: "App"), symbol: columns ? "list.bullet" : "tablecells") {
+                model.setListLayout(columns ? .rows : .columns)
+            })
+        }
         if open, let d = model.detail {
             out.append(Item(id: "print", title: String(localized: "Print Conversation"), group: String(localized: "Conversation"), symbol: "printer") {
                 Printing.print(d, model: model)

@@ -129,6 +129,8 @@ struct MailWindow: View {
     let engineOrigin: String?
     @State private var model: WindowModel
     @State private var columns = NavigationSplitViewVisibility.all
+    /// A window with room for a wide list next to the reading pane.
+    @State private var wideWindow = false
     @State private var keys = KeyShortcutMonitor()
     @FocusState private var searchFocused: Bool
     @SceneStorage("sidebarItem") private var savedPlace: String?
@@ -145,20 +147,8 @@ struct MailWindow: View {
 
     var body: some View {
         @Bindable var model = model
-        NavigationSplitView(columnVisibility: $columns) {
-            SidebarView(model: model)
-        } content: {
-            ThreadListView(model: model)
-                .navigationSplitViewColumnWidth(min: 300, ideal: 380, max: 560)
-        } detail: {
-            // Without a floor the list keeps its width and the reading pane is what gives way:
-            // sender names and the reply buttons were cut to a few letters.
-            // The reading actions belong to this column: attached to the window they were laid
-            // out leftwards over the list whenever they didn't fit next to the search field.
-            detail
-                .navigationSplitViewColumnWidth(min: 400, ideal: 600)
-                .toolbar(id: "mail.v4") { MailToolbar(model: model) }
-        }
+        splitView
+        .onGeometryChange(for: Bool.self) { $0.size.width >= 1350 } action: { wideWindow = $0 }
         .navigationSplitViewStyle(.balanced)
         .navigationTitle(model.title)
         .navigationSubtitle(model.subtitle)
@@ -248,6 +238,75 @@ struct MailWindow: View {
         }
     }
 
+    /// Three columns with the reading pane on the right; with it below or off, the list and the
+    /// conversation share the second column.
+    @ViewBuilder
+    private var splitView: some View {
+        if model.readingPane == "right" {
+            NavigationSplitView(columnVisibility: $columns) {
+                SidebarView(model: model)
+            } content: {
+                // A table needs more room than rows.
+                ThreadListView(model: model)
+                    .navigationSplitViewColumnWidth(min: model.showsColumns ? (wideWindow ? 640 : 425) : 300, ideal: model.showsColumns ? 660 : 380,
+                                                    max: model.showsColumns ? 1100 : 560)
+            } detail: {
+                // Without a floor the list keeps its width and the reading pane is what gives way:
+                // sender names and the reply buttons were cut to a few letters.
+                // The reading actions belong to this column: attached to the window they were laid
+                // out leftwards over the list whenever they didn't fit next to the search field.
+                detail
+                    .navigationSplitViewColumnWidth(min: 400, ideal: 600)
+                    .toolbar(id: "mail.v4") { MailToolbar(model: model) }
+            }
+        } else {
+            NavigationSplitView(columnVisibility: $columns) {
+                SidebarView(model: model)
+            } detail: {
+                Group {
+                    if model.readingPane == "off" { replacingPane } else { bottomPane }
+                }
+                .navigationSplitViewColumnWidth(min: 500, ideal: 900)
+                .toolbar(id: "mail.v4") { MailToolbar(model: model) }
+            }
+        }
+    }
+
+    /// Reading pane below the list, as Mail's column layout has it.
+    @ViewBuilder
+    private var bottomPane: some View {
+        if model.isLocalList {
+            ThreadListView(model: model)
+        } else {
+            BottomSplit {
+                ThreadListView(model: model)
+            } bottom: {
+                detail
+            }
+        }
+    }
+
+    /// Reading pane off: the open conversation takes the list's place. The list stays underneath,
+    /// keeping its place and the keyboard.
+    private var replacingPane: some View {
+        let opened = !model.isLocalList && model.selection.count == 1 && !model.marking && model.detail != nil
+        return ZStack {
+            ThreadListView(model: model)
+                .opacity(opened ? 0 : 1)
+                .allowsHitTesting(!opened)
+                .accessibilityHidden(opened)
+            if opened {
+                detail
+                    .toolbar {
+                        ToolbarItem(placement: .navigation) {
+                            Button { model.selection = [] } label: { Label("Back", systemImage: "chevron.backward") }
+                                .help("Back to the List (Esc)")
+                        }
+                    }
+            }
+        }
+    }
+
     /// "invoice fr" + "from:fred@x.test " → "invoice from:fred@x.test ".
     static func replacingLastToken(_ text: String, with insert: String) -> String {
         guard let r = text.range(of: #"\S*$"#, options: .regularExpression) else { return insert }
@@ -332,6 +391,42 @@ struct MailWindow: View {
             Button("Move to Trash", role: .destructive) { model.cleanUp(id) }
         }
         Button("Cancel", role: .cancel) {}
+    }
+}
+
+/// The list above and the conversation below, with a divider to drag. Where it was is kept on
+/// this Mac.
+private struct BottomSplit<Top: View, Bottom: View>: View {
+    @ViewBuilder let top: Top
+    @ViewBuilder let bottom: Bottom
+    @AppStorage("readingPaneShare") private var share = 0.45
+
+    var body: some View {
+        GeometryReader { geo in
+            let height = geo.size.height
+            let listHeight = min(max(height * share, 140), max(140, height - 200))
+            VStack(spacing: 0) {
+                top.frame(height: listHeight)
+                Rectangle()
+                    .fill(Color(nsColor: .separatorColor))
+                    .frame(height: 1)
+                    .overlay {
+                        Color.clear
+                            .frame(height: 9)
+                            .contentShape(Rectangle())
+                            .pointerStyle(.rowResize)
+                            .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .named("readingSplit"))
+                                .onChanged { share = min(0.85, max(0.15, $0.location.y / height)) })
+                    }
+                    .zIndex(1)
+                    .accessibilityElement()
+                    .accessibilityLabel("Reading pane size")
+                    .accessibilityValue(share.formatted(.percent.precision(.fractionLength(0))))
+                    .accessibilityAdjustableAction { share = min(0.85, max(0.15, share + ($0 == .increment ? 0.05 : -0.05))) }
+                bottom.frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .coordinateSpace(name: "readingSplit")
+        }
     }
 }
 

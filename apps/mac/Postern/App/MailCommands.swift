@@ -76,6 +76,8 @@ struct MailCommands: Commands {
                 model?.updateSettings(SettingsPatch(account: ["showAvatars": .bool(v)])) { $0.showAvatars = v }
             }))
             .disabled(model == nil)
+            Toggle("Use Column Layout", isOn: Binding(get: { model?.showsColumns ?? false }, set: { model?.setListLayout($0 ? .columns : .rows) }))
+                .disabled(!(model?.hasColumns ?? false))
             // Always listed (disabled without a mail window or on an older Hub), like Mail's View menu.
             let listOn = model.map { $0.hasListPower && !$0.isLocalList } ?? false
             Menu("Sort By") {

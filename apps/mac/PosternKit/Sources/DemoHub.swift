@@ -19,6 +19,9 @@ public final class DemoHub: @unchecked Sendable {
     var bodies: [String: Object]
     /// Imports started in the demo (DemoHub+Reading).
     var importJobs: [String: Object] = [:]
+    /// Risk levels "This is safe" took off, and the AI settings (DemoHub+Scam).
+    var safeRisk: [String: String] = [:]
+    var aiConfig: Object = ["provider": "anthropic", "model": "", "hasKey": false]
     private let contacts: Any
     private var drafts: [Object] = []
     /// S/MIME certificates added or removed in the demo.
@@ -76,11 +79,15 @@ public final class DemoHub: @unchecked Sendable {
         messages.merge(reading.messages) { a, _ in a }
         bodies.merge(reading.bodies) { a, _ in a }
         addTrustDetails()
+        let scam = Self.scamDemo(now: now)
+        threads += scam.threads
+        messages.merge(scam.messages) { a, _ in a }
+        bodies.merge(scam.bodies) { a, _ in a }
         // Search depth: top results, server search, saved searches and the attachment list,
         // with one saved search to show in the sidebar.
         if var hub = bootstrap["hub"] as? Object {
             var caps = hub["capabilities"] as? [String] ?? []
-            for c in ["searchTop", "searchServer", "savedSearches", "attachmentList"] where !caps.contains(c) { caps.append(c) }
+            for c in ["searchTop", "searchServer", "savedSearches", "attachmentList", "scamCheck", "aiScreening", "listColumns", "ai"] where !caps.contains(c) { caps.append(c) }
             hub["capabilities"] = caps
             bootstrap["hub"] = hub
         }
@@ -159,8 +166,13 @@ public final class DemoHub: @unchecked Sendable {
         let raw = Self.rawBody(request)
         let body = (try? JSONSerialization.jsonObject(with: raw) as? Object) ?? [:]
 
+        if path.first == "ai", let out = answerAI(method: method, path: path, body: body) { return ok(out) }
+
         switch (method, path.first ?? "", path.count) {
         case ("GET", "info", 1): return ok(hubInfo)
+        // The Settings screens ask who is signed in.
+        case ("GET", "auth", 2) where path[1] == "session":
+            return ok(["user": bootstrap["user"] ?? [:], "device": bootstrap["device"] ?? [:]])
         case ("GET", "proxy", 2) where path[1] == "bimi": return (200, Data(Self.demoLogo.utf8))
         case ("PATCH", "folders", 2):
             var all = bootstrap["folders"] as? [Object] ?? []
@@ -484,7 +496,15 @@ public final class DemoHub: @unchecked Sendable {
         t["sentAt"] = last["date"]
         t["sentMessageId"] = last["id"]
         t["sentSnippet"] = last["snippet"] ?? ""
+        t["sentTo"] = Self.recipients(last)
         return t
+    }
+
+    /// protocol `ThreadSummary.sentTo`: To, else Cc and Bcc, five at most.
+    private static func recipients(_ m: Object) -> [Object] {
+        let to = m["to"] as? [Object] ?? []
+        let all = to.isEmpty ? (m["cc"] as? [Object] ?? []) + (m["bcc"] as? [Object] ?? []) : to
+        return Array(all.prefix(5))
     }
 
     /// A conversation with its size (all its messages).
@@ -499,6 +519,7 @@ public final class DemoHub: @unchecked Sendable {
         var row = t
         let folders = m["folderIds"] as? [String] ?? []
         row["messageId"] = m["id"]
+        row["sentTo"] = folders.contains { roles[$0] == "sent" } ? Self.recipients(m) : nil
         row["subject"] = m["subject"] ?? t["subject"]
         row["snippet"] = m["snippet"] ?? ""
         row["participants"] = [m["from"] ?? [:]]
@@ -649,6 +670,9 @@ public final class DemoHub: @unchecked Sendable {
                     messages[id] = list
                 }
             case "thread.color": t["color"] = command["color"] as? Int
+            case "thread.markSafe":
+                markSafe(id, safe: command["safe"] as? Bool == true)
+                continue
             case "thread.notifyReplies": t["notifyReplies"] = command["notifyReplies"]
             case "thread.reportPhishing":
                 t["inInbox"] = false

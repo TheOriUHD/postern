@@ -59,6 +59,19 @@ struct AppearanceSettings: View {
                 Text("Compact hides pictures and shows one line of preview.")
             }
             Section {
+                if ColumnList.available, model.store.has("listColumns") {
+                    Picker("Mail list", selection: model.binding(\.listLayout, .listLayout) { .string($0.rawValue) }) {
+                        Text("Rows").tag(ListLayout.rows)
+                        Text("Columns").tag(ListLayout.columns)
+                    }
+                    if model.account.listLayout == .columns {
+                        Picker("Reading pane", selection: model.binding(\.readingPane, .readingPane) { .string($0.rawValue) }) {
+                            Text("Right").tag(SettingsAccount.ReadingPane.right)
+                            Text("Bottom").tag(SettingsAccount.ReadingPane.bottom)
+                            Text("Off").tag(SettingsAccount.ReadingPane.off)
+                        }
+                    }
+                }
                 Toggle("Group messages into conversations", isOn: model.binding(\.conversationView, .conversationView) { .bool($0) })
                 Toggle("Group by date", isOn: model.binding(\.dateGroups, .dateGroups) { .bool($0) })
                 Picker("Preview lines", selection: model.binding(\.previewLines, .previewLines) { .number(Double($0)) }) {

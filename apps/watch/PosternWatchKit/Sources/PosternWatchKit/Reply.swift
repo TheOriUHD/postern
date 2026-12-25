@@ -75,7 +75,7 @@ public enum QuickReply {
 
     /// "To Ada, Grace" for the reply screen.
     public static func recipientsLine(_ d: DraftInput, me: Set<String> = []) -> String {
-        let names = (d.to + d.cc).map { $0.shortName(me: me, meLabel: String(localized: "me")) }
+        let names = (d.to + d.cc).map { $0.shortName(me: me, meLabel: String(localized: "recipient.me", defaultValue: "me")) }
         return names.isEmpty ? "" : names.joined(separator: ", ")
     }
 }

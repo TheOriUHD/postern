@@ -5,6 +5,7 @@ struct MailboxesView: View {
     @Bindable var model: MailModel
     /// A side column next to the list, which has its own New Message button.
     var wide = false
+    @FocusState private var keyboardHere: Bool
     @State private var space: ID?
     /// Edit: hidden folders show (with Show/Hide), favorites can be starred, and each mailbox
     /// offers New Folder.
@@ -130,6 +131,7 @@ struct MailboxesView: View {
             .modifier(FlatSidebarRows(enabled: wide))
         }
         .listStyle(.insetGrouped)
+        .focused($keyboardHere)
         .listSectionSpacing(wide ? .compact : .default)
         .scrollContentBackground(wide ? .hidden : .automatic)
         .background { if wide { Color(uiColor: .systemBackground).ignoresSafeArea() } }
@@ -345,7 +347,7 @@ struct MailboxesView: View {
             // listens, and only as a side column: elsewhere a gesture swallows the tap.
             .simultaneousGesture(TapGesture().onEnded { model.pickAgain() }, isEnabled: wide && model.place == place)
         }
-        .listRowBackground(wide ? AnyView(SidebarSelection(selected: model.place == place)) : nil)
+        .listRowBackground(wide ? AnyView(SidebarSelection(selected: model.place == place, focused: keyboardHere)) : nil)
         // Conversations dragged here (iPad): moved, tagged, archived…
     }
 }
@@ -367,9 +369,11 @@ private struct FlatSidebarRows: ViewModifier {
 /// The selected place in a side column: a light accent fill, not the system's grey block.
 private struct SidebarSelection: View {
     let selected: Bool
+    /// The keyboard is in the list: iOS draws the row's text white then, which needs the full accent.
+    var focused = false
     var body: some View {
         RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .fill(selected ? AnyShapeStyle(.tint.opacity(0.15)) : AnyShapeStyle(Color.clear))
+            .fill(selected ? AnyShapeStyle(.tint.opacity(focused ? 1 : 0.15)) : AnyShapeStyle(Color.clear))
             .padding(.horizontal, 8)
             .padding(.vertical, 1)
     }

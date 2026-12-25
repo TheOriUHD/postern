@@ -138,6 +138,8 @@ final class MailModel {
     /// Whose card is open, and from which message. Held here, not in the conversation:
     /// the conversation rebuilds as a message loads, which would close the card again.
     var personCard: PersonCard?
+    /// Messages "Check with AI" is asking about right now.
+    private(set) var checkingAI: Set<ID> = []
     var showingSettings = false
     /// Every mailing list and newsletter (Mailboxes ▸ Subscriptions).
     var showingSubscriptions = false
@@ -693,6 +695,9 @@ final class MailModel {
                 if v != "inbox" && !keeps { list.remove(Set(m)) }
             case .color(let t, let color):
                 list.update(Set(t)) { $0.color = color }
+            case .markSafe(let t, let safe):
+                let keys = list.threads.filter { t.contains($0.id) }.map(\.rowKey)
+                if safe { list.update(Set(keys)) { $0.risk = nil } } else { list.refreshSoon() }
             case .flagWith(let t, let color, let due):
                 list.update(Set(t)) {
                     $0.flagged = true
@@ -932,6 +937,59 @@ final class MailModel {
                 }
             } catch {
                 toasts.show(String(localized: "That couldn’t be saved: \(error.localizedDescription)"))
+            }
+        }
+    }
+
+    // MARK: Columns
+
+    var hasColumns: Bool { store.has("listColumns") }
+    /// The column layout is chosen and this device can show it.
+    var showsColumns: Bool { ColumnList.available && hasColumns && store.settings.listLayout == .columns }
+
+    func setListLayout(_ layout: ListLayout) {
+        saveSetting(["listLayout": .string(layout.rawValue)]) { $0.listLayout = layout }
+    }
+
+    func setColumns(_ columns: [ListColumn]) {
+        saveSetting(["listColumns": ColumnLayout.value(columns)]) { $0.listColumns = columns }
+    }
+
+    private func saveSetting(_ patch: [String: JSONValue], _ apply: @escaping (inout AccountSettings) -> Void) {
+        Task {
+            do {
+                try await store.updateAccount(SettingsPatch(account: patch), apply: apply)
+            } catch {
+                toasts.show(String(localized: "That couldn’t be saved: \(error.localizedDescription)"))
+            }
+        }
+    }
+
+    // MARK: Fake-mail warnings
+
+    /// "This is safe": takes the warning off (Undo puts it back).
+    func markSafe(_ threadId: ID) {
+        act([.markSafe(threadIds: [threadId], safe: true)], note: String(localized: "Marked as safe"))
+    }
+
+    func isOwn(_ email: String) -> Bool {
+        store.mailboxes.contains { $0.email.caseInsensitiveCompare(email) == .orderedSame }
+            || store.identities.contains { $0.email.caseInsensitiveCompare(email) == .orderedSame }
+    }
+
+    func checkWithAI(_ message: Message, in detail: ThreadDetailStore) {
+        guard !checkingAI.contains(message.id) else { return }
+        checkingAI.insert(message.id)
+        Task {
+            defer { checkingAI.remove(message.id) }
+            do {
+                let check = try await store.api.aiCheck(messageId: message.id)
+                detail.setAiCheck(check, of: message.id)
+                await detail.load()
+                await list.refresh()
+                if check.verdict == .legit { toasts.show(check.quietLine) }
+            } catch {
+                toasts.show(String(localized: "Couldn't check with AI: \(error.localizedDescription)"))
             }
         }
     }

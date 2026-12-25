@@ -421,7 +421,18 @@ private struct MessageView: View {
                         .font(.subheadline)
                 }
                 if showDetails { details }
-                let warnings = message.dangerWarnings
+                if let risk = message.risk {
+                    RiskBanner(level: risk, email: message.from.email, senderDomain: message.senderDomain, reasons: message.riskReasons,
+                               moveToSpam: model.view == "spam" ? nil : { model.spam([message.threadId]) },
+                               markSafe: { model.markSafe(message.threadId) })
+                }
+                if model.checkingAI.contains(message.id) {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text("Checking with AI…").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+                let warnings = message.plainWarnings
                 if !warnings.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
                         ForEach(warnings, id: \.self) { w in
@@ -458,6 +469,7 @@ private struct MessageView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .translationPresentation(isPresented: $translating, text: translationText)
+        .task(id: model.store.settings.aiEnabled) { await model.store.refreshAIProvider() }
         .sheet(item: $sharing) { items in
             ActivityView(items: items.urls).presentationDetents([.medium, .large])
         }
@@ -540,6 +552,15 @@ private struct MessageView: View {
                     if !message.visibleAttachments.isEmpty { Image(systemName: "paperclip").font(.footnote).foregroundStyle(.secondary) }
                     Text(MailDate.short(message.date)).font(.footnote).foregroundStyle(.secondary)
                 }
+                // A sender you haven't seen before: the address without a tap, under the name.
+                if expanded, !message.isDraft, message.from.name != nil, message.senderDomain != nil,
+                   message.risk != nil || message.warnings.contains(where: { $0.kind == SecurityWarning.firstTimeSender }) {
+                    Text(AddressStyle.text(message.from.email, senderDomain: message.senderDomain))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
                 Text(expanded ? String(localized: "to \((message.to + message.cc).map(\.displayName).joined(separator: ", "))") : message.snippet)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -556,6 +577,8 @@ private struct MessageView: View {
             line("Cc", message.cc)
             line(String(localized: "Bcc"), message.bcc)
             Text(MailDate.long(message.date))
+            // An AI check that found nothing: one quiet line, never a "safe" badge.
+            if let ai = message.aiCheck, ai.verdict == .legit { Text(ai.quietLine).accessibilityIdentifier("aiCheck.quiet") }
         }
         .font(.footnote)
         .foregroundStyle(.secondary)
@@ -570,9 +593,16 @@ private struct MessageView: View {
                 Text("\(label):")
                 Flow(spacing: 4) {
                     ForEach(addresses, id: \.self) { a in
-                        Button(a.name.map { "\($0) <\(a.email)>" } ?? a.email) { person(a) }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(.tint)
+                        Button { person(a) } label: {
+                            if a == message.from, message.senderDomain != nil {
+                                // The part that says who owns the address stands out.
+                                Text(a.name.map { AttributedString($0 + " <") + AddressStyle.text(a.email, senderDomain: message.senderDomain) + AttributedString(">") }
+                                    ?? AddressStyle.text(a.email, senderDomain: message.senderDomain))
+                            } else {
+                                Text(a.name.map { "\($0) <\(a.email)>" } ?? a.email).foregroundStyle(.tint)
+                            }
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -653,6 +683,10 @@ private struct MessageMenu: View {
                           note: message.flagged ? String(localized: "Unstarred") : String(localized: "Starred"))
             }
             Button("Copy Text", systemImage: "doc.on.doc") { copyText() }
+            if model.store.canCheckWithAI, !message.isDraft, !model.isOwn(message.from.email) {
+                Button("Check with AI", systemImage: "sparkle.magnifyingglass") { model.checkWithAI(message, in: detail) }
+                    .disabled(model.checkingAI.contains(message.id))
+            }
         }
         Section {
             if detail.isPlainText(message.id) {

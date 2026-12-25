@@ -68,45 +68,19 @@ private struct MailColumns: View {
     /// column instead of lying over it (the sidebar button swaps the two).
     @State private var placesInList = false
 
+    /// Columns with the reading pane below or off: the list takes the whole width beside Mailboxes.
+    private var stacked: String? {
+        let pane = model.store.settings.readingPane
+        return width == .regular && model.showsColumns && pane != "right" ? pane : nil
+    }
+
     var body: some View {
-        NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: $compactColumn) {
-            MailboxesView(model: model, wide: width == .regular)
-        } content: {
-            Group {
-                if placesInList {
-                    MailboxesView(model: model, wide: true)
-                } else {
-                switch model.shown {
-                case .drafts: DraftsView(model: model)
-                case .scheduled: ScheduledView(model: model)
-                case .attachments: AttachmentsView(model: model) { compactColumn = .detail }
-                default:
-                    if relaying {
-                        Color.clear.navigationTitle(model.title)
-                    } else {
-                        ThreadListView(model: model, wide: width == .regular)
-                    }
-                }
-                }
-            }
-            // As a side column the title stays small; left to itself it flips to large
-            // after selecting.
-            .navigationBarTitleDisplayMode(width == .regular ? .inline : .automatic)
-        } detail: {
-            if relaying {
-                Color.clear
-            } else if let detail = model.detail {
-                ConversationView(model: model, detail: detail)
-                    .id(detail.threadId)
-            } else {
-                ContentUnavailableView("No conversation open", systemImage: "envelope.open", description: Text("Pick one from the list."))
-            }
-        }
+        adaptiveSplit
         // Columns sit side by side and push each other aside; never one lying over another
         // (the automatic style lays Mailboxes over the list when the iPad is upright).
         .navigationSplitViewStyle(.balanced)
         .onChange(of: columns) {
-            guard upright, width == .regular, columns == .all else { return }
+            guard stacked == nil, upright, width == .regular, columns == .all else { return }
             columns = .doubleColumn
             placesInList.toggle()
         }
@@ -115,13 +89,14 @@ private struct MailColumns: View {
         // which leaves "Pick one from the list" with no list in sight. So it slides in when
         // nothing is open, and out again once something is picked.
         .onChange(of: model.openThread) {
-            if upright, width == .regular, model.openThread != nil { columns = .detailOnly }
+            // (With the list in the same column there is nothing to slide away.)
+            if stacked == nil, upright, width == .regular, model.openThread != nil { columns = .detailOnly }
         }
         .onGeometryChange(for: Bool.self) { $0.size.height > $0.size.width } action: { tall in
             let turnedBack = upright && !tall
             upright = tall
             if turnedBack, width == .regular { columns = .doubleColumn }
-            guard tall, width == .regular, model.openThread == nil else { return }
+            guard stacked == nil, tall, width == .regular, model.openThread == nil else { return }
             Task {
                 try? await Task.sleep(for: .milliseconds(300))
                 columns = .detailOnly
@@ -204,6 +179,74 @@ private struct MailColumns: View {
         }
     }
 
+    @ViewBuilder
+    private var adaptiveSplit: some View {
+        if let stacked {
+            NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: $compactColumn) {
+                MailboxesView(model: model, wide: true)
+            } detail: {
+                if stacked == "bottom" {
+                    NavigationStack {
+                        BottomSplit { listColumn } bottom: { conversation }
+                    }
+                } else {
+                    NavigationStack {
+                        listColumn
+                            .navigationDestination(isPresented: Binding(get: { model.openThread != nil },
+                                                                        set: { if !$0 { model.selectedRow = nil; model.openThread = nil } })) {
+                                conversation
+                            }
+                    }
+                }
+            }
+        } else {
+            NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: $compactColumn) {
+                MailboxesView(model: model, wide: width == .regular)
+            } content: {
+                // A table needs a wide column.
+                listColumn.modifier(WideColumn(wide: width == .regular && model.showsColumns))
+            } detail: {
+                conversation
+            }
+        }
+    }
+
+    /// The middle column: the list of the place picked.
+    private var listColumn: some View {
+        Group {
+            if placesInList && stacked == nil {
+                MailboxesView(model: model, wide: true)
+            } else {
+            switch model.shown {
+            case .drafts: DraftsView(model: model)
+            case .scheduled: ScheduledView(model: model)
+            case .attachments: AttachmentsView(model: model) { compactColumn = .detail }
+            default:
+                if relaying {
+                    Color.clear.navigationTitle(model.title)
+                } else {
+                    ThreadListView(model: model, wide: width == .regular)
+                }
+            }
+            }
+        }
+        // As a side column the title stays small; left to itself it flips to large
+        // after selecting.
+        .navigationBarTitleDisplayMode(width == .regular ? .inline : .automatic)
+    }
+
+    @ViewBuilder
+    private var conversation: some View {
+        if relaying {
+            Color.clear
+        } else if let detail = model.detail {
+            ConversationView(model: model, detail: detail)
+                .id(detail.threadId)
+        } else {
+            ContentUnavailableView("No conversation open", systemImage: "envelope.open", description: Text("Pick one from the list."))
+        }
+    }
+
     /// "Permanently delete all 12 conversations in Trash? This can’t be undone."
     private func emptyMessage(_ v: String) -> String {
         let spam = v == "spam"
@@ -221,5 +264,13 @@ private struct MailColumns: View {
             return spam ? String(localized: "Permanently delete everything in Spam? This can’t be undone.")
                 : String(localized: "Permanently delete everything in Trash? This can’t be undone.")
         }
+    }
+}
+
+private struct WideColumn: ViewModifier {
+    let wide: Bool
+
+    func body(content: Content) -> some View {
+        if wide { content.navigationSplitViewColumnWidth(min: 320, ideal: 640, max: 900) } else { content }
     }
 }

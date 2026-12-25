@@ -24,8 +24,8 @@ extension EnvironmentValues {
 @MainActor
 enum LinkCheck {
     /// A link whose text shows another domain: say where it really goes before opening it.
-    static func confirm(_ link: LinkInfo, in window: NSWindow?) {
-        let text = link.mismatchMessage
+    static func confirm(_ link: LinkInfo, in window: NSWindow?, risky: Bool = false) {
+        let text = risky ? link.riskMessage : link.mismatchMessage
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = text.title

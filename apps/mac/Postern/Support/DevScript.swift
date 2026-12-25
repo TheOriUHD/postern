@@ -12,7 +12,7 @@ import PosternKit
 ///     snooze <minutes> · followup <minutes> · tag <name> · move <folder path>
 ///     compose <to>|<subject>|<text> · reply <text> · replyall <text> · forward <to>|<text>
 ///     attach <path> · send · state · palette <query> · lock · markup · sort <date|from|subject|size> [asc|desc] · filter <unread,flagged…>
-///     conversations on|off
+///     conversations on|off · layout rows|columns · pane right|bottom|off · ai on|off · table menu|toggle <col>|move <a> <b>|sort <col>|key <down|up>|context <row>|resize <col> <width> · settings <pane> · openid <thread> · safe · winid
 @MainActor
 enum DevScript {
     static var started = false
@@ -44,6 +44,38 @@ enum DevScript {
             case "filter":
                 model.filters = Set(arg.split(separator: ",").compactMap { QuickFilter(rawValue: String($0)) })
                 await settle(model)
+            case "layout":
+                model.setListLayout(arg == "columns" ? .columns : .rows)
+                await settle(model)
+            case "pane":
+                model.updateSettings(SettingsPatch(account: ["readingPane": .string(arg)])) { $0.readingPane = arg }
+                await settle(model)
+            case "ai":
+                model.updateSettings(SettingsPatch(account: ["aiEnabled": .bool(arg != "off")])) { $0.aiEnabled = arg != "off" }
+                _ = try? await model.store.api.setAIConfig(provider: "openai-compatible", model: nil, baseUrl: AIProviderChoice.openAIBase, apiKey: "test-key")
+                await model.store.refreshAIProvider()
+            case "openid":
+                if model.list.row(arg) != nil { model.selection = [arg] } else { model.openThread(arg) }
+                try? await Task.sleep(for: .milliseconds(1200))
+            case "safe":
+                if let d = model.detail { model.markSafe(d.threadId) }
+                try? await Task.sleep(for: .milliseconds(800))
+            case "settings":
+                // Like the menu, without bringing the app to the front.
+                if let pane = SettingsPane(rawValue: arg) {
+                    SettingsPane.requested = pane
+                    NotificationCenter.default.post(name: SettingsPane.openRequest, object: pane.rawValue)
+                    if let menu = NSApp.mainMenu?.items.first?.submenu,
+                       let i = menu.items.firstIndex(where: { $0.keyEquivalent == "," && $0.keyEquivalentModifierMask == .command }) {
+                        menu.performActionForItem(at: i)
+                    }
+                    try? await Task.sleep(for: .seconds(2))
+                }
+            case "table":
+                checkTable(arg, model: model)
+                try? await Task.sleep(for: .milliseconds(900))
+            case "winid":
+                log("windows " + NSApp.windows.filter(\.isVisible).map { "\($0.windowNumber)=\($0.title)" }.joined(separator: " | "))
             case "conversations":
                 let on = arg != "off"
                 model.updateSettings(SettingsPatch(account: ["conversationView": .bool(on)])) { $0.conversationView = on }
@@ -176,9 +208,53 @@ enum DevScript {
         return "[\(model.title)] \(model.list.threads.count) threads, sel \(model.selection.count): \(rows)"
     }
 
+    /// Drives the column table the way the pointer would, and logs what it has afterwards.
+    private static func checkTable(_ arg: String, model: WindowModel) {
+        func find(_ v: NSView?) -> ColumnTableView? {
+            guard let v else { return nil }
+            return (v as? ColumnTableView) ?? v.subviews.lazy.compactMap { find($0) }.first
+        }
+        guard let table = NSApp.windows.lazy.compactMap({ find($0.contentView) }).first else { return log("table: none") }
+        let p = arg.split(separator: " ").map(String.init)
+        func column(_ name: String) -> Int { table.column(withIdentifier: NSUserInterfaceItemIdentifier(name)) }
+        switch p.first ?? "" {
+        case "menu", "toggle":
+            guard let menu = table.headerView?.menu else { break }
+            table.coordinator?.menuNeedsUpdate(menu)
+            if p.first == "toggle", let i = menu.items.firstIndex(where: { $0.representedObject as? String == p.last || (p.last == "reset" && $0.title == String(localized: "Reset Columns")) }) {
+                menu.performActionForItem(at: i)
+            } else {
+                log("menu: " + menu.items.map { $0.isSeparatorItem ? "—" : "\($0.state == .on ? "✓" : " ")\($0.title)\($0.action == nil ? " (fixed)" : "")" }.joined(separator: " | "))
+            }
+        case "move": table.moveColumn(column(p[1]), toColumn: column(p[2]))
+        case "sort":
+            if let proto = table.tableColumns[column(p[1])].sortDescriptorPrototype {
+                let now = table.sortDescriptors.first
+                table.sortDescriptors = [now?.key == proto.key ? now!.reversedSortDescriptor as! NSSortDescriptor : proto]
+            }
+        case "key":
+            let code: UInt16 = p[1] == "up" ? 126 : 125
+            let chars = String(UnicodeScalar(p[1] == "up" ? NSUpArrowFunctionKey : NSDownArrowFunctionKey)!)
+            if let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: table.window?.windowNumber ?? 0,
+                                        context: nil, characters: chars, charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code) { table.keyDown(with: e) }
+        case "context":
+            let m = table.coordinator?.menu(forRow: Int(p[1]) ?? 1)
+            m?.update()
+            log("context: " + (m?.items.map(\.title).filter { !$0.isEmpty }.joined(separator: " | ") ?? "none"))
+        case "resize": table.tableColumns[column(p[1])].width = CGFloat(Double(p[2]) ?? 100)
+        default: break
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            let cols = table.tableColumns.map { "\($0.identifier.rawValue):\(Int($0.width))" }.joined(separator: " ")
+            log("table: \(cols) · rows \(table.numberOfRows) · selected \(Array(table.selectedRowIndexes)) · sort \(table.sortDescriptors.first.map { "\($0.key ?? "") \($0.ascending ? "asc" : "desc")" } ?? "none") · frame \(Int(table.frame.width))/\(Int(table.enclosingScrollView?.contentSize.width ?? 0)) · setting \(model.store.settings.listColumns.map(\.rawValue).joined(separator: ",")) \(model.store.settings.sortBy.rawValue) \(model.store.settings.sortOrder.rawValue)")
+        }
+    }
+
     static func log(_ line: String) {
         let path = ProcessInfo.processInfo.environment["POSTERN_DEV_LOG"] ?? (NSTemporaryDirectory() + "devscript.log")
         let text = "\(Date().formatted(.iso8601)) \(line)\n"
+        print(text, terminator: "")
+        fflush(stdout)
         if let h = FileHandle(forWritingAtPath: path) {
             h.seekToEndOfFile()
             h.write(Data(text.utf8))

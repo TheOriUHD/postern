@@ -313,7 +313,18 @@ struct MessageView: View {
             headerRow
             if expanded {
                 VStack(alignment: .leading, spacing: 10) {
-                    ForEach(Array(message.dangerWarnings.enumerated()), id: \.offset) { i, w in
+                    if let risk = message.risk {
+                        RiskBanner(level: risk, email: message.from.email, senderDomain: message.senderDomain, reasons: message.riskReasons,
+                                   moveToSpam: model.query.view == "spam" ? nil : { model.spam([message.threadId]) },
+                                   markSafe: { model.markSafe(message.threadId) })
+                    }
+                    if model.checkingAI.contains(message.id) {
+                        HStack(spacing: 8) {
+                            ProgressView().controlSize(.small)
+                            Text("Checking with AI…").font(.callout).foregroundStyle(.secondary)
+                        }
+                    }
+                    ForEach(Array(message.plainWarnings.enumerated()), id: \.offset) { i, w in
                         // A kind this build doesn't know still warns, with a general text when
                         // the Hub sent none. The first banner offers the report.
                         Banner(symbol: "exclamationmark.shield.fill", tint: .red,
@@ -347,6 +358,7 @@ struct MessageView: View {
         .contextMenu { MessageMenu(message: message, detail: detail, model: model, translate: translate) }
         .translationPresentation(isPresented: $translating, text: translationText)
         .task(id: message.from.email) { await model.store.loadVIP(message.from.email) }
+        .task(id: store.settings.aiEnabled) { await store.refreshAIProvider() }
     }
 
     private var headerRow: some View {
@@ -386,7 +398,11 @@ struct MessageView: View {
                     // The buttons have their place under the date at all times and only fade in:
                     // nothing moves when the pointer comes and goes.
                     HStack(alignment: .top, spacing: 12) {
-                        recipients.frame(maxWidth: .infinity, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 1) {
+                            recipients
+                            quietAiLine
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         hoverActions
                             .opacity(hovering || reacting ? 1 : 0)
                             .allowsHitTesting(hovering || reacting)
@@ -425,7 +441,7 @@ struct MessageView: View {
     }
 
     private var senderAddress: some View {
-        Text(message.from.email)
+        Text(AddressStyle.text(message.from.email, senderDomain: message.senderDomain))
             .font(.callout)
             .foregroundStyle(.secondary)
             .lineLimit(1)
@@ -487,6 +503,18 @@ struct MessageView: View {
         .foregroundStyle(.secondary)
     }
 
+    /// An AI check that found nothing: one quiet line, never a "safe" badge.
+    @ViewBuilder
+    private var quietAiLine: some View {
+        if let ai = message.aiCheck, ai.verdict == .legit {
+            Text(ai.quietLine)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .help(ai.reason)
+                .accessibilityIdentifier("aiCheck.quiet")
+        }
+    }
+
     @ViewBuilder
     private func recipientLine(_ label: LocalizedStringKey, _ people: [Address], me: Set<String>) -> some View {
         if !people.isEmpty {
@@ -494,7 +522,7 @@ struct MessageView: View {
                 Text(label).faintText().padding(.trailing, 4)
                 ForEach(Array(people.enumerated()), id: \.offset) { i, a in
                     PersonButton(address: a, message: message, model: model) {
-                        Text(me.contains(a.email.lowercased()) ? String(localized: "me") : a.displayName)
+                        Text(me.contains(a.email.lowercased()) ? String(localized: "recipient.me", defaultValue: "me") : a.displayName)
                             .underline(false)
                     }
                     if i < people.count - 1 { Text(", ") }
@@ -547,7 +575,7 @@ struct MessageView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
-            } else if b.remoteContent == .blocked {
+            } else if b.remoteContent == .blocked, message.risk != .dangerous {
                 RemoteImagesBanner(message: message, model: model, detail: detail)
             }
             if let source = foreignLanguage {
@@ -590,7 +618,8 @@ struct MessageView: View {
     private func webBody(_ html: String, appearance: EmailDocument.Appearance? = nil) -> some View {
         var look = appearance ?? EmailDocument.appearance(of: html)
         if look == .sheet, scheme == .dark, isDarkened { look = .sheetDarkened }
-        return MailWebView(html: html, appearance: look, engineOrigin: model.engineOrigin, height: $bodyHeight)
+        return MailWebView(html: html, appearance: look, engineOrigin: model.engineOrigin, height: $bodyHeight,
+                           confirmLinks: message.risk == .dangerous)
             .frame(height: bodyHeight > 0 ? max(bodyHeight, 20) : 40)
             // Nothing is drawn until the text is there, or an empty box flashes first.
             .opacity(bodyHeight > 0 || waited ? 1 : 0)
@@ -689,6 +718,10 @@ struct MessageMenu: View {
         }
         if let translate {
             Button("Translate…", systemImage: "translate", action: translate)
+        }
+        if model.store.canCheckWithAI, !message.isDraft, !model.isOwn(message.from.email) {
+            Button("Check with AI", systemImage: "sparkle.magnifyingglass") { model.checkWithAI(message, in: detail) }
+                .disabled(model.checkingAI.contains(message.id))
         }
         Button("View Source", systemImage: "chevron.left.forwardslash.chevron.right") { model.sourceMessage = message }
         Divider()

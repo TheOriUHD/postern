@@ -261,7 +261,7 @@ struct MessageView: View {
 
     /// "to me, Grace".
     private var recipients: String? {
-        let names = (message.to + message.cc).map { $0.shortName(me: me, meLabel: String(localized: "me")) }
+        let names = (message.to + message.cc).map { $0.shortName(me: me, meLabel: String(localized: "recipient.me", defaultValue: "me")) }
         guard !names.isEmpty else { return nil }
         let shown = names.prefix(3).joined(separator: ", ")
         let more = names.count > 3 ? " +\(names.count - 3)" : ""

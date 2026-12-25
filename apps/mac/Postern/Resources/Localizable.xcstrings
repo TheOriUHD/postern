@@ -81,6 +81,26 @@
         }
       }
     },
+    "AI check: %lld of 100 – %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Prüfung: %1$lld von 100 – %2$@"
+          }
+        }
+      }
+    },
+    "AI check: nothing suspicious (%lld of 100)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Prüfung: nichts Verdächtiges (%lld von 100)"
+          }
+        }
+      }
+    },
     "Already in Trash" : {
       "localizations" : {
         "de" : {
@@ -131,6 +151,26 @@
         }
       }
     },
+    "Back to the List (Esc)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück zur Liste (Esc)"
+          }
+        }
+      }
+    },
+    "Be careful with this message" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sei bei dieser Mail vorsichtig"
+          }
+        }
+      }
+    },
     "Call web address %@" : {
       "localizations" : {
         "de" : {
@@ -147,6 +187,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abfangen (auf dem Hub behalten)"
+          }
+        }
+      }
+    },
+    "Check new mail for scams" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Mails auf Betrug prüfen"
+          }
+        }
+      }
+    },
+    "Check with AI" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit KI prüfen"
+          }
+        }
+      }
+    },
+    "Checking with AI…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI prüft …"
           }
         }
       }
@@ -181,6 +251,78 @@
         }
       }
     },
+    "column.from" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From"
+          }
+        }
+      }
+    },
+    "column.to" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To"
+          }
+        }
+      }
+    },
+    "Columns" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spalten"
+          }
+        }
+      }
+    },
+    "Columns shows one line per conversation in a table with a header." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spalten zeigt eine Zeile pro Konversation in einer Tabelle mit Kopfzeile."
+          }
+        }
+      }
+    },
+    "Conversations" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konversationen"
+          }
+        }
+      }
+    },
+    "Couldn't check with AI: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Prüfung nicht möglich: %@"
+          }
+        }
+      }
+    },
     "Couldn't queue the action: %@" : {
       "localizations" : {
         "de" : {
@@ -197,6 +339,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Die Antwort konnte nicht eingeplant werden: %@"
+          }
+        }
+      }
+    },
+    "Date Received" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empfangen am"
           }
         }
       }
@@ -317,6 +469,16 @@
         }
       }
     },
+    "Mail list" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mailliste"
+          }
+        }
+      }
+    },
     "Mailbox Settings…" : {
       "localizations" : {
         "de" : {
@@ -327,12 +489,62 @@
         }
       }
     },
+    "Marked as safe" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als sicher markiert"
+          }
+        }
+      }
+    },
     "Normal" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Normal"
+          }
+        }
+      }
+    },
+    "Only mail from people you don't know is checked. Its sender, subject, links and text are sent to your AI provider. Postern's own checks always run, also without AI." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geprüft werden nur Mails von Unbekannten. Absender, Betreff, Links und Text gehen dafür an deinen KI-Anbieter. Posterns eigene Prüfungen laufen immer, auch ohne KI."
+          }
+        }
+      }
+    },
+    "Other (OpenAI-compatible)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anderer (OpenAI-kompatibel)"
+          }
+        }
+      }
+    },
+    "Pictures are not loaded, and links ask before they open." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilder werden nicht geladen, und Links fragen vor dem Öffnen nach."
+          }
+        }
+      }
+    },
+    "Possible scam" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Möglicher Betrug"
           }
         }
       }
@@ -357,6 +569,42 @@
         }
       }
     },
+    "Reading pane size" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Größe des Lesebereichs"
+          }
+        }
+      }
+    },
+    "Really sent from:" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tatsächlich gesendet von:"
+          }
+        }
+      }
+    },
+    "recipient.me" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "me"
+          }
+        }
+      }
+    },
     "Redirect to %@" : {
       "localizations" : {
         "de" : {
@@ -373,6 +621,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Im Namen des ursprünglichen Absenders an %@ umleiten"
+          }
+        }
+      }
+    },
+    "Reset Columns" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spalten zurücksetzen"
+          }
+        }
+      }
+    },
+    "Rows" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeilen"
           }
         }
       }
@@ -445,6 +713,26 @@
         }
       }
     },
+    "Show a rating" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewertung anzeigen"
+          }
+        }
+      }
+    },
+    "Show a rating and move scams to Spam" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewertung anzeigen und Betrug in Spam verschieben"
+          }
+        }
+      }
+    },
     "Shows what is wrong" : {
       "localizations" : {
         "de" : {
@@ -505,6 +793,16 @@
         }
       }
     },
+    "Suspicious" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verdächtig"
+          }
+        }
+      }
+    },
     "Tag: %@" : {
       "localizations" : {
         "de" : {
@@ -535,12 +833,42 @@
         }
       }
     },
+    "This is probably not from who it says it is" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Mail ist wahrscheinlich nicht vom angegebenen Absender"
+          }
+        }
+      }
+    },
+    "This is safe" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist sicher"
+          }
+        }
+      }
+    },
     "This isn’t part of the demo. Connect your own Hub to use it." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Das gehört nicht zur Demo. Verbinde deinen eigenen Hub, um es zu nutzen."
+          }
+        }
+      }
+    },
+    "This message is probably fake. The link opens %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Mail ist wahrscheinlich gefälscht. Der Link öffnet %@."
           }
         }
       }
@@ -8827,6 +9155,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "KI-Hilfe"
+          }
+        }
+      }
+    },
+    "Use Column Layout" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spaltenlayout verwenden"
+          }
+        }
+      }
+    },
+    "Use Row Layout" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeilenlayout verwenden"
           }
         }
       }
@@ -26297,6 +26645,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Läuft am %@ ab. Füge bald das neue hinzu."
+          }
+        }
+      }
+    },
+    "Date Sent" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesendet am"
           }
         }
       }

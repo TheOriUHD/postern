@@ -860,6 +860,22 @@
           }
         }
       }
+    },
+    "recipient.me" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "me"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

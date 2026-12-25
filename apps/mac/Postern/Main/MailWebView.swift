@@ -11,6 +11,8 @@ struct MailWebView: NSViewRepresentable {
     let appearance: EmailDocument.Appearance
     let engineOrigin: String?
     @Binding var height: CGFloat
+    /// Every web link asks first (a message marked dangerous).
+    var confirmLinks = false
     @Environment(\.colorScheme) private var colorScheme
     /// View ▸ Make Text Bigger / Smaller: the whole page zooms, as in Safari and Mail.
     @AppStorage(TextZoom.defaultsKey) private var zoom = 1.0
@@ -43,6 +45,7 @@ struct MailWebView: NSViewRepresentable {
     func updateNSView(_ view: MailBodyWebView, context: Context) {
         let z = TextZoom.clamp(zoom)
         context.coordinator.hover = linkHover
+        context.coordinator.confirmLinks = confirmLinks
         context.coordinator.mismatched = EmailDocument.mismatchedLinks(in: html)
         if abs(view.pageZoom - z) > 0.001 {
             // The content reports its height in page pixels; the frame is in points.
@@ -91,6 +94,8 @@ struct MailWebView: NSViewRepresentable {
         var zoom = 1.0
         var lastCSSHeight: Double?
         var hover: (LinkInfo?) -> Void = { _ in }
+        /// The message is marked dangerous: links ask before they open.
+        var confirmLinks = false
         /// Links whose text shows another domain (in case the app script didn't stop the click).
         var mismatched: [String: String] = [:]
 
@@ -102,7 +107,7 @@ struct MailWebView: NSViewRepresentable {
             switch EmailDocument.ScriptMessage(message.body) {
             case .height(let h): report(h)
             case .hover(let link, _): hover(link)
-            case .openChecked(let link): LinkCheck.confirm(link, in: message.webView?.window)
+            case .openChecked(let link): LinkCheck.confirm(link, in: message.webView?.window, risky: confirmLinks)
             case .unknown: break
             }
         }
@@ -120,7 +125,9 @@ struct MailWebView: NSViewRepresentable {
                 return .allow
             }
             if action.navigationType == .linkActivated, let url = action.request.url {
-                if let shown = mismatched[url.absoluteString] {
+                if confirmLinks {
+                    ask(url, in: webView.window)
+                } else if let shown = mismatched[url.absoluteString] {
                     LinkCheck.confirm(LinkInfo(url: url, shown: shown), in: webView.window)
                 } else {
                     Self.openExternally(url)
@@ -130,8 +137,17 @@ struct MailWebView: NSViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-            if let url = action.request.url { Self.openExternally(url) }
+            if let url = action.request.url {
+                if confirmLinks { ask(url, in: webView.window) } else { Self.openExternally(url) }
+            }
             return nil
+        }
+
+        /// A message marked dangerous: every web link says where it goes before it opens.
+        @MainActor
+        private func ask(_ url: URL, in window: NSWindow?) {
+            guard ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return Self.openExternally(url) }
+            LinkCheck.confirm(LinkInfo(url: url, shown: mismatched[url.absoluteString]), in: window, risky: true)
         }
 
         /// http, https and mailto only; everything else (file:, javascript:, custom schemes) is dropped.

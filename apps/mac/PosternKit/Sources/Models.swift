@@ -176,6 +176,14 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
     public var requestReadReceipts: Bool = false
     /// "No reply yet" suggestions in the Inbox.
     public var nudges: Bool = true
+    /// "right", "bottom" or "off": where an open conversation appears.
+    public var readingPane: String = "right"
+    public var aiEnabled: Bool = false
+    public var aiScreening: AiScreening = .off
+    /// The mail list as rows or as a table with columns ("listColumns").
+    public var listLayout: ListLayout = .rows
+    /// The table's columns, in order (Subject is always among them).
+    public var listColumns: [ListColumn] = ListColumn.standard
 
     public static let defaults = AccountSettings(markReadOnOpen: .immediately, conversationView: true, splitInbox: false, screener: false, remoteImages: "known", accent: "#3b6cf6")
 
@@ -189,6 +197,7 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
     }
 
     enum CodingKeys: String, CodingKey {
+        case readingPane, aiEnabled, aiScreening, listLayout, listColumns
         case markReadOnOpen, conversationView, splitInbox, screener, remoteImages, accent
         case undoSendSeconds, defaultReply, afterArchive, density, theme, timeFormat, language, shortcuts, swipeLeft, swipeRight, customShortcuts, sendShortcut
         case stripLinkTracking, warnExternalRecipients, confirmBeforeSend
@@ -232,6 +241,11 @@ public struct AccountSettings: Decodable, Sendable, Hashable {
         readReceipts = (try? c.decodeIfPresent(String.self, forKey: .readReceipts)) ?? nil ?? d.readReceipts
         requestReadReceipts = (try? c.decodeIfPresent(Bool.self, forKey: .requestReadReceipts)) ?? nil ?? d.requestReadReceipts
         nudges = (try? c.decodeIfPresent(Bool.self, forKey: .nudges)) ?? nil ?? d.nudges
+        readingPane = (try? c.decodeIfPresent(String.self, forKey: .readingPane)) ?? nil ?? d.readingPane
+        aiEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .aiEnabled)) ?? nil ?? d.aiEnabled
+        aiScreening = (try? c.lenient(.aiScreening, fallback: d.aiScreening)) ?? d.aiScreening
+        listLayout = (try? c.lenient(.listLayout, fallback: d.listLayout)) ?? d.listLayout
+        listColumns = ColumnLayout.cleaned((try? c.decodeIfPresent([String].self, forKey: .listColumns)) ?? nil)
     }
 
     /// The action a swipe performs: `right` = a swipe to the right (the row's leading edge);
@@ -454,6 +468,8 @@ public struct ThreadSummary: Decodable, Sendable, Hashable, Identifiable {
     public var flagColor: Int?
     /// Row colour in the mail list, 0–6 (FlagColors), from Hubs with "threadColor". nil = none.
     public var color: Int?
+    /// The highest risk of the conversation's messages ("scamCheck"); nil = nothing found.
+    public var risk: RiskLevel?
     /// Due date of the flag, if one was set.
     public var flagDueAt: Date?
     /// Bytes of all messages (of this message in message lists); nil from older Hubs.
@@ -466,12 +482,16 @@ public struct ThreadSummary: Decodable, Sendable, Hashable, Identifiable {
     public var sentAt: Date?
     public var sentMessageId: ID?
     public var sentSnippet: String?
+    /// Who that message went to (max 5): the people of the row in Sent. nil from older Hubs.
+    public var sentTo: [Address]?
 
     /// The row as the Sent view lists it: at the time and with the words of the user's own
     /// message, not of a reply that came later. Unchanged in every other view.
     public func listed(in view: String) -> ThreadSummary {
-        guard view == "sent", messageId == nil, let sentAt else { return self }
         var t = self
+        // Sent names who you wrote to, message rows of your own messages too.
+        if view == "sent", let sentTo, !sentTo.isEmpty { t.participants = sentTo }
+        guard view == "sent", messageId == nil, let sentAt else { return t }
         t.sortKey = sentAt
         t.lastMessageAt = sentAt
         if let sentSnippet { t.snippet = sentSnippet }
@@ -492,7 +512,7 @@ public struct ThreadSummary: Decodable, Sendable, Hashable, Identifiable {
     enum CodingKeys: String, CodingKey {
         case id, subject, snippet, participants, lastFrom, messageCount, unreadCount, lastMessageAt, mailboxIds, folderIds, tagIds
         case flagged, hasAttachments, draftCount, inInbox, pinned, muted, notifyReplies, snoozedUntil, followUpAt, category, isVip, screened, sortKey
-        case color, flagColor, flagDueAt, size, messageId, sentAt, sentMessageId, sentSnippet
+        case color, risk, flagColor, flagDueAt, size, messageId, sentAt, sentMessageId, sentSnippet, sentTo
     }
 
     public init(from decoder: Decoder) throws {
@@ -524,12 +544,14 @@ public struct ThreadSummary: Decodable, Sendable, Hashable, Identifiable {
         flagColor = (try? c.decodeIfPresent(Int.self, forKey: .flagColor)) ?? nil
         color = ((try? c.decodeIfPresent(Int.self, forKey: .color)) ?? nil).flatMap { (0..<FlagColors.count).contains($0) ? $0 : nil }
         flagDueAt = (try? c.date(.flagDueAt)) ?? nil
+        risk = ((try? c.decodeIfPresent(String.self, forKey: .risk)) ?? nil).flatMap(RiskLevel.init(rawValue:))
         size = (try? c.decodeIfPresent(Int64.self, forKey: .size)) ?? nil
         let mid = try c.decodeIfPresent(String.self, forKey: .messageId)
         messageId = (mid?.isEmpty ?? true) ? nil : mid
         sentAt = (try? c.date(.sentAt)) ?? nil
         sentMessageId = (try? c.decodeIfPresent(String.self, forKey: .sentMessageId)) ?? nil
         sentSnippet = (try? c.decodeIfPresent(String.self, forKey: .sentSnippet)) ?? nil
+        sentTo = (try? c.decodeIfPresent([Address].self, forKey: .sentTo)) ?? nil
     }
 
     /// Newest first, then id: the order the server lists threads in.
@@ -582,6 +604,9 @@ public struct SecurityWarning: Decodable, Sendable, Hashable {
     /// A contact's name from an address that contact never used.
     public static let impersonation = "impersonation"
     public static let replyToMismatch = "reply_to_mismatch"
+    public static let brandImpersonation = "brand_impersonation"
+    public static let suspiciousDomain = "suspicious_domain"
+    public static let suspiciousLink = "suspicious_link"
 
     public init(kind: String, message: String) {
         self.kind = kind
@@ -651,6 +676,13 @@ public struct Message: Decodable, Sendable, Hashable, Identifiable {
     public var messageIdHeader: String
     public var warnings: [SecurityWarning]
     public var bodyState: BodyState
+    /// Received mail ("scamCheck").
+    public var risk: RiskLevel?
+    /// The part of the sender's address that says who owns it.
+    public var senderDomain: String?
+    public var aiCheck: AiCheck?
+    /// You said this message is safe; `risk` stays absent.
+    public var markedSafe: Bool
     public var inReplyTo: String?
     public var references: [String]
     public var size: Int64
@@ -665,7 +697,7 @@ public struct Message: Decodable, Sendable, Hashable, Identifiable {
 
     enum CodingKeys: String, CodingKey {
         case id, threadId, mailboxId, folderIds, from, to, cc, bcc, replyTo, subject, date, snippet, seen, flagged, answered
-        case isDraft, tagIds, attachments, messageIdHeader, warnings, bodyState
+        case isDraft, tagIds, attachments, messageIdHeader, warnings, bodyState, risk, senderDomain, aiCheck, markedSafe
         case inReplyTo, references, size, listUnsubscribe, invite, brand, reactions, isReaction
     }
 
@@ -692,6 +724,10 @@ public struct Message: Decodable, Sendable, Hashable, Identifiable {
         messageIdHeader = try c.string(.messageIdHeader)
         warnings = try c.list(.warnings)
         bodyState = try c.lenient(.bodyState, fallback: BodyState.available)
+        risk = ((try? c.decodeIfPresent(String.self, forKey: .risk)) ?? nil).flatMap(RiskLevel.init(rawValue:))
+        senderDomain = (try? c.decodeIfPresent(String.self, forKey: .senderDomain)) ?? nil
+        aiCheck = (try? c.decodeIfPresent(AiCheck.self, forKey: .aiCheck)) ?? nil
+        markedSafe = (try? c.decodeIfPresent(Bool.self, forKey: .markedSafe)) ?? nil ?? false
         inReplyTo = try c.decodeIfPresent(String.self, forKey: .inReplyTo)
         references = try c.list(.references)
         size = Int64(try c.int(.size))

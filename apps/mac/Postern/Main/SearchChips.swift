@@ -295,3 +295,29 @@ struct ServerSearchSection<Rows: View>: View {
         return p.error.map { String(localized: "Couldn't search \(name): \($0)") } ?? String(localized: "Couldn't search \(name).")
     }
 }
+
+/// Under the column table: "Search on Server" and how it went.
+struct ServerSearchBar: View {
+    let extras: SearchExtras
+
+    var body: some View {
+        HStack(spacing: 8) {
+            switch extras.server {
+            case .idle:
+                Button("Search on Server") { Task { await extras.searchServer() } }
+                    .help("Ask your mail servers too, for mail older than what the Hub keeps")
+            case .searching:
+                ProgressView().controlSize(.small)
+                Text("Searching your mail servers…").foregroundStyle(.secondary)
+            case .failed(let message):
+                Text("Couldn't search on the server: \(message)").foregroundStyle(.secondary).lineLimit(2)
+                Button("Try Again") { Task { await extras.searchServer() } }
+            case .done(let threads, _):
+                if threads.isEmpty { Text("The servers found nothing that isn't listed already.").foregroundStyle(.secondary) }
+            }
+        }
+        .controlSize(.small)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 5)
+    }
+}

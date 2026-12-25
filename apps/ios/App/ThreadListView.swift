@@ -15,6 +15,9 @@ struct ThreadListView: View {
     @FocusState private var searchFocused: Bool
     @State private var savingSearch = false
     @State private var newSearchName = ""
+    /// How wide the list is: a table needs room.
+    @State private var listWidth: CGFloat = 0
+    @AppStorage(ColumnList.widthsKey) private var storedWidths = ""
 
     private var store: MailStore { model.store }
     private var list: ThreadListStore { model.list }
@@ -62,9 +65,21 @@ struct ThreadListView: View {
         // two-finger swipe down the rows (or ⇧/⌘-click with a pointer) starts marking.
         List(selection: selection) { rows }
         .listStyle(.plain)
+        .environment(\.defaultMinListRowHeight, columns == nil ? 44 : 34)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { listWidth = $0 }
         .environment(\.editMode, $editMode)
         .overlay { emptyState }
-        .safeAreaInset(edge: .top, spacing: 0) { OutOfOfficeBanner(store: store) }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 0) {
+                OutOfOfficeBanner(store: store)
+                if let columns {
+                    // Over the header, so the titles stand right on their columns.
+                    if showsFilters { filterChips.padding(.vertical, 6).background(.bar) }
+                    if model.isSearching { SearchChipRow(model: model).padding(.vertical, 6).background(.bar) }
+                    ColumnHeader(model: model, columns: store.settings.listColumns, shown: columns.shown, widths: columns.widths, selecting: selecting)
+                }
+            }
+        }
         .navigationTitle(selecting ? "\(picked.count) selected" : model.title)
         // Apple Mail's "Filtered by: Unread" under the title while a filter is on.
         .navigationSubtitle(selecting ? "" : QuickFilter.caption(model.filters) ?? "")
@@ -77,6 +92,13 @@ struct ThreadListView: View {
         .onChange(of: model.searchRequests) { searchFocused = true }
         .onChange(of: searchFocused) { model.searchActive = searchFocused }
         .onSubmit(of: .search) { model.submitSearch() }
+    }
+
+    /// The columns on screen and their widths; nil while the list shows rows.
+    private var columns: (shown: [ListColumn], widths: [ListColumn: CGFloat])? {
+        guard model.showsColumns, listWidth >= ColumnLayout.fullMinWidth else { return nil }
+        let shown = ColumnLayout.shown(store.settings.listColumns, width: listWidth)
+        return (shown, ColumnList.widths(shown, total: listWidth, stored: ColumnList.stored(storedWidths)))
     }
 
     private var selection: Binding<Set<ID>> {
@@ -94,20 +116,29 @@ struct ThreadListView: View {
         }
     }
 
+    /// The inbox tabs, with their counts for the space or mailbox shown.
+    private var filterChips: some View {
+        filters
+            .task(id: countsKey) {
+                let key = countsKey
+                guard key.isNarrowed, let c = try? await store.api.counts(space: key.space, mailbox: key.mailbox) else { return }
+                narrowed = (key.scope, c)
+            }
+    }
+
+    /// The message is under the table: buttons at the bottom would float over it.
+    private var buttonsOnTop: Bool { wide && model.showsColumns && store.settings.readingPane == "bottom" }
+
     @ViewBuilder
     private var rows: some View {
-        if showsFilters {
-            filters
-                .task(id: countsKey) {
-                    let key = countsKey
-                    guard key.isNarrowed, let c = try? await store.api.counts(space: key.space, mailbox: key.mailbox) else { return }
-                    narrowed = (key.scope, c)
-                }
+        let table = columns != nil
+        if showsFilters && !table {
+            filterChips
                 .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
                 .listRowSeparator(.hidden)
                 .selectionDisabled()
         }
-        if model.isSearching {
+        if model.isSearching && !table {
             SearchChipRow(model: model)
                 .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
                 .listRowSeparator(.hidden)
@@ -162,9 +193,17 @@ struct ThreadListView: View {
 
     private func row(_ thread: ThreadSummary, loadAt: ID?) -> some View {
         let right = swipes(right: true), left = swipes(right: false)
-        return ThreadRow(thread: thread, store: store, view: model.view, sort: list.query.effectiveSort, highlight: highlightTerms)
+        let columns = columns
+        return Group {
+            if let columns {
+                ColumnRow(thread: thread, store: store, view: model.view, columns: columns.shown, widths: columns.widths, highlight: highlightTerms)
+            } else {
+                ThreadRow(thread: thread, store: store, view: model.view, sort: list.query.effectiveSort, highlight: highlightTerms)
+            }
+        }
             .tag(thread.rowKey)
-            .listRowInsets(EdgeInsets(top: 10, leading: 6, bottom: 10, trailing: 16))
+            .listRowInsets(columns == nil ? EdgeInsets(top: 10, leading: 6, bottom: 10, trailing: 16)
+                                          : EdgeInsets(top: 0, leading: ColumnList.inset, bottom: 0, trailing: ColumnList.inset))
             .listRowBackground(thread.color.map { RowTint(color: $0, selected: selection.wrappedValue.contains(thread.rowKey)) })
             // A full swipe does the long action; a shorter one shows both buttons when they differ.
             .swipeActions(edge: .trailing, allowsFullSwipe: left.long != "none") { swipeButtons(left, thread) }
@@ -433,6 +472,12 @@ struct ThreadListView: View {
                     }
                 }
             }
+            if buttonsOnTop {
+                if model.listPower {
+                    ToolbarItem(placement: .primaryAction) { filterButton }
+                }
+                ToolbarItem(placement: .primaryAction) { composeButton }
+            } else {
             if model.listPower {
                 ToolbarItem(placement: .bottomBar) { filterButton }
             }
@@ -441,10 +486,13 @@ struct ThreadListView: View {
                 DefaultToolbarItem(kind: .search, placement: .bottomBar)
                 ToolbarSpacer(.fixed, placement: .bottomBar)
             }
-            ToolbarItem(placement: .bottomBar) {
-                Button("New Message", systemImage: "square.and.pencil") { model.compose() }
+            ToolbarItem(placement: .bottomBar) { composeButton }
             }
         }
+    }
+
+    private var composeButton: some View {
+        Button("New Message", systemImage: "square.and.pencil") { model.compose() }
     }
 
     /// Sort By ▸ Date / Sender / Subject / Size, and the order (synced: every device).
@@ -588,7 +636,9 @@ struct ThreadRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     if thread.isVip { Image(systemName: "star.fill").font(.caption).foregroundStyle(Color.star) }
-                    Text(sender).fontWeight(unread ? .bold : .medium).lineLimit(1)
+                    // The mark loses its word before the name gets squeezed.
+                    Text(sender).fontWeight(unread ? .bold : .medium).lineLimit(1).layoutPriority(1)
+                    if let risk = thread.risk { RiskMark(level: risk).layoutPriority(0.5) }
                     Spacer(minLength: 4)
                     if thread.messageCount > 1 { Text("\(thread.messageCount)").font(.footnote).foregroundStyle(.secondary) }
                     ForEach(thread.mailboxIds.prefix(3), id: \.self) { id in
@@ -599,6 +649,8 @@ struct ThreadRow: View {
                     Text(sort == .size ? ByteSize.label(thread.size ?? 0) : MailDate.short(thread.lastMessageAt))
                         .font(.footnote)
                         .foregroundStyle(unread ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                        .lineLimit(1)
+                        .fixedSize()
                 }
                 HStack(spacing: 6) {
                     if thread.pinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(.orange) }
@@ -652,7 +704,7 @@ struct ThreadRow: View {
             .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityValue([unread ? String(localized: "Unread") : nil, thread.color.map { String(localized: "Color: \(FlagColors.name($0))") }].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityValue([thread.risk?.word, unread ? String(localized: "Unread") : nil, thread.color.map { String(localized: "Color: \(FlagColors.name($0))") }].compactMap { $0 }.joined(separator: ", "))
     }
 
     /// The account's preview lines; compact rows show at most one.
@@ -672,8 +724,7 @@ struct ThreadRow: View {
     private var sender: String {
         let me = mine
         if view == "sent" {
-            let to = thread.participants.filter { !me.contains($0.email.lowercased()) }.map(\.displayName)
-            return String(localized: "To: \(to.isEmpty ? String(localized: "me") : to.joined(separator: ", "))")
+            return String(localized: "To: \(thread.recipientNames(own: me).joined(separator: ", "))")
         }
         var names: [String] = []
         for a in thread.participants {
@@ -684,7 +735,7 @@ struct ThreadRow: View {
     }
 
     private var avatarAddress: Address {
-        view == "sent" ? thread.participants.first { !mine.contains($0.email.lowercased()) } ?? thread.lastFrom : thread.lastFrom
+        view == "sent" ? thread.participants.first { !mine.contains($0.email.lowercased()) } ?? thread.participants.first ?? thread.lastFrom : thread.lastFrom
     }
 }
 

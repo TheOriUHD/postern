@@ -61,7 +61,8 @@ public final class ThreadDetailStore {
             store.remember([d.thread])
             messages = d.messages
             error = nil
-            if let b = d.newestBody { bodies[b.messageId] = .loaded(b) }
+            // A dangerous message never shows pictures that came loaded.
+            if let b = d.newestBody, !(isDangerous(b.messageId) && b.remoteContent == .loaded) { bodies[b.messageId] = .loaded(b) }
             let opened = Self.initiallyOpen(d.messages, foldRead: store.settings.conversationView,
                                             instead: focusReplacesNewest ? focusMessageId : nil)
             if firstLoad {
@@ -143,7 +144,7 @@ public final class ThreadDetailStore {
         if loadRemote == nil || bodies[id] == nil { bodies[id] = .loading }
         if loadRemote != nil { explicitPictures.insert(id) }
         do {
-            let b = try await store.api.body(messageId: id, loadRemote: loadRemote)
+            let b = try await store.api.body(messageId: id, loadRemote: isDangerous(id) ? false : loadRemote)
             bodies[id] = .loaded(b)
         } catch is CancellationError {
             bodies[id] = nil
@@ -212,9 +213,48 @@ public final class ThreadDetailStore {
             }
             Task { [weak self] in
                 guard let self else { return }
-                if let b = try? await self.store.api.body(messageId: id, loadRemote: nil) { self.bodies[id] = .loaded(b) }
+                if let b = try? await self.store.api.body(messageId: id, loadRemote: self.isDangerous(id) ? false : nil) { self.bodies[id] = .loaded(b) }
             }
         }
+    }
+
+    /// A message marked dangerous: its remote pictures stay off and its links ask first.
+    public func isDangerous(_ id: ID) -> Bool { messages.first { $0.id == id }?.risk == .dangerous }
+
+    /// What "This is safe" took off, for its Undo.
+    @ObservationIgnored private var cleared: [ID: RiskLevel] = [:]
+
+    /// "This is safe" (or its Undo) on the messages, before the Hub confirms it.
+    private func showSafe(_ safe: Bool) {
+        var reload: [ID] = []
+        for i in messages.indices {
+            let id = messages[i].id
+            if safe, let r = messages[i].risk {
+                cleared[id] = r
+                messages[i].risk = nil
+                messages[i].markedSafe = true
+                if r == .dangerous, case .loaded = bodies[id] { reload.append(id) }
+            } else if !safe, let r = cleared.removeValue(forKey: id) {
+                messages[i].risk = r
+                messages[i].markedSafe = false
+                if r == .dangerous, case .loaded = bodies[id] {
+                    explicitPictures.remove(id)
+                    reload.append(id)
+                }
+            }
+        }
+        // Pictures follow the account's setting again (or go off again).
+        for id in reload {
+            Task { [weak self] in
+                guard let self else { return }
+                if let b = try? await self.store.api.body(messageId: id, loadRemote: self.isDangerous(id) ? false : nil) { self.bodies[id] = .loaded(b) }
+            }
+        }
+    }
+
+    /// The answer of "Check with AI".
+    public func setAiCheck(_ check: AiCheck, of id: ID) {
+        if let i = messages.firstIndex(where: { $0.id == id }) { messages[i].aiCheck = check }
     }
 
     /// Applies a local change (read, flag) before the feed confirms it.
@@ -230,8 +270,14 @@ public final class ThreadDetailStore {
         case .upsert(let t) where t.id == threadId:
             let grew = t.messageCount != (thread?.messageCount ?? t.messageCount)
             let readChanged = t.unreadCount != thread?.unreadCount || t.flagged != thread?.flagged
+            let riskBefore = thread?.risk
+            let riskChanged = thread != nil && t.risk != riskBefore
             thread = t
-            if grew || readChanged { scheduleReload() }
+            var newRisk = false
+            if riskChanged {
+                if t.risk == nil { showSafe(true) } else if riskBefore == nil, !cleared.isEmpty { showSafe(false) } else { newRisk = true }
+            }
+            if grew || readChanged || newRisk { scheduleReload() }
         case .invalidate:
             scheduleReload()
         default:

@@ -183,6 +183,11 @@ struct SettingsView: View {
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
+            #if DEBUG
+            .navigationDestination(isPresented: Binding(get: { DevShots.opensAI && model != nil }, set: { _ in })) {
+                if let model { AISettings(model: model) }
+            }
+            #endif
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done", systemImage: "checkmark") { dismiss() }
@@ -276,6 +281,13 @@ struct SettingsView: View {
                     ReadingSettings(model: model, onDevice: session.engineEndpoint != nil)
                 } label: {
                     Label("Reading and Writing", systemImage: "text.alignleft")
+                }
+                if model.store.has("ai") {
+                    NavigationLink {
+                        AISettings(model: model)
+                    } label: {
+                        Label("AI", systemImage: "sparkles")
+                    }
                 }
                 NavigationLink {
                     ComposeSettings(model: model)

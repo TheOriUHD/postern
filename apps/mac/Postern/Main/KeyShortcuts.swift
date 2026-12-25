@@ -305,6 +305,11 @@ struct CommandPalette: View {
             }
             out.append(Item(id: "app.density.\(d.rawValue)", title: title, group: app, symbol: "list.bullet") { UserDefaults.standard.set(d.rawValue, forKey: "listDensity") })
         }
+        if model.hasColumns {
+            let columns = model.showsColumns
+            out.append(Item(id: "app.listLayout", title: columns ? String(localized: "Use Row Layout") : String(localized: "Use Column Layout"),
+                            group: app, symbol: columns ? "list.bullet" : "tablecells") { model.setListLayout(columns ? .rows : .columns) })
+        }
         if AppLock.shared.enabled {
             out.append(Item(id: "app.lock", title: String(localized: "Lock Postern"), group: app, symbol: "lock") { AppLock.shared.lockNow() })
         }
