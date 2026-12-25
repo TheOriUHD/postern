@@ -138,8 +138,8 @@ With **Load from people I know**, images load for:
   sender's domain (DMARC, or a DKIM signature of that domain), and that domain has sent you
   at least 3 messages over at least 72 hours, fewer than half of them in Spam.
 
-They never load on their own for mail in Spam, mail with a forged-sender, lookalike-domain
-or failed-authentication warning, or unknown people on public mail services such as
+They never load on their own for mail in Spam, mail marked **Suspicious** or
+**Possible scam**, or unknown people on public mail services such as
 gmail.com.
 
 When images are held back, the message shows "Images are hidden so the sender can't see when

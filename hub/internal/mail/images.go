@@ -24,8 +24,8 @@ import (
 //     that domain has sent the user at least establishedMin messages over at
 //     least establishedSpan, fewer than half of them in Spam.
 //
-// They never load (without the user's click) for mail in Spam, mail with a
-// forged-sender or lookalike-domain warning, or unknown people on a public
+// They never load (without the user's click) for mail in Spam, mail that
+// is probably fake (phish.Risk), or unknown people on a public
 // mail service (gmail.com, hotmail.com, ...).
 
 const (
@@ -91,11 +91,9 @@ func (s *Service) imagesFromKnownSender(ctx context.Context, userID string, m *m
 	if m.InSpam {
 		return false
 	}
-	for _, w := range m.Warnings {
-		switch w.Kind {
-		case phish.KindDisplayNameSpoof, phish.KindLookalikeDomain, phish.KindAuthFailed:
-			return false
-		}
+	marks, err := s.loadMarks(ctx, s.d.Store.R, userID, []string{markKey(m)})
+	if err != nil || m.risk(marks[markKey(m)]) != "" {
+		return false // probably fake, unless the user said it is safe
 	}
 	from := lower(m.FromEmail)
 	at := strings.LastIndexByte(from, '@')
