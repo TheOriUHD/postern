@@ -183,7 +183,14 @@ type aiClientConfig struct {
 	// newParams: the endpoint refused max_tokens or temperature, as OpenAI's
 	// reasoning models do.
 	newParams bool
+	// effort ("low") for quick judgements; models that don't know it get the
+	// request without.
+	effort string
 }
+
+// thinkingRoom is added to the answer's own limit: current models think
+// before they answer, can't be told not to, and count it towards max_tokens.
+const thinkingRoom = 4000
 
 func (c *aiClientConfig) tokens() int {
 	if c.maxTokens > 0 {
@@ -248,12 +255,16 @@ func (s *Service) complete(ctx context.Context, c *aiClientConfig, system, user 
 		endpoint = c.baseURL + "/v1/messages"
 		headers["x-api-key"] = c.key
 		headers["anthropic-version"] = anthropicVersion
-		body = map[string]any{
+		m := map[string]any{
 			"model":      c.model,
-			"max_tokens": c.tokens(),
+			"max_tokens": c.tokens() + thinkingRoom,
 			"system":     system,
 			"messages":   []map[string]string{{"role": "user", "content": user}},
 		}
+		if c.effort != "" {
+			m["output_config"] = map[string]string{"effort": c.effort}
+		}
+		body = m
 	default:
 		base := c.baseURL
 		if strings.HasSuffix(base, "/v1") {
@@ -307,6 +318,10 @@ func (s *Service) complete(ctx context.Context, c *aiClientConfig, system, user 
 		return "", httpx.E(http.StatusUnprocessableEntity, httpx.CodeAuthFailed, "The AI provider rejected the API key")
 	case res.StatusCode == http.StatusTooManyRequests:
 		return "", httpx.E(http.StatusTooManyRequests, httpx.CodeRateLimited, "The AI provider is rate limiting requests; try again shortly")
+	case res.StatusCode == http.StatusBadRequest && c.provider == ProviderAnthropic && c.effort != "":
+		again := *c
+		again.effort = ""
+		return s.complete(ctx, &again, system, user)
 	case res.StatusCode == http.StatusBadRequest && c.provider != ProviderAnthropic && !c.newParams:
 		again := *c
 		again.newParams = true

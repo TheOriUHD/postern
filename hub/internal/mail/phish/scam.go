@@ -104,7 +104,7 @@ var serviceWords = wordSet(`the your team support service services security sich
 	information notification notifications benachrichtigung mitteilung alert alerts verify verification login team ihr ihre dein deine von
 	from no-reply noreply no reply deutschland germany europe gmbh ag inc se co kg group mail message center nachricht prime premium member
 	mitglied abo subscription kunden kunde pay wallet global international de com paketzentrum paketshop packstation tan pushtan app
-	filiale sicherheitsabteilung abteilung zoll warnung hinweis wichtig dringend aktuell neu new important action required`)
+	sicher bezahlen kaufen filiale sicherheitsabteilung abteilung zoll warnung hinweis wichtig dringend aktuell neu new important action required`)
 
 func wordSet(s string) map[string]bool {
 	out := map[string]bool{}
@@ -124,6 +124,11 @@ var helpdesks = map[string]bool{
 // rented domains belong to one of the companies but anyone can send from or
 // host under them.
 var rented = map[string]bool{"onmicrosoft.com": true, "amazonses.com": true, "amazonaws.com": true, "sharepoint.com": true, "googleapis.com": true}
+
+// ownEndings are top-level domains only the company itself can use.
+var ownEndings = map[string]bool{"dhl": true, "google": true, "gmail": true, "youtube": true, "android": true, "apple": true, "microsoft": true,
+	"office": true, "windows": true, "xbox": true, "skype": true, "azure": true, "hotmail": true, "amazon": true, "audible": true, "netflix": true,
+	"fedex": true, "visa": true, "chase": true, "americanexpress": true, "booking": true}
 
 // trustedEnding reports the classic and country endings under which a
 // company's own label is taken to be the company's.
@@ -162,9 +167,10 @@ func (b *brand) owns(reg string) bool {
 			}
 		}
 	}
-	// A name of its own top-level domain (mail.google, news.dhl).
+	// Its own top-level domain (mail.google, news.dhl). Not every ending that
+	// reads like a name is one: anybody can register .live or .ing.
 	for _, l := range b.labels {
-		if suffix == l {
+		if suffix == l && ownEndings[l] {
 			return true
 		}
 	}

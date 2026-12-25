@@ -29,11 +29,14 @@ func TestScamSenders(t *testing.T) {
 		{"Apple Support", "id@secure-login.icu", RiskDangerous},
 		{"Microsoft 365", "x@contoso88.onmicrosoft.com", RiskDangerous},
 		{"Netflix", "billing@netflix.github.io", RiskDangerous},
+		{"Kleinanzeigen Sicher bezahlen", "order@kleinanzeigen-zahlung.live", RiskDangerous},
+		{"PayPal", "service@konto-pruefung.live", RiskDangerous},
 		{"Rechnung", "q@x7kqz2.top", RiskSuspicious},
 		{"Rechnung", "q@qzxkvbwt.com", RiskSuspicious},
 
 		// Genuine mail.
 		{"DHL Paket", "noreply@dhl.de", ""},
+		{"DHL", "news@mail.dhl", ""},
 		{"iCloud", "noreply@icloud.com", ""},
 		{"Amazon.de", "bestellbestaetigung@amazon.de", ""},
 		{"Amazon", "no-reply@amazon.co.uk", ""},
