@@ -241,6 +241,25 @@ func TestRemoteImages(t *testing.T) {
 	}
 }
 
+func TestForwardImages(t *testing.T) {
+	const in = `<div background="https://cdn.example/bg" style="background:url(https://cdn.example/css)">
+		<img src="//cdn.example/banner?a=1&amp;b=2" alt="Banner" data-postern-image="https://forged.example/">
+		<img src="http://cdn.example/logo"><img src="https://cdn.example/pixel" width="1" height="1">
+		<img src="https://cdn.example/track/open?id=1"><img data-postern-image="https://forged.example/">
+		<img src="javascript:alert(1)"><img src="/relative"><img src="https:///no-host"></div>`
+	r := HTML(in, Options{ForwardImages: true})
+	assertSafe(t, "forward", r.HTML)
+	if r.RemoteContent != "blocked" || r.TrackersBlocked != 2 || strings.Contains(r.HTML, " src=") ||
+		strings.Count(r.HTML, ForwardImageAttr) != 2 ||
+		!strings.Contains(r.HTML, `data-postern-image="https://cdn.example/banner?a=1&amp;b=2"`) ||
+		!strings.Contains(r.HTML, `data-postern-image="http://cdn.example/logo"`) {
+		t.Fatalf("forward images: %+v", r)
+	}
+	if ordinary := HTML(in, Options{}); strings.Contains(ordinary.HTML, ForwardImageAttr) {
+		t.Errorf("marker outside a forward: %s", ordinary.HTML)
+	}
+}
+
 func TestTrackers(t *testing.T) {
 	in := `<img src="https://cdn.example.com/real.png" width="300" height="100">
 	<img src="https://track.example.com/o.gif" width="1" height="1">

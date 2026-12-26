@@ -22,11 +22,17 @@ import (
 	"golang.org/x/net/html/atom"
 )
 
+// ForwardImageAttr holds a remote image URL without giving the draft a loadable src.
+const ForwardImageAttr = "data-postern-image"
+
 // Options controls how remote content and cid: references are handled.
 type Options struct {
 	// Remote: true keeps remote images (rewritten through ProxyURL); false
 	// removes them (blocked).
 	Remote bool
+	// ForwardImages preserves ordinary remote img sources for send only.
+	// CSS and background attributes still follow the normal remote policy.
+	ForwardImages bool
 	// ProxyURL returns the signed proxy URL for an absolute http(s) URL. It
 	// should return a relative URL ("/api/v1/proxy/image?...") — CSS url()
 	// values are only kept when they are relative or data:image URLs.
@@ -255,18 +261,28 @@ func (st *state) cleanAttrs(n *html.Node, attrs []html.Attribute) []html.Attribu
 
 // image rewrites an <img>. false removes the element.
 func (st *state) image(n *html.Node) bool {
+	removeAttr(n, ForwardImageAttr) // never trust a marker from incoming mail
 	src := attr(n, "src")
 	if src == "" {
 		return true
 	}
 	norm := normalizeURL(src)
 	low := asciiLower(norm)
-	if isRemote(low) && st.isTracker(n, norm) {
-		// Trackers are removed for good, whatever "Load images" says, so
-		// they don't count as remote content waiting to be loaded: mail
-		// whose only remote pictures are trackers has nothing to load.
-		st.countTracker(norm)
-		return false
+	if isRemote(low) {
+		u := remoteURL(norm)
+		if st.isTracker(n, u) {
+			// Trackers are removed for good, whatever "Load images" says.
+			st.countTracker(norm)
+			return false
+		}
+		if st.opt.ForwardImages {
+			removeAttr(n, "src")
+			if u != nil {
+				st.remote = true
+				setAttr(n, ForwardImageAttr, u.String())
+			}
+			return true
+		}
 	}
 	u, ok := st.resourceURL(src)
 	if !ok && st.opt.LocalImage != nil && strings.HasPrefix(norm, "/") && !strings.HasPrefix(norm, "//") && st.opt.LocalImage(norm) {
@@ -339,16 +355,12 @@ func (st *state) resourceURL(raw string) (string, bool) {
 		}
 		return "", false
 	case isRemote(low):
-		abs := norm
-		if strings.HasPrefix(abs, "//") {
-			abs = "https:" + abs
-		}
-		u, err := url.Parse(abs)
-		if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		u := remoteURL(norm)
+		if u == nil {
 			return "", false
 		}
 		if trackerHost(u) {
-			st.countTracker(abs)
+			st.countTracker(norm)
 			return "", false
 		}
 		st.remote = true
@@ -388,6 +400,17 @@ var dataImageRe = regexp.MustCompile(`(?i)^data:image/(png|gif|jpe?g|webp);base6
 
 func isRemote(low string) bool {
 	return strings.HasPrefix(low, "http://") || strings.HasPrefix(low, "https://") || strings.HasPrefix(low, "//")
+}
+
+func remoteURL(norm string) *url.URL {
+	if strings.HasPrefix(norm, "//") {
+		norm = "https:" + norm
+	}
+	u, err := url.Parse(norm)
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return nil
+	}
+	return u
 }
 
 // normalizeURL mimics browser URL preprocessing: strip leading/trailing C0
@@ -529,12 +552,8 @@ func trackerHost(u *url.URL) bool {
 
 // isTracker reports whether a remote <img> is a tracking pixel: a known
 // tracker host, a ≤1px image or a hidden image.
-func (st *state) isTracker(n *html.Node, src string) bool {
-	abs := src
-	if strings.HasPrefix(abs, "//") {
-		abs = "https:" + abs
-	}
-	if u, err := url.Parse(abs); err == nil && trackerHost(u) {
+func (st *state) isTracker(n *html.Node, u *url.URL) bool {
+	if u != nil && trackerHost(u) {
 		return true
 	}
 	w, wok := pixels(attr(n, "width"))
@@ -661,7 +680,7 @@ func buildPolicy() *bluemonday.Policy {
 	p.AllowAttrs("href").OnElements("a")
 	p.AllowAttrs("target").Matching(regexp.MustCompile(`^_blank$`)).OnElements("a")
 	p.AllowAttrs("rel").Matching(regexp.MustCompile(`^noopener noreferrer$`)).OnElements("a")
-	p.AllowAttrs("src").OnElements("img")
+	p.AllowAttrs("src", ForwardImageAttr).OnElements("img")
 	// Set by the sanitizer only (cleanAttrs drops the mail's own).
 	p.AllowAttrs("data-quote").Matching(regexp.MustCompile(`^$`)).Globally()
 	p.AllowAttrs("data-host", "data-mismatch").OnElements("a")

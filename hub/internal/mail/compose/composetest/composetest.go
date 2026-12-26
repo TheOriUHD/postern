@@ -478,6 +478,11 @@ func (c *Core) MessageContent(_ context.Context, userID, messageID string) (*mai
 	return &cc, nil
 }
 
+// ForwardContent uses the same pre-rendered fixture as MessageContent.
+func (c *Core) ForwardContent(ctx context.Context, userID, messageID string) (*mailapi.Content, error) {
+	return c.MessageContent(ctx, userID, messageID)
+}
+
 // OpenAttachment implements mailapi.Core.
 func (c *Core) OpenAttachment(_ context.Context, userID, attachmentID string) (io.ReadCloser, mailapi.AttachmentMeta, error) {
 	c.mu.Lock()

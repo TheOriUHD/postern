@@ -81,7 +81,11 @@ func (s *Service) prefill(ctx context.Context, userID, mode, messageID string, d
 	if messageID == "" {
 		return nil, httpx.BadRequest("messageId is required")
 	}
-	content, err := s.core.MessageContent(ctx, userID, messageID)
+	load := s.core.MessageContent
+	if mode == "forward" && !plain {
+		load = s.core.ForwardContent
+	}
+	content, err := load(ctx, userID, messageID)
 	if err != nil {
 		return nil, coreErr(err, "Message")
 	}

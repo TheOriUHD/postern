@@ -22,6 +22,15 @@ import (
 // MessageContent implements mailapi.Core: it fetches the body when needed and
 // returns text, HTML sanitized with remote content blocked, headers and ICS.
 func (s *Service) MessageContent(ctx context.Context, userID, messageID string) (*mailapi.Content, error) {
+	return s.messageContent(ctx, userID, messageID, false)
+}
+
+// ForwardContent keeps image references for the recipient without loading them in the draft.
+func (s *Service) ForwardContent(ctx context.Context, userID, messageID string) (*mailapi.Content, error) {
+	return s.messageContent(ctx, userID, messageID, true)
+}
+
+func (s *Service) messageContent(ctx context.Context, userID, messageID string, forward bool) (*mailapi.Content, error) {
 	m, err := s.ensureBody(ctx, userID, messageID)
 	if err != nil && !errors.Is(err, errBodyUnavailable) {
 		return nil, err
@@ -46,7 +55,7 @@ func (s *Service) MessageContent(ctx context.Context, userID, messageID string) 
 	out.Text, out.ICS = content.Text, content.ICS
 	if content.HTML != "" {
 		_, cidURL := s.bodyURLs(userID, atts[m.ID])
-		out.HTML = sanitize.HTML(content.HTML, sanitize.Options{CIDURL: cidURL}).HTML
+		out.HTML = sanitize.HTML(content.HTML, sanitize.Options{CIDURL: cidURL, ForwardImages: forward}).HTML
 	}
 	return out, nil
 }

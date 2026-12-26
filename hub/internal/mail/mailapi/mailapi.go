@@ -60,6 +60,8 @@ type Core interface {
 	Message(ctx context.Context, userID, messageID string) (Message, error)
 	// MessageContent fetches the body from the provider if it is not cached.
 	MessageContent(ctx context.Context, userID, messageID string) (*Content, error)
+	// ForwardContent also keeps remote image URLs inert until the forward is sent.
+	ForwardContent(ctx context.Context, userID, messageID string) (*Content, error)
 	OpenAttachment(ctx context.Context, userID, attachmentID string) (io.ReadCloser, AttachmentMeta, error)
 	ThreadDetail(ctx context.Context, userID, threadID string) (ThreadDetail, error)
 	// SetInviteStatus records the user's RSVP on a message's calendar invite.
