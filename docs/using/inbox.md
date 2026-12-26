@@ -57,8 +57,12 @@ If you prefer one line per conversation in a table, like in a classic mail progr
 - Right-click the titles to choose the columns: flag, attachment, from, subject, tags, date, mailbox
   and size. **Reset columns** brings back the standard set.
 
-The message opens below the table, beside it or in its place, as set under **Reading pane**. The
-columns you choose and their order apply to all your devices, the widths only to this one. Phones
+Where the message opens is up to you, with rows as well as with columns: beside the list, below it or
+in its place. Choose it under **Message position**: on the Mac in the **View** menu or the list's sort
+menu, in the web and Windows apps in the list's sort menu, on the iPad (column layout only) under
+**Layout** in the list's menu. It is the same setting as **Settings → Appearance → Reading pane**.
+
+The columns you choose and their order apply to all your devices, the widths only to this one. Phones
 and narrow windows show the usual rows.
 
 ## Unified folders

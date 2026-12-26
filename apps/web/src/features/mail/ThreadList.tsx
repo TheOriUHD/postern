@@ -938,7 +938,14 @@ export function orderLabels(sort: ListSort): Record<ListOrder, string> {
   return { asc: t("A to Z"), desc: t("Z to A") };
 }
 
-/** The list's order (synced: every device sorts the same way). */
+/** Where an open message goes (the same setting as Settings, Appearance, Reading pane). */
+const PANES: Array<{ value: "right" | "bottom" | "off"; label: string }> = [
+  { value: "right", label: N_("Beside the list") },
+  { value: "bottom", label: N_("Below the list") },
+  { value: "off", label: N_("In place of the list") },
+];
+
+/** The list's order and layout (synced: every device shows the same). */
 /** "All accounts ▾": narrows the list on screen to one connected mailbox (the URL keeps it per tab). */
 function SortMenu() {
   const settings = useSettings();
@@ -949,6 +956,8 @@ function SortMenu() {
   const current = SORTS.find((x) => x.value === sort)!;
   const dirs = orderLabels(sort);
   const changed = sort !== "date" || order !== "desc";
+  const columnsCap = useHasCapability("listColumns");
+  const columns = settings.listLayout === "columns";
   return (
     <Menu>
       <MenuTrigger asChild>
@@ -973,6 +982,26 @@ function SortMenu() {
               {dirs[o]}
             </MenuItem>
           ))}
+        {/* Phones show the list or the message, never both. */}
+        {matchMedia("(min-width: 761px)").matches && (
+          <>
+            <MenuSep />
+            <MenuLabel>{t("Message position")}</MenuLabel>
+            {PANES.map((p) => (
+              <MenuItem key={p.value} icon={settings.readingPane === p.value ? <Check /> : <span className="menu-icon-space" />} onSelect={() => void update({ account: { readingPane: p.value } })}>
+                {t(p.label)}
+              </MenuItem>
+            ))}
+            {columnsCap && (
+              <>
+                <MenuSep />
+                <MenuItem icon={columns ? <Check /> : <span className="menu-icon-space" />} onSelect={() => void update({ account: { listLayout: columns ? "rows" : "columns" } })}>
+                  {t("Use column layout")}
+                </MenuItem>
+              </>
+            )}
+          </>
+        )}
       </MenuContent>
     </Menu>
   );

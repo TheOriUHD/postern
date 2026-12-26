@@ -62,8 +62,13 @@ Spaltenlayout verwenden**.
 - Mit einem Rechtsklick auf die Titel wählst du die Spalten: Markierung, Anhang, Von, Betreff, Tags,
   Datum, Postfach und Größe. **Spalten zurücksetzen** bringt die Standardauswahl zurück.
 
-Die Nachricht öffnet sich unter der Tabelle, daneben oder an ihrer Stelle, je nach Einstellung
-**Lesebereich**. Welche Spalten du wählst und ihre Reihenfolge gelten für alle deine Geräte, die
+Wo sich die Nachricht öffnet, bestimmst du, bei Zeilen wie bei Spalten: neben der Liste, darunter
+oder an ihrer Stelle. Du wählst es unter **Position der Nachricht**: am Mac im Menü **Darstellung**
+oder im Sortiermenü der Liste, in der Web- und der Windows-App im Sortiermenü der Liste, auf dem iPad
+(nur im Spaltenlayout) unter **Layout** im Menü der Liste. Es ist dieselbe Einstellung wie
+**Einstellungen → Darstellung → Lesebereich**.
+
+Welche Spalten du wählst und ihre Reihenfolge gelten für alle deine Geräte, die
 Breiten nur für dieses. Handys und schmale Fenster zeigen die gewohnten Zeilen.
 
 ## Gemeinsame Ordner

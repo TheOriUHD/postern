@@ -19,6 +19,7 @@ import {
   scopeMailCss,
   tidyBlockedImages,
   wantsFrame,
+  ownBackground,
 } from "./mailHtml";
 
 const XHTML = "http://www.w3.org/1999/xhtml";
@@ -232,6 +233,12 @@ function InlineMail({ built, paper, showQuote, title }: { built: Built; paper: b
       raf = 0;
       const body = built.root;
       body.style.removeProperty("zoom");
+      host.classList.remove("is-flush");
+      frame.classList.remove("is-flush");
+      if (ownBackground(body)) {
+        host.classList.add("is-flush");
+        frame.classList.add("is-flush");
+      }
       const room = frame.clientWidth;
       const need = body.scrollWidth;
       if (room > 0 && need > room + 1) body.style.setProperty("zoom", String(Math.max(0.4, room / need)));

@@ -64,8 +64,7 @@ struct ConversationView: View {
                     replyRow(last)
                 }
             }
-            // Mail stays readable on a wide screen.
-            .frame(maxWidth: 780)
+            // The full width of the pane, also on a wide iPad.
             .frame(maxWidth: .infinity)
         }
         // Opened from a message row (conversations off): that message, open and in view.
@@ -466,7 +465,7 @@ private struct MessageView: View {
                 ReactionBar(model: model, message: message, canReact: canReact)
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, MessageBodyView.inset)
         .padding(.vertical, 12)
         .translationPresentation(isPresented: $translating, text: translationText)
         .task(id: model.store.settings.aiEnabled) { await model.store.refreshAIProvider() }

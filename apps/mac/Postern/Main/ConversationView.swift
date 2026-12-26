@@ -305,6 +305,8 @@ struct MessageView: View {
     @State private var translating = false
     @State private var translationDismissed = false
 
+    private static let inset: CGFloat = 20
+
     private var expanded: Bool { detail.isExpanded(message.id) }
     private var store: MailStore { model.store }
 
@@ -349,8 +351,8 @@ struct MessageView: View {
                         ReactionChips(message: message, model: model)
                     }
                 }
-                .padding(.leading, 20 + 36 + 12)
-                .padding(.trailing, 20)
+                // The full width, not indented under the name: designed mail needs the room.
+                .padding(.horizontal, Self.inset)
                 .padding(.bottom, 16)
             }
         }
@@ -629,10 +631,17 @@ struct MessageView: View {
             }
             .overlay {
                 if look != .themed && (bodyHeight > 0 || waited) {
-                    RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(scheme == .dark ? 0.15 : 0.08))
+                    VStack {
+                        Rectangle().frame(height: 1)
+                        Spacer(minLength: 0)
+                        Rectangle().frame(height: 1)
+                    }
+                    .foregroundStyle(Color.primary.opacity(scheme == .dark ? 0.15 : 0.08))
+                    .allowsHitTesting(false)
                 }
             }
-            .shadow(color: look != .themed && scheme == .light && bodyHeight > 0 ? .black.opacity(0.05) : .clear, radius: 4, y: 1)
+            // Designed mail brings its own page and margins: it runs from edge to edge.
+            .padding(.horizontal, look == .themed ? 0 : -Self.inset)
     }
 }
 

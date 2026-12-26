@@ -57,7 +57,6 @@ struct MailWebView: NSViewRepresentable {
         let dark = colorScheme == .dark && appearance == .themed
         let key = "\(html.hashValue)|\(colorScheme == .dark)|\(appearance)|\(engineOrigin ?? "")"
         guard context.coordinator.loadedKey != key else { return }
-        view.layer?.cornerRadius = appearance == .themed ? 0 : 10
         view.layer?.masksToBounds = appearance != .themed
         context.coordinator.loadedKey = key
         let look = NSAppearance(named: colorScheme == .dark ? .darkAqua : .aqua) ?? view.effectiveAppearance

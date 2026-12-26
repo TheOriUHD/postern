@@ -461,6 +461,7 @@ struct ThreadListView: View {
                         Button("Mark All as Read", systemImage: "envelope.open") { model.markAllRead() }
                     }
                     if model.listPower { sortMenu }
+                    if wide, ColumnList.available, model.hasColumns { layoutMenu }
                     if wide {
                         Button("Command Palette", systemImage: "command") { model.showingPalette = true }
                         Button("Keyboard Shortcuts", systemImage: "keyboard") { model.showingShortcuts = true }
@@ -510,6 +511,21 @@ struct ThreadListView: View {
         } label: {
             Label("Sort By", systemImage: "arrow.up.arrow.down")
             Text(verbatim: "\(sort.label), \(sort.orderLabel(store.settings.sortOrder))")
+        }
+    }
+
+    /// Rows or columns and, with columns, where an open message goes (synced: every device).
+    private var layoutMenu: some View {
+        Menu("Layout", systemImage: "rectangle.split.1x2") {
+            Toggle("Use Column Layout", isOn: Binding(get: { model.showsColumns }, set: { model.setListLayout($0 ? .columns : .rows) }))
+            if model.showsColumns {
+                Picker("Message Position", selection: Binding(get: { store.settings.readingPane }, set: { model.setReadingPane($0) })) {
+                    Text("Beside the List").tag("right")
+                    Text("Below the List").tag("bottom")
+                    Text("In Place of the List").tag("off")
+                }
+                .pickerStyle(.inline)
+            }
         }
     }
 

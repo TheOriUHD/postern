@@ -16,6 +16,7 @@ import {
   MAIL_FRAME_CSS,
   mailCssProblem,
   neutraliseCss,
+  ownBackground,
   safeImageSrc,
   scopeMailCss,
 } from "./mailHtml";
@@ -133,6 +134,12 @@ export function HtmlFrame({ html, tone, title }: { html: string; tone: Tone; tit
     // frame scaled down, as the in-page drawing does with `zoom` (no script runs in the frame).
     const update = () => {
       root.style.width = "";
+      // Tested without the wider room first, so the answer never flips back and forth.
+      const wrap = host.parentElement!;
+      wrap.classList.remove("is-flush");
+      const own = ownBackground(wrapper);
+      wrap.classList.toggle("is-flush", !!own);
+      wrap.style.backgroundColor = own;
       const room = host.clientWidth;
       const need = wrapper.scrollWidth;
       const scale = room > 0 && need > room + 1 ? Math.max(0.4, room / need) : 1;
@@ -153,7 +160,7 @@ export function HtmlFrame({ html, tone, title }: { html: string; tone: Tone; tit
       ro.disconnect();
       wrapper.removeEventListener("load", onLoad, true);
     };
-  }, [html]);
+  }, [html, tone]);
 
   return (
     <div className={tone === "paper" ? "frame-wrap is-paper" : "frame-wrap"}>

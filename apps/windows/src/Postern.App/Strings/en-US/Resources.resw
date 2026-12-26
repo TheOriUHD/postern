@@ -1075,7 +1075,7 @@
     <value>Search file names</value>
   </data>
   <data name="AttachmentsView_ShowMessage" xml:space="preserve">
-    <value>Show message</value>
+    <value>Message position</value>
   </data>
   <data name="AttachmentsView_SizeFrom" xml:space="preserve">
     <value>{0} · {1}</value>
@@ -3182,6 +3182,21 @@
   </data>
   <data name="ListSort_Date" xml:space="preserve">
     <value>Date</value>
+  </data>
+  <data name="ListLayout_Columns" xml:space="preserve">
+    <value>Use column layout</value>
+  </data>
+  <data name="ListLayout_ShowMessage" xml:space="preserve">
+    <value>Message position</value>
+  </data>
+  <data name="ListLayout_Beside" xml:space="preserve">
+    <value>Beside the list</value>
+  </data>
+  <data name="ListLayout_Below" xml:space="preserve">
+    <value>Below the list</value>
+  </data>
+  <data name="ListLayout_Replace" xml:space="preserve">
+    <value>In place of the list</value>
   </data>
   <data name="ListSort_DateGroups" xml:space="preserve">
     <value>Group by date</value>

@@ -1096,7 +1096,7 @@
 
                 <!-- The body comes last in the tree: UI Automation clients stop at the web view's own
                      content, so what is declared after it (the reply bar) could not be found. -->
-                <Grid x:Name="BodyArea" Grid.Row="3" Margin="8,0,8,8" CornerRadius="6" SizeChanged="OnBodySizeChanged">
+                <Grid x:Name="BodyArea" Grid.Row="3" Margin="0" CornerRadius="0,0,7,7" SizeChanged="OnBodySizeChanged">
                     <StackPanel x:Name="BodyMessagePanel" Visibility="Collapsed" Margin="16" Spacing="10">
                         <TextBlock x:Name="BodyMessage" TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.AutomationId="BodyMessage"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />

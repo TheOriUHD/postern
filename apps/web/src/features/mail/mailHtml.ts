@@ -754,6 +754,7 @@ export const MAIL_INLINE_CSS = `
 :host{display:block;min-width:0}
 .mc-root{container:${MAIL_CONTAINER} / inline-size;overflow-x:auto;overflow-y:hidden;contain:paint;isolation:isolate;--m-ink:var(--ink,#17181c);--m-muted:var(--muted,#5b5e68);--m-line:var(--line-strong,rgba(23,24,28,.15));--m-link:var(--accent-text,#2f5bd3)}
 .mc-root.is-paper{--m-ink:#1c1d21;--m-muted:#5b5e68;--m-line:#d8d9de;--m-link:#2f5bd3;padding:14px 16px 16px;border-radius:0 0 12px 12px;overflow:hidden;background:#f3f3f5;color-scheme:light;filter:brightness(.94)}
+.mc-root.is-flush{padding:0;border-radius:0 0 12px 12px;overflow:hidden}
 .mc-body{display:flow-root;font:14.5px/1.6 var(--font-ui,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif);color:var(--m-ink);overflow-wrap:anywhere;word-wrap:break-word;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 :where(.mc-body) img{max-width:100%;height:auto}
 :where(.mc-body) table{max-width:100%}
@@ -811,4 +812,25 @@ export function frameDarkCss(c: FrameColors = DARK_FRAME_COLORS): string {
 export function frameDocument(html: string, origin: string, extraCss = ""): string {
   const csp = `default-src 'none'; img-src data: blob: ${origin}; media-src data: blob:; style-src 'unsafe-inline'; font-src data:`;
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="referrer" content="no-referrer"><base target="_blank"><style>${MAIL_FRAME_CSS}${extraCss}</style></head><body>${html}</body></html>`;
+}
+
+/**
+ * The background a message brings itself across its whole width: the margin around the message
+ * would only draw a frame there. "" when it has none; white doesn't count (its text may rely on
+ * the margin).
+ */
+export function ownBackground(root: HTMLElement): string {
+  let el = root;
+  const width = root.clientWidth;
+  for (let depth = 0; depth < 8; depth++) {
+    const kids = ([...el.children] as HTMLElement[]).filter((k) => k.offsetWidth > 0 && k.offsetHeight > 0);
+    if (!kids.length) return "";
+    const k = kids.reduce((a, b) => (b.offsetHeight > a.offsetHeight ? b : a));
+    if (k.offsetWidth < width - 2 || k.offsetHeight < el.offsetHeight * 0.9) return "";
+    const color = getComputedStyle(k).backgroundColor;
+    const n = (color.match(/[\d.]+/g) ?? []).map(Number);
+    if (n.length >= 3 && (n.length < 4 || n[3] === 1) && !n.slice(0, 3).every((v) => v >= 254)) return color;
+    el = k;
+  }
+  return "";
 }

@@ -216,8 +216,29 @@ public enum EmailDocument {
           window.__mcReady=true;
           var last=-1,scale=1,timer=0;
           function post(h){try{window.webkit.messageHandlers.mc.postMessage(h);}catch(e){}}
+          // The mail's own background, when one covers its whole width: the page's margin would
+          // only draw a frame around it. White doesn't count (its text may rely on the margin).
+          function ownBackground(){
+            var el=root,w=root.clientWidth;
+            for(var d=0;d<8;d++){
+              var kids=Array.prototype.filter.call(el.children,function(k){return k.offsetWidth>0&&k.offsetHeight>0;});
+              if(!kids.length)return '';
+              var k=kids.reduce(function(a,b){return b.offsetHeight>a.offsetHeight?b:a;});
+              if(k.offsetWidth<w-2||k.offsetHeight<el.offsetHeight*0.9)return '';
+              var c=getComputedStyle(k).backgroundColor,n=(c.match(/[\\d.]+/g)||[]).map(Number);
+              if(n.length>=3&&(n.length<4||n[3]===1)&&!(n[0]>=254&&n[1]>=254&&n[2]>=254))return c;
+              el=k;
+            }
+            return '';
+          }
+          var margin=parseFloat(getComputedStyle(document.body).paddingLeft)>0;
           function fit(){
             root.style.zoom='';scale=1;
+            if(margin){
+              document.body.style.padding='';document.body.style.backgroundColor='';document.documentElement.style.backgroundColor='';
+              var own=ownBackground();
+              if(own){document.body.style.padding='0';document.body.style.backgroundColor=own;document.documentElement.style.backgroundColor=own;}
+            }
             // Against the room inside the page's margins: #mc-root clips what sticks out.
             var vw=root.clientWidth||document.documentElement.clientWidth||window.innerWidth;
             var sw=root.scrollWidth;

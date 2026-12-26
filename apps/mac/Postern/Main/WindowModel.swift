@@ -283,6 +283,11 @@ final class WindowModel {
     /// Where the open conversation goes: beside the list, under it, or in its place.
     var readingPane: String { store.settings.readingPane }
 
+    func setReadingPane(_ pane: String) {
+        guard pane != readingPane else { return }
+        updateSettings(SettingsPatch(account: ["readingPane": .string(pane)])) { $0.readingPane = pane }
+    }
+
     /// The list shows one row per message (conversations off).
     var messageMode: Bool { list.isMessageList }
 

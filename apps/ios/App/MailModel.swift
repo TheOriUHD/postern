@@ -951,6 +951,11 @@ final class MailModel {
         saveSetting(["listLayout": .string(layout.rawValue)]) { $0.listLayout = layout }
     }
 
+    /// Where an open message goes in the column layout: beside the list, below it, or in its place.
+    func setReadingPane(_ pane: String) {
+        saveSetting(["readingPane": .string(pane)]) { $0.readingPane = pane }
+    }
+
     func setColumns(_ columns: [ListColumn]) {
         saveSetting(["listColumns": ColumnLayout.value(columns)]) { $0.listColumns = columns }
     }

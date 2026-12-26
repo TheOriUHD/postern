@@ -470,12 +470,32 @@ private struct SortMenu: View {
         let order = model.list.query.effectiveOrder
         Menu {
             SortMenuItems(model: model)
+            Divider()
+            if model.hasColumns {
+                Toggle("Use Column Layout", isOn: Binding(get: { model.showsColumns }, set: { model.setListLayout($0 ? .columns : .rows) }))
+            }
+            ReadingPanePicker(model: model)
         } label: {
             Label("Sort By", systemImage: "arrow.up.arrow.down")
         }
         .menuIndicator(.hidden)
         .help(Text("Sort: \(sort.label), \(sort.orderLabel(order))"))
         .accessibilityValue(Text("\(sort.label), \(sort.orderLabel(order))"))
+    }
+}
+
+/// Where an open message goes: beside the list, below it, or in its place (View menu and the
+/// list's menu; the same setting as Settings ▸ Appearance ▸ Reading pane).
+struct ReadingPanePicker: View {
+    let model: WindowModel?
+
+    var body: some View {
+        Picker("Message Position", selection: Binding(get: { model?.readingPane ?? "right" }, set: { model?.setReadingPane($0) })) {
+            Text("Beside the List").tag("right")
+            Text("Below the List").tag("bottom")
+            Text("In Place of the List").tag("off")
+        }
+        .pickerStyle(.menu)
     }
 }
 

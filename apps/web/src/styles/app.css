@@ -1936,16 +1936,13 @@ mark.hl {
   scroll-padding: 16px;
 }
 
-/* Wide enough that designed mail (often 600-700px) sits with room to spare; plain text keeps its
-   own readable line length (.text-body). */
+/* The pane's full width goes to the mail; plain text keeps its own readable line length (.text-body). */
 .reading-inner {
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 22px 32px 64px;
+  padding: 18px 8px 64px;
 }
 
 .thread-head {
-  padding: 2px 0 16px;
+  padding: 2px 10px 14px;
 }
 
 .thread-subject {
@@ -2389,8 +2386,17 @@ mark.hl {
   filter: brightness(0.94);
 }
 
-.mail-inline.is-paper {
+.mail-inline.is-paper,
+.mail-inline.is-flush {
   margin: 0 -16px -14px;
+}
+
+/* A message with its own background fills the card: no frame around it. */
+.frame-wrap.is-flush {
+  margin: 0 -16px -14px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
 
 /* A message drawn in the page (inside a shadow root). Nothing in it can paint outside this box. */
@@ -3206,7 +3212,9 @@ mark.hl {
     padding-right: 14px;
   }
   .frame-wrap.is-paper,
-  .mail-inline.is-paper {
+  .frame-wrap.is-flush,
+  .mail-inline.is-paper,
+  .mail-inline.is-flush {
     margin-left: -14px;
     margin-right: -14px;
   }

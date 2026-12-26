@@ -19,6 +19,9 @@ struct MessageBodyView: View {
     @State private var checking: LinkInfo?
     @Environment(\.openURL) private var openURL
 
+    /// The space beside a message's header and text.
+    static let inset: CGFloat = 16
+
     private var plain: Bool { detail.isPlainText(message.id) }
     /// Marked dangerous: pictures stay off and links ask before they open.
     private var dangerous: Bool { message.risk == .dangerous }
@@ -70,10 +73,11 @@ struct MessageBodyView: View {
                 MailWebView(html: content.html, appearance: content.appearance, engineOrigin: engineOrigin, stripLinks: stripLinks, height: $height,
                             hover: { hovered = $0 }, check: { checking = $0 }, confirmLinks: dangerous)
                     .frame(height: height)
-                    // Designed mail sits on a white sheet with rounded corners.
-                    .clipShape(RoundedRectangle(cornerRadius: content.appearance == .themed ? 0 : 12))
+                    .clipped()
                     .overlay(alignment: .bottomLeading) { LinkStatusBar(link: hovered) }
                     .animation(.easeOut(duration: 0.12), value: hovered)
+                    // Designed mail brings its own page and margins: it runs from edge to edge.
+                    .padding(.horizontal, content.appearance == .themed ? 0 : -Self.inset)
             }
             .linkMismatchAlert($checking, risky: dangerous) { openURL(stripLinks ? LinkCleaner.clean($0) : $0) }
         case .failed(let error):

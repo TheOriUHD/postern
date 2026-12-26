@@ -9159,6 +9159,46 @@
         }
       }
     },
+    "Message Position" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Position der Nachricht"
+          }
+        }
+      }
+    },
+    "Beside the List" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neben der Liste"
+          }
+        }
+      }
+    },
+    "Below the List" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter der Liste"
+          }
+        }
+      }
+    },
+    "In Place of the List" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anstelle der Liste"
+          }
+        }
+      }
+    },
     "Use Column Layout" : {
       "localizations" : {
         "de" : {

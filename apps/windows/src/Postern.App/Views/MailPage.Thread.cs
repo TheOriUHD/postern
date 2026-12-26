@@ -380,6 +380,21 @@ public sealed partial class MailPage
             (function () {
               var b = document.body; if (!b) return '';
               b.style.removeProperty('zoom');
+              // The mail's own background across its whole width: the page's margin would only
+              // draw a frame around it. White doesn't count (its text may rely on the margin).
+              b.style.removeProperty('padding'); b.style.removeProperty('background-color'); document.documentElement.style.removeProperty('background-color');
+              var cs = getComputedStyle(b), w = b.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+              var el = b, tall = b.scrollHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom), own = '';
+              for (var d = 0; d < 8 && !own; d++) {
+                var kids = Array.prototype.filter.call(el.children, function (k) { return k.offsetWidth > 0 && k.offsetHeight > 0; });
+                if (!kids.length) break;
+                var k = kids.reduce(function (a, c) { return c.offsetHeight > a.offsetHeight ? c : a; });
+                if (k.offsetWidth < w - 2 || k.offsetHeight < tall * 0.9) break;
+                var c = getComputedStyle(k).backgroundColor, n = (c.match(/[\d.]+/g) || []).map(Number);
+                if (n.length >= 3 && (n.length < 4 || n[3] === 1) && !(n[0] >= 254 && n[1] >= 254 && n[2] >= 254)) own = c;
+                el = k; tall = k.offsetHeight;
+              }
+              if (own) { b.style.setProperty('padding', '0', 'important'); b.style.setProperty('background-color', own, 'important'); document.documentElement.style.setProperty('background-color', own, 'important'); }
               var room = document.documentElement.clientWidth;
               var need = Math.max(b.scrollWidth, document.documentElement.scrollWidth);
               var z = room > 0 && need > room + 1 ? Math.max(0.4, room / need) : 1;

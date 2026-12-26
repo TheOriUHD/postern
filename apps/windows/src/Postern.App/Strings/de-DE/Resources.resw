@@ -3086,6 +3086,21 @@
   <data name="ListSort_Date" xml:space="preserve">
     <value>Datum</value>
   </data>
+  <data name="ListLayout_Columns" xml:space="preserve">
+    <value>Spaltenlayout verwenden</value>
+  </data>
+  <data name="ListLayout_ShowMessage" xml:space="preserve">
+    <value>Position der Nachricht</value>
+  </data>
+  <data name="ListLayout_Beside" xml:space="preserve">
+    <value>Neben der Liste</value>
+  </data>
+  <data name="ListLayout_Below" xml:space="preserve">
+    <value>Unter der Liste</value>
+  </data>
+  <data name="ListLayout_Replace" xml:space="preserve">
+    <value>Anstelle der Liste</value>
+  </data>
   <data name="ListSort_DateGroups" xml:space="preserve">
     <value>Nach Datum gruppieren</value>
   </data>

@@ -130,6 +130,25 @@ public sealed partial class MailPage
         AutomationProperties.SetAutomationId(groups, "SortDateGroups");
         groups.Click += (_, _) => _ = SetListSettingAsync("dateGroups", !_ls.DateGroups);
         SortMenu.Items.Add(groups);
+        SortMenu.Items.Add(new MenuFlyoutSeparator());
+        if (HasColumns)
+        {
+            var columns = new ToggleMenuFlyoutItem { Text = Loc.Get("ListLayout_Columns"), IsChecked = _ls.ListLayout == "columns" };
+            AutomationProperties.SetAutomationId(columns, "LayoutColumns");
+            columns.Click += (_, _) => _ = SetAccountSettingAsync("listLayout", _ls.ListLayout == "columns" ? "rows" : "columns");
+            SortMenu.Items.Add(columns);
+        }
+        // Where an open message goes (the same setting as Settings, Appearance, Reading pane).
+        var pane = new MenuFlyoutSubItem { Text = Loc.Get("ListLayout_ShowMessage") };
+        AutomationProperties.SetAutomationId(pane, "LayoutPane");
+        foreach (var (value, key) in new[] { ("right", "ListLayout_Beside"), ("bottom", "ListLayout_Below"), ("off", "ListLayout_Replace") })
+        {
+            var item = new RadioMenuFlyoutItem { Text = Loc.Get(key), GroupName = "readingPane", IsChecked = _s.Setting("readingPane", "right") == value };
+            AutomationProperties.SetAutomationId(item, "Pane-" + value);
+            item.Click += (_, _) => _ = SetAccountSettingAsync("readingPane", value);
+            pane.Items.Add(item);
+        }
+        SortMenu.Items.Add(pane);
     }
 
     private async Task SetSortAsync(string by, string order)
