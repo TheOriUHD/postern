@@ -132,6 +132,35 @@ struct ListAndDocumentTests {
         </tr></table>
         \(layout)
         """
+        let result = try await measure(html, script: """
+        const range = document.createRange(), root = document.getElementById('mc-root');
+        const overflow = Array.from(document.querySelectorAll('th,td'), c => c.scrollWidth - c.clientWidth);
+        const [label, description] = document.querySelectorAll('th .mc-img-off');
+        range.selectNodeContents(document.querySelector('th'));
+        const lines = range.getClientRects().length;
+        range.selectNodeContents(label);
+        [lines, range.getClientRects().length, root.scrollWidth - root.clientWidth,
+         Math.max(...overflow), description.scrollWidth - description.clientWidth, Number(getComputedStyle(root).zoom)]
+        """)
+        // Both Status labels stay on one line, with no overlap, clipping or scaling.
+        #expect(result == [1, 1, 0, 0, 0, 1])
+    }
+
+    @MainActor @Test(arguments: [false, true])
+    func floatedTableHeadingsStayInsideTheirContainer(rtl: Bool) async throws {
+        let word = String(repeating: "a", count: 160)
+        let table = #"<table align="\#(rtl ? "left" : "right")"><tr><th>\#(word)</th></tr></table>"#
+        let html = rtl ? #"<div dir="rtl" style="width:240px;overflow:hidden">\#(table)</div>"# : table
+        let result = try await measure(html, script: """
+        const table = document.querySelector('table'), box = table.getBoundingClientRect();
+        const parent = table.parentElement.getBoundingClientRect();
+        [Math.max(0, parent.left - box.left), Math.max(0, box.right - parent.right),
+         Number(getComputedStyle(document.getElementById('mc-root')).zoom)]
+        """)
+        #expect(result == [0, 0, 1])
+    }
+
+    @MainActor private func measure(_ html: String, script: String) async throws -> [Double] {
         let doc = EmailDocument.build(.init(html: html, appearance: .sheet, dark: false, textColor: "#000",
                                             backgroundColor: "#fff", linkColor: "#00f", imageOrigin: nil))
         let config = WKWebViewConfiguration()
@@ -144,18 +173,8 @@ struct ListAndDocumentTests {
         let deadline = ContinuousClock.now + .seconds(5)
         while view.isLoading && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
         try #require(!view.isLoading)
-        let result = try await view.evaluateJavaScript("""
-        const range = document.createRange(), root = document.getElementById('mc-root');
-        const overflow = Array.from(document.querySelectorAll('th,td'), c => c.scrollWidth - c.clientWidth);
-        const [label, description] = document.querySelectorAll('th .mc-img-off');
-        range.selectNodeContents(document.querySelector('th'));
-        const lines = range.getClientRects().length;
-        range.selectNodeContents(label);
-        [lines, range.getClientRects().length, root.scrollWidth - root.clientWidth,
-         Math.max(...overflow), description.scrollWidth - description.clientWidth, Number(getComputedStyle(root).zoom)]
-        """, in: nil, contentWorld: .defaultClient)
-        // Both Status labels stay on one line, with no overlap, clipping or scaling.
-        #expect(result as? [Double] == [1, 1, 0, 0, 0, 1])
+        let result = try await view.evaluateJavaScript(script, in: nil, contentWorld: .defaultClient)
+        return try #require(result as? [Double])
     }
 
     @Test func absolutizesEngineLinks() {

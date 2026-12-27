@@ -235,7 +235,17 @@ public enum EmailDocument {
             return '';
           }
           var margin=parseFloat(getComputedStyle(document.body).paddingLeft)>0;
-          function overflows(box){return box.clientWidth&&box.scrollWidth>box.clientWidth+1;}
+          function overflows(box){
+            if(!box.clientWidth)return false;
+            if(box.scrollWidth>box.clientWidth+1)return true;
+            // A float can extend past the start edge without increasing scrollWidth.
+            if(box===root)return false;
+            var parent=box.parentElement;
+            while(parent&&parent!==root&&!parent.clientWidth)parent=parent.parentElement;
+            if(!parent)return false;
+            var rect=box.getBoundingClientRect(),bounds=parent.getBoundingClientRect();
+            return rect.left<bounds.left-1||rect.right>bounds.right+1;
+          }
           function headingOverflows(cell){
             // A link can overflow just its heading, or a nested table can spill out of
             // an enclosing column, even when the message as a whole fits.
