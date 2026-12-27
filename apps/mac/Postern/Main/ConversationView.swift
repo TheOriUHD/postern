@@ -23,7 +23,7 @@ struct ConversationView: View {
                 } actions: {
                     Button("Try Again") { Task { await detail.load() } }
                 }
-            } else if detail.messages.isEmpty {
+            } else if detail.messages.isEmpty && detail.thread == nil {
                 ConversationSkeleton()
             } else {
                 ScrollViewReader { proxy in
@@ -35,9 +35,15 @@ struct ConversationView: View {
                                     .padding(.horizontal, 20)
                                     .padding(.bottom, 12)
                             }
-                            messages
-                            replyArea
-                                .id("reply")
+                            // The selected row already has the subject. Keep it in place while
+                            // opening the conversation instead of flashing a full-page skeleton.
+                            if detail.messages.isEmpty {
+                                ProgressView().controlSize(.small).padding(.horizontal, 20)
+                            } else {
+                                messages
+                                replyArea
+                                    .id("reply")
+                            }
                         }
                         .padding(.bottom, 28)
                     }
@@ -600,7 +606,7 @@ struct MessageView: View {
         case .failed(let error):
             Banner(symbol: "exclamationmark.triangle.fill", tint: .orange, text: error,
                    action: plain ? (String(localized: "Show Formatted"), { detail.setPlainText(message.id, false) })
-                       : (String(localized: "Try Again"), { Task { await detail.loadBody(message.id) } }))
+                       : (String(localized: "Try Again"), { _ = Task { await detail.loadBody(message.id) } }))
         case .loading, nil:
             if message.bodyState == .unavailable {
                 Text("This message's text isn't available on this device.").foregroundStyle(.secondary)
@@ -622,7 +628,10 @@ struct MessageView: View {
         if look == .sheet, scheme == .dark, isDarkened { look = .sheetDarkened }
         return MailWebView(html: html, appearance: look, engineOrigin: model.engineOrigin, height: $bodyHeight,
                            confirmLinks: message.risk == .dangerous)
-            .frame(height: bodyHeight > 0 ? max(bodyHeight, 20) : 40)
+            // Keep the reply buttons below the viewport until WebKit knows the body height.
+            .containerRelativeFrame(.vertical) { viewport, _ in
+                bodyHeight > 0 ? max(bodyHeight, 20) : (waited ? 40 : viewport)
+            }
             // Nothing is drawn until the text is there, or an empty box flashes first.
             .opacity(bodyHeight > 0 || waited ? 1 : 0)
             .task {

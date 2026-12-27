@@ -52,10 +52,13 @@ public final class ThreadDetailStore {
     }
 
     public func load() async {
+        guard !Task.isCancelled else { return }
         isLoading = true
         defer { isLoading = false }
         do {
             let d = try await store.api.thread(threadId)
+            // The selection may have advanced while the engine was preparing this reply.
+            try Task.checkCancellation()
             let firstLoad = messages.isEmpty
             thread = d.thread
             store.remember([d.thread])
@@ -69,7 +72,10 @@ public final class ThreadDetailStore {
                 expanded = opened
                 if let focus = focusMessageId, d.messages.contains(where: { $0.id == focus }) { expanded.insert(focus) }
             } else { expanded.formUnion(opened) }
-            for id in expanded { await loadBody(id) }
+            for id in expanded {
+                try Task.checkCancellation()
+                await loadBody(id)
+            }
         } catch is CancellationError {
         } catch {
             self.error = error.localizedDescription
