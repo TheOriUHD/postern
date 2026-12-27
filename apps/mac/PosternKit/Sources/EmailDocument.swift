@@ -249,14 +249,14 @@ public enum EmailDocument {
               headingWidth=vw;
             }
             var sw=root.scrollWidth;
-            // Layout tables can put long values in headings. Wrap the dominant column first
-            // so a short label next to a long value doesn't have to collapse too.
+            // Side-by-side tables can overflow together even when each fits alone. Wrap
+            // wide headings first to keep short labels intact, then fall back to the
+            // original wrapping before scaling the whole message.
             if(sw>vw+1&&headings.length){
-              var wide=headings.filter(c=>c.closest('table')?.offsetWidth>vw);
-              wide.filter(c=>c.offsetWidth>vw/2).forEach(c=>c.classList.remove('mc-heading'));
+              headings.filter(c=>c.offsetWidth>vw/2).forEach(c=>c.classList.remove('mc-heading'));
               sw=root.scrollWidth;
               if(sw>vw+1){
-                wide.filter(c=>c.closest('table').offsetWidth>vw).forEach(c=>c.classList.remove('mc-heading'));
+                headings.forEach(c=>c.classList.remove('mc-heading'));
                 sw=root.scrollWidth;
               }
             }

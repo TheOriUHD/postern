@@ -110,6 +110,10 @@ struct ListAndDocumentTests {
         <table><tr><th><table><tr><th><p><a href="#">\(url)</a></p></th></tr></table></th></tr></table>
         <table><tr><th><table><tr><th><span>\(url)</span></th></tr></table></th></tr></table>
         <table><thead><tr><td>\(url)</td></tr></thead></table>
+        <table><tr>
+        <td><table><tr><th>https://example.org/org/repo/actions/runs/123456789</th></tr></table></td>
+        <td><table><tr><th>https://example.org/org/repo/actions/runs/987654321</th></tr></table></td>
+        </tr></table>
         """
         let doc = EmailDocument.build(.init(html: html, appearance: .sheet, dark: false, textColor: "#000",
                                             backgroundColor: "#fff", linkColor: "#00f", imageOrigin: nil))
