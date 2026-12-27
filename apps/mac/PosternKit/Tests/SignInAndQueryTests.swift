@@ -108,12 +108,16 @@ struct ListAndDocumentTests {
         <table width="100%"><tr><th width="1%">Status</th><th>Job</th></tr>
         <tr><td>×</td><td>\(url)</td></tr></table>
         <table><tr><th><table><tr><th><p><a href="#">\(url)</a></p></th></tr></table></th></tr></table>
+        <table><tr><th><table><tr><th><span>\(url)</span></th></tr></table></th></tr></table>
+        <table><thead><tr><td>\(url)</td></tr></thead></table>
         """
         let doc = EmailDocument.build(.init(html: html, appearance: .sheet, dark: false, textColor: "#000",
                                             backgroundColor: "#fff", linkColor: "#00f", imageOrigin: nil))
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.defaultWebpagePreferences.allowsContentJavaScript = false
+        config.userContentController.addUserScript(WKUserScript(source: EmailDocument.measureScript(relight: false),
+            injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: .defaultClient))
         let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 480, height: 400), configuration: config)
         view.loadHTMLString(doc, baseURL: nil)
         let deadline = ContinuousClock.now + .seconds(5)
@@ -122,10 +126,10 @@ struct ListAndDocumentTests {
         let result = try await view.evaluateJavaScript("""
         const range = document.createRange(), root = document.getElementById('mc-root');
         range.selectNodeContents(document.querySelector('th'));
-        [range.getClientRects().length, root.scrollWidth - root.clientWidth]
+        [range.getClientRects().length, root.scrollWidth - root.clientWidth, Number(getComputedStyle(root).zoom)]
         """, in: nil, contentWorld: .defaultClient)
-        // One line for Status, no overflow even when layout tables use th for body text.
-        #expect(result as? [Int] == [1, 0])
+        // One line for Status, no clipping or scaling even when layout cells contain long text.
+        #expect(result as? [Double] == [1, 0, 1])
     }
 
     @Test func absolutizesEngineLinks() {

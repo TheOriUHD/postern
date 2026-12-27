@@ -94,7 +94,7 @@ public enum EmailDocument {
         \(placeholderCSS)
         table{max-width:100%!important;}
         td,th{word-break:normal;}
-        :where(th,thead>tr>td):not(:has(a,p,div,table,ul,ol,pre,blockquote)){overflow-wrap:break-word;}
+        :where(.mc-heading):not(:has(table)){overflow-wrap:break-word;}
         pre,code{white-space:pre-wrap;}
         blockquote{margin:0 0 0 .6em;padding-left:.8em;border-left:3px solid \(themed ? "rgba(128,128,128,.45)" : "#d0d0d0");color:inherit;}
         \(darkFix)
@@ -216,6 +216,7 @@ public enum EmailDocument {
           if(!root||window.__mcReady)return;
           window.__mcReady=true;
           var last=-1,scale=1,timer=0;
+          var headings=Array.from(root.querySelectorAll('th,thead>tr>td')),headingWidth=0;
           function post(h){try{window.webkit.messageHandlers.mc.postMessage(h);}catch(e){}}
           // The mail's own background, when one covers its whole width: the page's margin would
           // only draw a frame around it. White doesn't count (its text may rely on the margin).
@@ -242,7 +243,23 @@ public enum EmailDocument {
             }
             // Against the room inside the page's margins: #mc-root clips what sticks out.
             var vw=root.clientWidth||document.documentElement.clientWidth||window.innerWidth;
+            // Let short labels contribute a whole word to the column's minimum width.
+            if(vw!==headingWidth){
+              headings.forEach(c=>c.classList.add('mc-heading'));
+              headingWidth=vw;
+            }
             var sw=root.scrollWidth;
+            // Layout tables can put long values in headings. Wrap the dominant column first
+            // so a short label next to a long value doesn't have to collapse too.
+            if(sw>vw+1&&headings.length){
+              var wide=headings.filter(c=>c.closest('table')?.offsetWidth>vw);
+              wide.filter(c=>c.offsetWidth>vw/2).forEach(c=>c.classList.remove('mc-heading'));
+              sw=root.scrollWidth;
+              if(sw>vw+1){
+                wide.filter(c=>c.closest('table').offsetWidth>vw).forEach(c=>c.classList.remove('mc-heading'));
+                sw=root.scrollWidth;
+              }
+            }
             if(sw>vw+1){scale=Math.max(0.4,vw/sw);root.style.zoom=String(scale);}
           }
           function measure(){
