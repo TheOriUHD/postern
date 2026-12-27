@@ -94,7 +94,7 @@ public enum EmailDocument {
         \(placeholderCSS)
         table{max-width:100%!important;}
         td,th{word-break:normal;}
-        :where(.mc-heading):not(:has(table)){overflow-wrap:break-word;}
+        :is(th,td):where(.mc-heading){overflow-wrap:break-word;}
         pre,code{white-space:pre-wrap;}
         blockquote{margin:0 0 0 .6em;padding-left:.8em;border-left:3px solid \(themed ? "rgba(128,128,128,.45)" : "#d0d0d0");color:inherit;}
         \(darkFix)
@@ -113,7 +113,7 @@ public enum EmailDocument {
     /// frame. The box never grows past the text column, and a huge declared height is capped.
     static let placeholderCSS =
         ".mc-img-off{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:24px;min-height:24px;max-width:100%!important;max-height:160px;"
-        + "padding:2px 8px;overflow:hidden;overflow-wrap:anywhere;vertical-align:middle;border-radius:6px;border:1px dashed rgba(128,128,128,.45);background:rgba(128,128,128,.07);"
+        + "padding:2px 8px;overflow:hidden;vertical-align:middle;border-radius:6px;border:1px dashed rgba(128,128,128,.45);background:rgba(128,128,128,.07);"
         + "color:#8a8d96;font:500 12px/1.3 -apple-system,system-ui,sans-serif;text-align:center;text-decoration:none;}"
 
     /// An `<img>` without a source (pictures are off, or the engine could not fetch this one)
@@ -216,7 +216,8 @@ public enum EmailDocument {
           if(!root||window.__mcReady)return;
           window.__mcReady=true;
           var last=-1,scale=1,timer=0;
-          var headings=Array.from(root.querySelectorAll('th,thead>tr>td')),headingWidth=0;
+          // Some mail uses heading cells to hold whole layout tables. Only size leaf headings.
+          var headings=Array.from(root.querySelectorAll(':is(th,thead>tr>td):not(:has(table))')),headingWidth=0;
           function post(h){try{window.webkit.messageHandlers.mc.postMessage(h);}catch(e){}}
           // The mail's own background, when one covers its whole width: the page's margin would
           // only draw a frame around it. White doesn't count (its text may rely on the margin).
@@ -234,14 +235,16 @@ public enum EmailDocument {
             return '';
           }
           var margin=parseFloat(getComputedStyle(document.body).paddingLeft)>0;
-          // A link can overflow just its heading, or a nested table can spill out of an
-          // enclosing column, even when the message as a whole fits.
+          function overflows(box){return box.clientWidth&&box.scrollWidth>box.clientWidth+1;}
           function headingOverflows(cell){
+            // A link can overflow just its heading, or a nested table can spill out of
+            // an enclosing column, even when the message as a whole fits.
             for(var box=cell;box;box=box.parentElement){
-              if(box.clientWidth&&box.scrollWidth>box.clientWidth+1)return true;
+              if(overflows(box))return true;
               if(box===root)break;
             }
-            return false;
+            // A fixed-width image placeholder can clip its text without widening the cell.
+            return Array.prototype.some.call(cell.getElementsByTagName('*'),overflows);
           }
           function fit(){
             root.style.zoom='';scale=1;
@@ -284,6 +287,8 @@ public enum EmailDocument {
             box.setAttribute('role','img');
             box.setAttribute('aria-label',alt?\(jsString(imageOffLabel))+': '+alt:\(jsString(imageOffLabel)));
             box.setAttribute('style',(parseFloat(w)?'width:'+size(w)+';':'')+(parseFloat(h)?'height:'+size(h)+';':'')+(img.getAttribute('style')||''));
+            // The replacement can appear before the next measurement.
+            if(parseFloat(box.style.width)&&!box.style.overflowWrap&&img.closest('.mc-heading'))box.style.overflowWrap='anywhere';
             box.textContent=alt;
             p.replaceChild(box,img);
             schedule();

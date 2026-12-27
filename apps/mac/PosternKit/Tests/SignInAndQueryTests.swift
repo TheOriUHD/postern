@@ -102,8 +102,8 @@ struct ListAndDocumentTests {
         #expect(doc.contains("<div id=\"mc-root\"><p>Hi</p></div>"))
     }
 
-    @MainActor @Test(arguments: [false, true])
-    func narrowTableHeadersKeepWholeWords(fixedLayout: Bool) async throws {
+    @MainActor @Test(arguments: [false, true], [false, true])
+    func narrowTableHeadersKeepWholeWords(fixedLayout: Bool, failedImage: Bool) async throws {
         let url = "https://example.org/" + String(repeating: "a", count: 160)
         // In a fixed layout a heading can overlap its neighbor without widening the document.
         let layout = fixedLayout ? """
@@ -121,10 +121,15 @@ struct ListAndDocumentTests {
         <td><table><tr><th>https://example.org/org/repo/actions/runs/987654321</th></tr></table></td>
         </tr></table>
         """
+        // A missing source produces a placeholder before layout. An invalid PNG does so at runtime.
+        let source = failedImage ? #"src="data:image/png;base64,AAAA""# : ""
         let html = """
         <table width="100%"><tr><th width="1%">Status</th><th>Job</th></tr>
         <tr><td>×</td><td>\(url)</td></tr></table>
-        <table><tr><th><img width="100" alt="ContinuousIntegrationWorkflowFailure"></th></tr></table>
+        <table width="100%"><tr>
+        <th width="1%"><img \(source) alt="Status"></th>
+        <th><img \(source) width="100" alt="ContinuousIntegrationWorkflowFailure"></th>
+        </tr></table>
         \(layout)
         """
         let doc = EmailDocument.build(.init(html: html, appearance: .sheet, dark: false, textColor: "#000",
@@ -142,14 +147,15 @@ struct ListAndDocumentTests {
         let result = try await view.evaluateJavaScript("""
         const range = document.createRange(), root = document.getElementById('mc-root');
         const overflow = Array.from(document.querySelectorAll('th,td'), c => c.scrollWidth - c.clientWidth);
-        const placeholder = document.querySelector('th .mc-img-off');
+        const [label, description] = document.querySelectorAll('th .mc-img-off');
         range.selectNodeContents(document.querySelector('th'));
-        [range.getClientRects().length, root.scrollWidth - root.clientWidth,
-         Math.max(...overflow), placeholder.scrollWidth - placeholder.clientWidth,
-         Number(getComputedStyle(root).zoom)]
+        const lines = range.getClientRects().length;
+        range.selectNodeContents(label);
+        [lines, range.getClientRects().length, root.scrollWidth - root.clientWidth,
+         Math.max(...overflow), description.scrollWidth - description.clientWidth, Number(getComputedStyle(root).zoom)]
         """, in: nil, contentWorld: .defaultClient)
-        // One line for Status, no overlapping columns, clipped image descriptions or scaling.
-        #expect(result as? [Double] == [1, 0, 0, 0, 1])
+        // Both Status labels stay on one line, with no overlap, clipping or scaling.
+        #expect(result as? [Double] == [1, 1, 0, 0, 0, 1])
     }
 
     @Test func absolutizesEngineLinks() {
