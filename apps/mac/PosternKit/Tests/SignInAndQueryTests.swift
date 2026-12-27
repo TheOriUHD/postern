@@ -124,6 +124,7 @@ struct ListAndDocumentTests {
         let html = """
         <table width="100%"><tr><th width="1%">Status</th><th>Job</th></tr>
         <tr><td>×</td><td>\(url)</td></tr></table>
+        <table><tr><th><img width="100" alt="ContinuousIntegrationWorkflowFailure"></th></tr></table>
         \(layout)
         """
         let doc = EmailDocument.build(.init(html: html, appearance: .sheet, dark: false, textColor: "#000",
@@ -141,12 +142,14 @@ struct ListAndDocumentTests {
         let result = try await view.evaluateJavaScript("""
         const range = document.createRange(), root = document.getElementById('mc-root');
         const overflow = Array.from(document.querySelectorAll('th,td'), c => c.scrollWidth - c.clientWidth);
+        const placeholder = document.querySelector('th .mc-img-off');
         range.selectNodeContents(document.querySelector('th'));
         [range.getClientRects().length, root.scrollWidth - root.clientWidth,
-         Math.max(...overflow), Number(getComputedStyle(root).zoom)]
+         Math.max(...overflow), placeholder.scrollWidth - placeholder.clientWidth,
+         Number(getComputedStyle(root).zoom)]
         """, in: nil, contentWorld: .defaultClient)
-        // One line for Status, no clipping, overlapping columns or scaling.
-        #expect(result as? [Double] == [1, 0, 0, 1])
+        // One line for Status, no overlapping columns, clipped image descriptions or scaling.
+        #expect(result as? [Double] == [1, 0, 0, 0, 1])
     }
 
     @Test func absolutizesEngineLinks() {

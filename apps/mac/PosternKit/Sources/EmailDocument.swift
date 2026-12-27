@@ -113,7 +113,7 @@ public enum EmailDocument {
     /// frame. The box never grows past the text column, and a huge declared height is capped.
     static let placeholderCSS =
         ".mc-img-off{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:24px;min-height:24px;max-width:100%!important;max-height:160px;"
-        + "padding:2px 8px;overflow:hidden;vertical-align:middle;border-radius:6px;border:1px dashed rgba(128,128,128,.45);background:rgba(128,128,128,.07);"
+        + "padding:2px 8px;overflow:hidden;overflow-wrap:anywhere;vertical-align:middle;border-radius:6px;border:1px dashed rgba(128,128,128,.45);background:rgba(128,128,128,.07);"
         + "color:#8a8d96;font:500 12px/1.3 -apple-system,system-ui,sans-serif;text-align:center;text-decoration:none;}"
 
     /// An `<img>` without a source (pictures are off, or the engine could not fetch this one)
