@@ -234,10 +234,10 @@ public enum EmailDocument {
             return '';
           }
           var margin=parseFloat(getComputedStyle(document.body).paddingLeft)>0;
-          // A nested table can spill into the next column or be clipped by a card
-          // even though the message as a whole fits.
+          // A link can overflow just its heading, or a nested table can spill out of an
+          // enclosing column, even when the message as a whole fits.
           function headingOverflows(cell){
-            for(var box=cell.parentElement;box;box=box.parentElement){
+            for(var box=cell;box;box=box.parentElement){
               if(box.clientWidth&&box.scrollWidth>box.clientWidth+1)return true;
               if(box===root)break;
             }
