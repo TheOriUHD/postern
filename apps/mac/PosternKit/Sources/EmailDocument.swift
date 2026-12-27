@@ -216,8 +216,7 @@ public enum EmailDocument {
           if(!root||window.__mcReady)return;
           window.__mcReady=true;
           var last=-1,scale=1,timer=0;
-          // Some mail uses heading cells to hold whole layout tables. Only size leaf headings.
-          var headings=Array.from(root.querySelectorAll(':is(th,thead>tr>td):not(:has(table))')),headingWidth=0;
+          var headings=Array.from(root.querySelectorAll('th,thead>tr>td')),headingWidth=0;
           function post(h){try{window.webkit.messageHandlers.mc.postMessage(h);}catch(e){}}
           // The mail's own background, when one covers its whole width: the page's margin would
           // only draw a frame around it. White doesn't count (its text may rely on the margin).
@@ -235,6 +234,15 @@ public enum EmailDocument {
             return '';
           }
           var margin=parseFloat(getComputedStyle(document.body).paddingLeft)>0;
+          // Keep whole words only for inline labels. Layout boxes such as flex and grid
+          // can clip their text without overflowing the heading or the box itself.
+          function isLabel(cell){
+            if(getComputedStyle(cell).display!=='table-cell')return false;
+            return Array.prototype.every.call(cell.getElementsByTagName('*'),el=>{
+              if(el.matches('img,.mc-img-off'))return !el.hasAttribute('width')&&!el.style.width;
+              return getComputedStyle(el).display==='inline';
+            });
+          }
           function overflows(box){
             if(!box.clientWidth)return false;
             if(box.scrollWidth>box.clientWidth+1)return true;
@@ -253,8 +261,7 @@ public enum EmailDocument {
               if(overflows(box))return true;
               if(box===root)break;
             }
-            // A fixed-width image placeholder can clip its text without widening the cell.
-            return Array.prototype.some.call(cell.getElementsByTagName('*'),overflows);
+            return Array.prototype.some.call(cell.getElementsByClassName('mc-img-off'),overflows);
           }
           function fit(){
             root.style.zoom='';scale=1;
@@ -265,9 +272,10 @@ public enum EmailDocument {
             }
             // Against the room inside the page's margins: #mc-root clips what sticks out.
             var vw=root.clientWidth||document.documentElement.clientWidth||window.innerWidth;
-            // Let short labels contribute a whole word to the column's minimum width.
+            // Mail can change its layout at a breakpoint. Read styles before changing classes.
             if(vw!==headingWidth){
-              headings.forEach(c=>c.classList.add('mc-heading'));
+              var labels=headings.map(isLabel);
+              headings.forEach((c,i)=>c.classList.toggle('mc-heading',labels[i]));
               headingWidth=vw;
             }
             // Wrap wide headings first so short labels beside them can stay intact.
@@ -297,8 +305,6 @@ public enum EmailDocument {
             box.setAttribute('role','img');
             box.setAttribute('aria-label',alt?\(jsString(imageOffLabel))+': '+alt:\(jsString(imageOffLabel)));
             box.setAttribute('style',(parseFloat(w)?'width:'+size(w)+';':'')+(parseFloat(h)?'height:'+size(h)+';':'')+(img.getAttribute('style')||''));
-            // The replacement can appear before the next measurement.
-            if(parseFloat(box.style.width)&&!box.style.overflowWrap&&img.closest('.mc-heading'))box.style.overflowWrap='anywhere';
             box.textContent=alt;
             p.replaceChild(box,img);
             schedule();

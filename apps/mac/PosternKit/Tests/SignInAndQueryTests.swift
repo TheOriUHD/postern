@@ -127,7 +127,7 @@ struct ListAndDocumentTests {
         <table width="100%"><tr><th width="1%">Status</th><th>Job</th></tr>
         <tr><td>×</td><td>\(url)</td></tr></table>
         <table width="100%"><tr>
-        <th width="1%"><img \(source) alt="Status"></th>
+        <th width="1%"><a href="#"><img \(source) alt="Status"></a></th>
         <th><img \(source) width="100" alt="ContinuousIntegrationWorkflowFailure"></th>
         </tr></table>
         \(layout)
@@ -158,6 +158,27 @@ struct ListAndDocumentTests {
          Number(getComputedStyle(document.getElementById('mc-root')).zoom)]
         """)
         #expect(result == [0, 0, 1])
+    }
+
+    @MainActor @Test(arguments: ["hidden", "clip"], ["ltr", "rtl"])
+    func endAlignedTextFitsInsideHeading(overflow: String, direction: String) async throws {
+        let style = "justify-content:flex-end;width:100px;overflow:\(overflow)"
+        let html = """
+        <table dir="\(direction)"><tr>
+        <th><div style="display:flex;\(style)">ContinuousIntegrationWorkflowFailure</div></th>
+        <th><div style="display:grid;\(style)">ContinuousIntegrationWorkflowFailure</div></th>
+        </tr></table>
+        """
+        // A box can report no overflow while clipping the start of its text.
+        let result = try await measure(html, script: """
+        const range = document.createRange();
+        Array.from(document.querySelectorAll('th div'), box => {
+            range.selectNodeContents(box);
+            const text = range.getBoundingClientRect(), bounds = box.getBoundingClientRect();
+            return Math.max(0, bounds.left - text.left, text.right - bounds.right);
+        })
+        """)
+        #expect(result == [0, 0])
     }
 
     @MainActor private func measure(_ html: String, script: String) async throws -> [Double] {
