@@ -128,6 +128,37 @@ struct MailSyncTests {
         #expect(!list.hasMore)
     }
 
+    @Test func bulkPagingRetriesAfterRefreshKeepsTheSameCursor() async throws {
+        let first = #"{"threads":[{"id":"first"}],"nextCursor":"next"}"#
+        let refreshed = #"{"threads":[{"id":"new"}],"nextCursor":"next"}"#
+        let store = store([(200, first), (200, page([#"{"id":"obsolete"}"#])),
+                           (200, refreshed), (200, page([#"{"id":"last"}"#]))])
+        let list = ThreadListStore(store: store, query: ThreadQuery(view: "inbox"))
+        defer { list.close() }
+        await list.load()
+
+        let (paging, release) = try await holdThreadReply { await list.loadPages(maxPages: 1) }
+        await list.refresh()
+        release()
+        await paging.value
+
+        #expect(list.threads.map(\.id) == ["new", "last"])
+        #expect(!list.hasMore)
+    }
+
+    @Test func bulkPagingStopsOnFailureOrRepeatedCursor() async {
+        let first = #"{"threads":[{"id":"first"}],"nextCursor":"next"}"#
+        let store = store([(200, first), (500, "{}"), (200, first), (200, page([]))])
+        let list = ThreadListStore(store: store, query: ThreadQuery(view: "inbox"))
+        defer { list.close() }
+        await list.load()
+
+        await list.loadPages(maxPages: 3)
+        #expect(Engine.replies.withLock { $0.count } == 2)
+        await list.loadPages(maxPages: 3)
+        #expect(Engine.replies.withLock { $0.count } == 1)
+    }
+
     @Test func olderInboxRefreshCannotOverwriteAnAppliedRefresh() async throws {
         let store = store([(200, #"{"threads":[{"id":"old"}]}"#), (200, #"{"threads":[{"id":"new"}]}"#)])
         let list = ThreadListStore(store: store, query: ThreadQuery(view: "inbox"))

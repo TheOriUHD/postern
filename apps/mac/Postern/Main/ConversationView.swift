@@ -112,6 +112,7 @@ struct ConversationView: View {
                             MailChip(text: String(localized: "Summarize"), color: .accentColor, symbol: "apple.intelligence")
                         }
                         .buttonStyle(.plain)
+                        .disabled(!detail.messages.contains { !$0.isDraft })
                         .help("A few lines about this conversation, written on this Mac by Apple Intelligence")
                         .popover(isPresented: $summarizing, arrowEdge: .bottom) { SummaryPopover(detail: detail) }
                     }

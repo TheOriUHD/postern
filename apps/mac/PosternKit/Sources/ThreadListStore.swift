@@ -76,8 +76,14 @@ public final class ThreadListStore {
     }
 
     public func loadMore() async {
+        _ = await loadNextPage()
+    }
+
+    private enum PageResult { case advanced, superseded, stopped }
+
+    private func loadNextPage() async -> PageResult {
         guard let cursor = nextCursor, !isLoadingMore, !isLoading,
-              observer != nil, !Task.isCancelled else { return }
+              observer != nil, !Task.isCancelled else { return .stopped }
         let request = beginRead()
         let replacement = lastReplacement
         isLoadingMore = true
@@ -87,31 +93,42 @@ public final class ThreadListStore {
         }
         do {
             let page = try await store.api.threads(query, cursor: cursor, limit: Self.pageSize)
-            guard observer != nil, !Task.isCancelled, request >= latestLoad, replacement == lastReplacement else { return }
+            guard observer != nil, !Task.isCancelled else { return .stopped }
+            guard request >= latestLoad, replacement == lastReplacement else { return .superseded }
             let rows = rowsAfterRemovals(page.threads, request: request)
             let known = Set(threads.map(\.rowKey))
             threads.append(contentsOf: listed(rows).filter { !known.contains($0.rowKey) })
             remember(rows)
             nextCursor = page.nextCursor
             hasMore = page.nextCursor != nil
+            return nextCursor == cursor ? .stopped : .advanced
         } catch {
             // The next scroll to the end tries again.
+            return .stopped
         }
     }
 
     /// Loads pages until `done` says so, the list ends or `maxPages` are in; stops when a page
     /// fails (Select the First n, Select All).
     public func loadPages(until done: () -> Bool = { false }, maxPages: Int) async {
-        var pages = 0
-        while !Task.isCancelled, !done(), hasMore, pages < maxPages {
+        var pages = 0, retries = 0
+        while observer != nil, !Task.isCancelled, !done(), hasMore, pages < maxPages {
             if isLoading || isLoadingMore {
                 try? await Task.sleep(for: .milliseconds(100))
                 continue
             }
-            let cursor = nextCursor
-            await loadMore()
-            pages += 1
-            if nextCursor == cursor { break }
+            switch await loadNextPage() {
+            case .advanced:
+                pages += 1
+                retries = 0
+            case .superseded:
+                // A refresh can replace the list but keep the same cursor. Retry that page
+                // without counting it, and bound retries if the mailbox keeps changing.
+                guard retries < 3 else { return }
+                retries += 1
+            case .stopped:
+                return
+            }
         }
     }
 
