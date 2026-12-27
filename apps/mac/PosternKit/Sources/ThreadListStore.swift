@@ -76,7 +76,10 @@ public final class ThreadListStore {
     }
 
     public func loadMore() async {
-        _ = await loadNextPage()
+        // Coalesce repeated scroll events, but retry if a refresh displaces this page.
+        // The same rows can stay visible without another onAppear.
+        guard !isLoading, !isLoadingMore else { return }
+        await loadPages(maxPages: 1)
     }
 
     private enum PageResult { case advanced, superseded, stopped }

@@ -146,6 +146,27 @@ struct MailSyncTests {
         #expect(!list.hasMore)
     }
 
+    @Test func scrollingRetriesAfterRefreshKeepsTheSameRowsAndCursor() async throws {
+        let ids = (1...100).map { "thread-\($0)" }
+        let rows = ids.map { #"{"id":"\#($0)"}"# }
+        let first = #"{"threads":[\#(rows.prefix(50).joined(separator: ","))],"nextCursor":"next"}"#
+        let last = page(Array(rows.suffix(50)))
+        let store = store([(200, first), (200, last), (200, first), (200, last)])
+        let list = ThreadListStore(store: store, query: ThreadQuery(view: "inbox"))
+        defer { list.close() }
+        await list.load()
+
+        // The last visible row stays on screen, so there is no second onAppear.
+        let (paging, release) = try await holdThreadReply { await list.loadMore() }
+        await list.refresh()
+        release()
+        await paging.value
+
+        #expect(list.threads.map(\.id) == ids)
+        #expect(!list.hasMore)
+        #expect(Engine.replies.withLock { $0.isEmpty })
+    }
+
     @Test func bulkPagingStopsOnFailureOrRepeatedCursor() async {
         let first = #"{"threads":[{"id":"first"}],"nextCursor":"next"}"#
         let store = store([(200, first), (500, "{}"), (200, first), (200, page([]))])
