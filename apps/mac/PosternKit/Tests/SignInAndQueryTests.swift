@@ -102,18 +102,27 @@ struct ListAndDocumentTests {
         #expect(doc.contains("<div id=\"mc-root\"><p>Hi</p></div>"))
     }
 
-    @MainActor @Test func narrowTableHeadersKeepWholeWords() async throws {
+    @MainActor @Test(arguments: [false, true])
+    func narrowTableHeadersKeepWholeWords(fixedLayout: Bool) async throws {
         let url = "https://example.org/" + String(repeating: "a", count: 160)
-        let html = """
-        <table width="100%"><tr><th width="1%">Status</th><th>Job</th></tr>
-        <tr><td>×</td><td>\(url)</td></tr></table>
+        // In a fixed layout a heading can overlap its neighbor without widening the document.
+        let layout = fixedLayout ? """
+        <table width="100%" style="table-layout:fixed"><tr>
+        <td id="column"><table><tr><th>https://example.org/actions/runs/123456789</th></tr></table></td>
+        <td>Next column</td></tr></table>
+        """ : """
         <table><tr><th><table><tr><th><p><a href="#">\(url)</a></p></th></tr></table></th></tr></table>
         <table><tr><th><table><tr><th><span>\(url)</span></th></tr></table></th></tr></table>
         <table><thead><tr><td>\(url)</td></tr></thead></table>
         <table><tr>
-        <td><table><tr><th>https://example.org/org/repo/actions/runs/123456789</th></tr></table></td>
+        <td id="column"><table><tr><th>https://example.org/org/repo/actions/runs/123456789</th></tr></table></td>
         <td><table><tr><th>https://example.org/org/repo/actions/runs/987654321</th></tr></table></td>
         </tr></table>
+        """
+        let html = """
+        <table width="100%"><tr><th width="1%">Status</th><th>Job</th></tr>
+        <tr><td>×</td><td>\(url)</td></tr></table>
+        \(layout)
         """
         let doc = EmailDocument.build(.init(html: html, appearance: .sheet, dark: false, textColor: "#000",
                                             backgroundColor: "#fff", linkColor: "#00f", imageOrigin: nil))
@@ -129,11 +138,13 @@ struct ListAndDocumentTests {
         try #require(!view.isLoading)
         let result = try await view.evaluateJavaScript("""
         const range = document.createRange(), root = document.getElementById('mc-root');
+        const column = document.getElementById('column');
         range.selectNodeContents(document.querySelector('th'));
-        [range.getClientRects().length, root.scrollWidth - root.clientWidth, Number(getComputedStyle(root).zoom)]
+        [range.getClientRects().length, root.scrollWidth - root.clientWidth,
+         column.scrollWidth - column.clientWidth, Number(getComputedStyle(root).zoom)]
         """, in: nil, contentWorld: .defaultClient)
-        // One line for Status, no clipping or scaling even when layout cells contain long text.
-        #expect(result as? [Double] == [1, 0, 1])
+        // One line for Status, no clipping, overlapping columns or scaling.
+        #expect(result as? [Double] == [1, 0, 0, 1])
     }
 
     @Test func absolutizesEngineLinks() {

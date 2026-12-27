@@ -234,6 +234,15 @@ public enum EmailDocument {
             return '';
           }
           var margin=parseFloat(getComputedStyle(document.body).paddingLeft)>0;
+          // A nested table can spill into the next column or be clipped by a card
+          // even though the message as a whole fits.
+          function headingOverflows(cell){
+            for(var box=cell.parentElement;box;box=box.parentElement){
+              if(box.clientWidth&&box.scrollWidth>box.clientWidth+1)return true;
+              if(box===root)break;
+            }
+            return false;
+          }
           function fit(){
             root.style.zoom='';scale=1;
             if(margin){
@@ -248,18 +257,12 @@ public enum EmailDocument {
               headings.forEach(c=>c.classList.add('mc-heading'));
               headingWidth=vw;
             }
+            // Wrap wide headings first so short labels beside them can stay intact.
+            // Batch the reads before changing the layout, then check what still overflows.
+            var crowded=headings.filter(c=>c.classList.contains('mc-heading')&&headingOverflows(c));
+            crowded.filter(c=>c.offsetWidth>vw/2).forEach(c=>c.classList.remove('mc-heading'));
+            crowded.filter(headingOverflows).forEach(c=>c.classList.remove('mc-heading'));
             var sw=root.scrollWidth;
-            // Side-by-side tables can overflow together even when each fits alone. Wrap
-            // wide headings first to keep short labels intact, then fall back to the
-            // original wrapping before scaling the whole message.
-            if(sw>vw+1&&headings.length){
-              headings.filter(c=>c.offsetWidth>vw/2).forEach(c=>c.classList.remove('mc-heading'));
-              sw=root.scrollWidth;
-              if(sw>vw+1){
-                headings.forEach(c=>c.classList.remove('mc-heading'));
-                sw=root.scrollWidth;
-              }
-            }
             if(sw>vw+1){scale=Math.max(0.4,vw/sw);root.style.zoom=String(scale);}
           }
           function measure(){
