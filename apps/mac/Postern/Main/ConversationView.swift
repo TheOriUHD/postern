@@ -626,12 +626,14 @@ struct MessageView: View {
     private func webBody(_ html: String, appearance: EmailDocument.Appearance? = nil) -> some View {
         var look = appearance ?? EmailDocument.appearance(of: html)
         if look == .sheet, scheme == .dark, isDarkened { look = .sheetDarkened }
+        let height = bodyHeight > 0 ? max(bodyHeight, 20) : 40
+        let reserveSpace = bodyHeight == 0 && !waited && detail.messages.last(where: { !$0.isDraft && !$0.isReaction })?.id == message.id
         return MailWebView(html: html, appearance: look, engineOrigin: model.engineOrigin, height: $bodyHeight,
                            confirmLinks: message.risk == .dangerous)
-            // Keep the reply buttons below the viewport until WebKit knows the body height.
-            .containerRelativeFrame(.vertical) { viewport, _ in
-                bodyHeight > 0 ? max(bodyHeight, 20) : (waited ? 40 : viewport)
-            }
+            .frame(height: height)
+            // Keep Reply below the last message while it loads. Leave WebKit's own viewport
+            // small so mail sized relative to the page doesn't measure as a full screen.
+            .containerRelativeFrame(.vertical, alignment: .top) { viewport, _ in reserveSpace ? viewport : height }
             // Nothing is drawn until the text is there, or an empty box flashes first.
             .opacity(bodyHeight > 0 || waited ? 1 : 0)
             .task {
