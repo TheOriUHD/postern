@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import WebKit
 @testable import PosternKit
 
 @Suite("Hub sign-in")
@@ -99,6 +100,32 @@ struct ListAndDocumentTests {
         #expect(doc.contains("default-src 'none'"))
         #expect(doc.contains("img-src data: http://127.0.0.1:5000"))
         #expect(doc.contains("<div id=\"mc-root\"><p>Hi</p></div>"))
+    }
+
+    @MainActor @Test func narrowTableHeadersKeepWholeWords() async throws {
+        let url = "https://example.org/" + String(repeating: "a", count: 160)
+        let html = """
+        <table width="100%"><tr><th width="1%">Status</th><th>Job</th></tr>
+        <tr><td>×</td><td>\(url)</td></tr></table>
+        <table><tr><th><table><tr><th><p><a href="#">\(url)</a></p></th></tr></table></th></tr></table>
+        """
+        let doc = EmailDocument.build(.init(html: html, appearance: .sheet, dark: false, textColor: "#000",
+                                            backgroundColor: "#fff", linkColor: "#00f", imageOrigin: nil))
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.defaultWebpagePreferences.allowsContentJavaScript = false
+        let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 480, height: 400), configuration: config)
+        view.loadHTMLString(doc, baseURL: nil)
+        let deadline = ContinuousClock.now + .seconds(5)
+        while view.isLoading && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(!view.isLoading)
+        let result = try await view.evaluateJavaScript("""
+        const range = document.createRange(), root = document.getElementById('mc-root');
+        range.selectNodeContents(document.querySelector('th'));
+        [range.getClientRects().length, root.scrollWidth - root.clientWidth]
+        """, in: nil, contentWorld: .defaultClient)
+        // One line for Status, no overflow even when layout tables use th for body text.
+        #expect(result as? [Int] == [1, 0])
     }
 
     @Test func absolutizesEngineLinks() {

@@ -94,6 +94,7 @@ public enum EmailDocument {
         \(placeholderCSS)
         table{max-width:100%!important;}
         td,th{word-break:normal;}
+        :where(th,thead>tr>td):not(:has(a,p,div,table,ul,ol,pre,blockquote)){overflow-wrap:break-word;}
         pre,code{white-space:pre-wrap;}
         blockquote{margin:0 0 0 .6em;padding-left:.8em;border-left:3px solid \(themed ? "rgba(128,128,128,.45)" : "#d0d0d0");color:inherit;}
         \(darkFix)
