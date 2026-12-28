@@ -252,8 +252,15 @@ func BuildPayload(hubID string, m push.Message) (body []byte, pushType, priority
 		if title == "" {
 			title = push.DefaultAlertTitle
 		}
+		alertBody := p.Body
+		// Apple's notification service extension requires an alert dictionary
+		// with both title and body. A sealed preview has no plaintext body;
+		// keep the fallback generic so the extension can replace it locally.
+		if p.Sealed != "" && alertBody == "" {
+			alertBody = "Open Postern to view your mail."
+		}
 		n.APS = aps{
-			Alert:          &alert{Title: title, Subtitle: p.Subtitle, Body: p.Body},
+			Alert:          &alert{Title: title, Subtitle: p.Subtitle, Body: alertBody},
 			Badge:          p.Badge,
 			Sound:          apnsSound(p.Sound),
 			ThreadID:       p.ThreadID,
