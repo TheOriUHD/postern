@@ -194,6 +194,32 @@ func TestMailWithoutPreviewUsesGenericTitle(t *testing.T) {
 	}
 }
 
+func TestSealedMailHasCompleteGenericAlert(t *testing.T) {
+	// The notification service extension decrypts this on the device. APNs
+	// needs both alert keys to invoke that extension before presentation.
+	body, pushType, prio, err := apns.BuildPayload("hub_x", push.Message{Payload: push.Payload{
+		Type: "mail", Title: "New mail", Sealed: "AQID", ThreadID: "thr_1",
+	}, Priority: "high"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pushType != "alert" || prio != "10" {
+		t.Fatalf("type %s prio %s", pushType, prio)
+	}
+	var n map[string]any
+	if err := json.Unmarshal(body, &n); err != nil {
+		t.Fatal(err)
+	}
+	aps := n["aps"].(map[string]any)
+	alert := aps["alert"].(map[string]any)
+	if alert["title"] != "New mail" || alert["body"] != "Open Postern to view your mail." || aps["mutable-content"] != float64(1) {
+		t.Errorf("incomplete sealed alert: %v", aps)
+	}
+	if n["sealed"] != "AQID" || n["threadId"] != "thr_1" || n["senderEmail"] != nil || n["messageIdHeader"] != nil || alert["subtitle"] != nil {
+		t.Errorf("sealed payload changed or exposed preview metadata: %v", n)
+	}
+}
+
 func TestWakeIsBackgroundPush(t *testing.T) {
 	key, keyPEM := newKey(t)
 	f := newFake(t, &key.PublicKey)
