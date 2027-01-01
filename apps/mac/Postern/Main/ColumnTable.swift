@@ -86,7 +86,7 @@ struct ColumnTable: NSViewRepresentable {
     }
 
     func updateNSView(_ view: NSScrollView, context: Context) {
-        context.coordinator.apply(self)
+        context.coordinator.apply(self, animated: !context.transaction.disablesAnimations)
     }
 
     static func dismantleNSView(_ view: NSScrollView, coordinator: Coordinator) {
@@ -126,7 +126,7 @@ struct ColumnTable: NSViewRepresentable {
 
         // MARK: Updating
 
-        func apply(_ next: ColumnTable) {
+        func apply(_ next: ColumnTable, animated: Bool = true) {
             guard let table else { return }
             let old = view
             view = next
@@ -147,7 +147,7 @@ struct ColumnTable: NSViewRepresentable {
                 table.scroll(NSPoint(x: 0, y: -(table.headerView?.frame.height ?? 0)))
                 if let scroll = table.enclosingScrollView { scroll.reflectScrolledClipView(scroll.contentView) }
             } else {
-                update(table, to: next.rows, restyle: restyle)
+                update(table, to: next.rows, restyle: restyle, animated: animated)
             }
             syncSelection(table, moved: old.selection != next.selection || old.cursor != next.cursor)
             if old.cursor != next.cursor { refreshRowViews(table) }
@@ -155,7 +155,7 @@ struct ColumnTable: NSViewRepresentable {
         }
 
         /// Small changes slide rows in and out, as the list does; large ones are just drawn.
-        private func update(_ table: NSTableView, to next: [Row], restyle: Bool) {
+        private func update(_ table: NSTableView, to next: [Row], restyle: Bool, animated: Bool) {
             let old = rows
             if old == next {
                 if restyle { table.reloadData() }
@@ -183,7 +183,7 @@ struct ColumnTable: NSViewRepresentable {
                     case .insert(let i, _, _): inserted.insert(start + i)
                     }
                 }
-                let animate = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+                let animate = animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
                 table.beginUpdates()
                 table.removeRows(at: removed, withAnimation: animate ? [.effectFade, .slideLeft] : [])
                 table.insertRows(at: inserted, withAnimation: animate ? .effectFade : [])

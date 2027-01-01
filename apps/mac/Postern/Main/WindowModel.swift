@@ -189,6 +189,7 @@ final class WindowModel {
     let nudges: NudgeStore
 
     @ObservationIgnored weak var undoManager: UndoManager?
+    @ObservationIgnored private var detailTask: Task<Void, Never>?
     @ObservationIgnored private var markReadTask: Task<Void, Never>?
     @ObservationIgnored private var suggestTask: Task<Void, Never>?
 
@@ -235,6 +236,7 @@ final class WindowModel {
         list.close()
         searchExtras?.close()
         nudges.close()
+        detailTask?.cancel()
         detail?.close()
         markReadTask?.cancel()
         if let r = inlineReply {
@@ -508,11 +510,13 @@ final class WindowModel {
         d.focusReplacesNewest = sent != nil
         d.focusMessageId = row?.messageId ?? sent
         detail = d
-        Task { await d.load() }
+        detailTask = Task { await d.load() }
         scheduleMarkRead(row ?? summary)
     }
 
     private func closeDetail() {
+        detailTask?.cancel()
+        detailTask = nil
         detail?.close()
         detail = nil
         if let r = inlineReply {
@@ -657,14 +661,17 @@ final class WindowModel {
         })
     }
 
-    func act(_ commands: [MailCommand], label: String?, undoable: Bool = true, note: String? = nil, onDone: (@MainActor () -> Void)? = nil, onResult: (@MainActor (CommandBatchResult) -> Void)? = nil) {
+    func act(_ commands: [MailCommand], label: String?, undoable: Bool = true, note: String? = nil, animated: Bool = true, onDone: (@MainActor () -> Void)? = nil, onResult: (@MainActor (CommandBatchResult) -> Void)? = nil) {
         let before = selection
         let ids = list.threads.map(\.rowKey)
         let firstIndex = ids.firstIndex { before.contains($0) } ?? 0
         let commandIds = APIClient.commandIds(commands.count)
         let inverse = undoable ? store.inverse(for: commands, ids: commandIds) : nil
         let from = store.discardedRole(ofView: view)
-        Motion.animate(.snappy(duration: 0.25)) {
+        // A keyboard archive must also skip the list's implicit animation on changed row keys.
+        var transaction = Transaction(animation: animated ? Motion.movement(.snappy(duration: 0.25)) : nil)
+        transaction.disablesAnimations = !animated
+        withTransaction(transaction) {
             store.applyOptimistic(commands)
             applyToMessageRows(commands)
         }
@@ -764,7 +771,7 @@ final class WindowModel {
     func registerExternalUndo(_ label: String, _ undo: @escaping @MainActor () async -> Void) {
         guard let um = undoManager else { return }
         um.registerUndo(withTarget: self) { _ in
-            MainActor.assumeIsolated { Task { await undo() } }
+            MainActor.assumeIsolated { _ = Task { await undo() } }
         }
         um.setActionName(label)
     }
@@ -784,16 +791,16 @@ final class WindowModel {
         return m.isEmpty ? nil : m
     }
 
-    func archive(_ ids: Set<ID>? = nil) {
+    func archive(_ ids: Set<ID>? = nil, animated: Bool = true) {
         let t = targets(ids)
         guard !t.isEmpty else { return }
         if let m = messageTargets(t) {
             act([.messageArchive(messageIds: m)], label: String(localized: "Archive"),
-                note: m.count == 1 ? String(localized: "Archived") : String(localized: "Archived \(m.count) messages"))
+                note: m.count == 1 ? String(localized: "Archived") : String(localized: "Archived \(m.count) messages"), animated: animated)
             return
         }
         act([.archive(threadIds: threadIds(t))], label: String(localized: "Archive"),
-            note: t.count == 1 ? String(localized: "Archived") : String(localized: "Archived \(t.count) conversations"))
+            note: t.count == 1 ? String(localized: "Archived") : String(localized: "Archived \(t.count) conversations"), animated: animated)
     }
 
     func moveToInbox(_ ids: Set<ID>? = nil) {

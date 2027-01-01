@@ -24,7 +24,7 @@ struct ConversationView: View {
                 } actions: {
                     Button("Try Again") { Task { await detail.load() } }
                 }
-            } else if detail.messages.isEmpty {
+            } else if detail.messages.isEmpty && detail.thread == nil {
                 ConversationSkeleton()
             } else {
                 ScrollViewReader { proxy in
@@ -92,9 +92,15 @@ struct ConversationView: View {
                 .padding(.vertical, stays == .scrolls ? 0 : Gap.m)
                 .padding(.bottom, stays == .scrolls ? Gap.m : 0)
         }
-        messages
-        replyArea
-            .id("reply")
+        // The selected row already has the subject. Keep it in place while opening the
+        // conversation instead of flashing a full-page skeleton.
+        if detail.messages.isEmpty {
+            ProgressView().controlSize(.small).padding(.horizontal, 20).padding(.vertical, Gap.m)
+        } else {
+            messages
+            replyArea
+                .id("reply")
+        }
     }
 
     // MARK: Header
@@ -135,6 +141,7 @@ struct ConversationView: View {
                             MailChip(text: String(localized: "Summarize"), color: .accentColor, symbol: "apple.intelligence")
                         }
                         .buttonStyle(.plain)
+                        .disabled(!detail.messages.contains { !$0.isDraft })
                         .help("A few lines about this conversation, written on this Mac by Apple Intelligence")
                         .popover(isPresented: $summarizing, arrowEdge: .bottom) { SummaryPopover(detail: detail) }
                     }
@@ -669,7 +676,7 @@ struct MessageView: View {
         case .failed(let error):
             Banner(symbol: "exclamationmark.triangle.fill", tint: .orange, text: error,
                    action: plain ? (String(localized: "Show Formatted"), { detail.setPlainText(message.id, false) })
-                       : (String(localized: "Try Again"), { Task { await detail.loadBody(message.id) } }))
+                       : (String(localized: "Try Again"), { _ = Task { await detail.loadBody(message.id) } }))
         case .loading, nil:
             if message.bodyState == .unavailable {
                 Text("This message's text isn't available on this device.").foregroundStyle(.secondary)
@@ -689,9 +696,14 @@ struct MessageView: View {
     private func webBody(_ html: String, appearance: EmailDocument.Appearance? = nil) -> some View {
         var look = appearance ?? EmailDocument.appearance(of: html)
         if look == .sheet, scheme == .dark, isDarkened { look = .sheetDarkened }
+        let height = bodyHeight > 0 ? max(bodyHeight, 20) : 40
+        let reserveSpace = bodyHeight == 0 && !waited && detail.messages.last(where: { !$0.isDraft && !$0.isReaction })?.id == message.id
         return MailWebView(html: html, appearance: look, engineOrigin: model.engineOrigin, height: $bodyHeight,
                            confirmLinks: message.risk == .dangerous)
-            .frame(height: bodyHeight > 0 ? max(bodyHeight, 20) : 40)
+            .frame(height: height)
+            // Keep Reply below the last message while it loads. Leave WebKit's own viewport
+            // small so mail sized relative to the page doesn't measure as a full screen.
+            .containerRelativeFrame(.vertical, alignment: .top) { viewport, _ in reserveSpace ? viewport : height }
             // Nothing is drawn until the text is there, or an empty box flashes first.
             .opacity(bodyHeight > 0 || waited ? 1 : 0)
             .task {

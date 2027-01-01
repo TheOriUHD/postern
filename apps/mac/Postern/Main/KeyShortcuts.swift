@@ -17,7 +17,7 @@ enum ShortcutAction {
         case "nav.search": model.searchFocused = true
         case "select.all": model.selectAll()
         case "select.toggle": model.toggleMark()
-        case "thread.archive": if model.canArchive { model.archive() }
+        case "thread.archive": if model.canArchive { model.archive(animated: false) }
         case "thread.trash": if model.hasSelection { model.trash() }
         case "thread.deleteForever":
             guard model.hasSelection else { break }

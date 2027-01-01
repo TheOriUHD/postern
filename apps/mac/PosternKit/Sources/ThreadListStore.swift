@@ -21,7 +21,11 @@ public final class ThreadListStore {
     @ObservationIgnored private var nextCursor: String?
     @ObservationIgnored private var observer: UUID?
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
-    @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var requestID = 0
+    @ObservationIgnored private var latestLoad = 0
+    @ObservationIgnored private var lastReplacement = 0
+    /// Inbox removals belong to the reads they interrupted. Later reads can restore rows.
+    @ObservationIgnored private var removalsByRequest: [Int: Set<ID>] = [:]
 
     public static let pageSize = 50
 
@@ -49,22 +53,21 @@ public final class ThreadListStore {
     }
 
     public func load() async {
-        generation += 1
-        let gen = generation
+        guard observer != nil, !Task.isCancelled else { return }
+        let request = beginRead()
+        latestLoad = request
         isLoading = true
-        defer { if gen == generation { isLoading = false } }
+        defer {
+            removalsByRequest[request] = nil
+            if request == latestLoad { isLoading = false }
+        }
         do {
             let page = try await store.api.threads(query, limit: Self.pageSize)
-            guard gen == generation else { return }
-            threads = listed(page.threads)
-            remember(page.threads)
-            nextCursor = page.nextCursor
-            hasMore = page.nextCursor != nil
-            error = nil
-            loaded = true
+            guard canReplace(with: request) else { return }
+            replace(with: page, request: request)
         } catch is CancellationError {
         } catch {
-            guard gen == generation else { return }
+            guard canReplace(with: request) else { return }
             // Rows kept from the previous filter aren't this list.
             if !loaded { threads = [] }
             self.error = error.localizedDescription
@@ -73,36 +76,62 @@ public final class ThreadListStore {
     }
 
     public func loadMore() async {
-        guard let cursor = nextCursor, !isLoadingMore, !isLoading else { return }
-        let gen = generation
+        // Coalesce repeated scroll events, but retry if a refresh displaces this page.
+        // The same rows can stay visible without another onAppear.
+        guard !isLoading, !isLoadingMore else { return }
+        await loadPages(maxPages: 1)
+    }
+
+    private enum PageResult { case advanced, superseded, stopped }
+
+    private func loadNextPage() async -> PageResult {
+        guard let cursor = nextCursor, !isLoadingMore, !isLoading,
+              observer != nil, !Task.isCancelled else { return .stopped }
+        let request = beginRead()
+        let replacement = lastReplacement
         isLoadingMore = true
-        defer { isLoadingMore = false }
+        defer {
+            removalsByRequest[request] = nil
+            isLoadingMore = false
+        }
         do {
             let page = try await store.api.threads(query, cursor: cursor, limit: Self.pageSize)
-            guard gen == generation else { return }
+            guard observer != nil, !Task.isCancelled else { return .stopped }
+            guard request >= latestLoad, replacement == lastReplacement else { return .superseded }
+            let rows = rowsAfterRemovals(page.threads, request: request)
             let known = Set(threads.map(\.rowKey))
-            threads.append(contentsOf: listed(page.threads).filter { !known.contains($0.rowKey) })
-            remember(page.threads)
+            threads.append(contentsOf: listed(rows).filter { !known.contains($0.rowKey) })
+            remember(rows)
             nextCursor = page.nextCursor
             hasMore = page.nextCursor != nil
+            return nextCursor == cursor ? .stopped : .advanced
         } catch {
             // The next scroll to the end tries again.
+            return .stopped
         }
     }
 
     /// Loads pages until `done` says so, the list ends or `maxPages` are in; stops when a page
     /// fails (Select the First n, Select All).
     public func loadPages(until done: () -> Bool = { false }, maxPages: Int) async {
-        var pages = 0
-        while !done(), hasMore, pages < maxPages {
+        var pages = 0, retries = 0
+        while observer != nil, !Task.isCancelled, !done(), hasMore, pages < maxPages {
             if isLoading || isLoadingMore {
                 try? await Task.sleep(for: .milliseconds(100))
                 continue
             }
-            let before = threads.count
-            await loadMore()
-            pages += 1
-            if threads.count == before { break }
+            switch await loadNextPage() {
+            case .advanced:
+                pages += 1
+                retries = 0
+            case .superseded:
+                // A refresh can replace the list but keep the same cursor. Retry that page
+                // without counting it, and bound retries if the mailbox keeps changing.
+                guard retries < 3 else { return }
+                retries += 1
+            case .stopped:
+                return
+            }
         }
     }
 
@@ -135,15 +164,44 @@ public final class ThreadListStore {
 
     /// Re-reads as many threads as are loaded (up to 200), keeping the place in the list.
     public func refresh() async {
+        guard observer != nil, !Task.isCancelled else { return }
         let limit = min(200, max(Self.pageSize, threads.count))
-        let gen = generation
-        guard let page = try? await store.api.threads(query, limit: limit), gen == generation else { return }
-        threads = listed(page.threads)
-        remember(page.threads)
+        let request = beginRead()
+        defer { removalsByRequest[request] = nil }
+        guard let page = try? await store.api.threads(query, limit: limit), canReplace(with: request) else { return }
+        replace(with: page, request: request)
+    }
+
+    private func beginRead() -> Int {
+        requestID += 1
+        if query.view == "inbox" { removalsByRequest[requestID] = [] }
+        return requestID
+    }
+
+    private func canReplace(with request: Int) -> Bool {
+        observer != nil && !Task.isCancelled && request >= latestLoad && request > lastReplacement
+    }
+
+    private func replace(with page: ThreadPage, request: Int) {
+        lastReplacement = request
+        let rows = rowsAfterRemovals(page.threads, request: request)
+        threads = listed(rows)
+        remember(rows)
         nextCursor = page.nextCursor
         hasMore = page.nextCursor != nil
         error = nil
         loaded = true
+    }
+
+    private func rowsAfterRemovals(_ rows: [ThreadSummary], request: Int) -> [ThreadSummary] {
+        guard let removed = removalsByRequest[request], !removed.isEmpty else { return rows }
+        return rows.filter { !removed.contains($0.rowKey) && !removed.contains($0.id) }
+    }
+
+    private func recordRemoval(_ ids: Set<ID>) {
+        for request in removalsByRequest.keys {
+            removalsByRequest[request]?.formUnion(ids)
+        }
     }
 
     private func listed(_ rows: [ThreadSummary]) -> [ThreadSummary] {
@@ -166,6 +224,7 @@ public final class ThreadListStore {
     /// Drops rows from the list at once (Archive, Trash); the feed confirms. `ids` are row keys
     /// or conversation ids (a conversation id takes all of its message rows).
     public func remove(_ ids: Set<ID>) {
+        recordRemoval(ids)
         threads.removeAll { ids.contains($0.rowKey) || ids.contains($0.id) }
     }
 
@@ -196,6 +255,7 @@ public final class ThreadListStore {
                 }
                 scheduleRefresh()
             case .delete(let id):
+                recordRemoval([id])
                 threads.removeAll { $0.id == id }
             case .invalidate:
                 scheduleRefresh()
@@ -205,8 +265,10 @@ public final class ThreadListStore {
         switch e {
         case .upsert(let update):
             let t = update.listed(in: query.view)
+            let mayContain = query.mayContain(t, folders: store.folderIndex)
+            if !mayContain { recordRemoval([t.id]) }
             if let i = threads.firstIndex(where: { $0.id == t.id }) {
-                if query.mayContain(t, folders: store.folderIndex) {
+                if mayContain {
                     let old = threads[i]
                     var moved = old.sortKey != t.sortKey || old.pinned != t.pinned
                     switch query.effectiveSort {
@@ -220,10 +282,11 @@ public final class ThreadListStore {
                 } else {
                     threads.remove(at: i)
                 }
-            } else if query.view != "search", query.mayContain(t, folders: store.folderIndex) {
+            } else if query.view != "search", mayContain {
                 scheduleRefresh()
             }
         case .delete(let id):
+            recordRemoval([id])
             threads.removeAll { $0.id == id }
         case .invalidate:
             scheduleRefresh()

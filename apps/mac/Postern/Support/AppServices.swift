@@ -10,12 +10,10 @@ import SwiftUI
 final class ToastCenter {
     static let shared = ToastCenter()
 
-    struct Toast: Identifiable, Equatable {
-        let id = UUID()
+    struct Toast: Hashable {
         var text: String
         var hasUndo: Bool
         var actionTitle: String?
-        static func == (a: Toast, b: Toast) -> Bool { a.id == b.id && a.text == b.text }
     }
 
     private(set) var toast: Toast?
@@ -106,7 +104,8 @@ struct ToastOverlay: View {
                 .shadow(color: .black.opacity(0.18), radius: 14, y: 6)
                 .padding(.bottom, 18)
                 .transition(.slide(from: .bottom))
-                .id(t.id)
+                // Repeated archives replace the undo action and timer without sliding in again.
+                .id(t)
                 .accessibilityElement(children: .contain)
                 .accessibilityAddTraits(.isStaticText)
                 .accessibilityIdentifier("toast")
