@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import WebKit
 @testable import PosternKit
 
 @Suite("Hub sign-in")
@@ -99,6 +100,102 @@ struct ListAndDocumentTests {
         #expect(doc.contains("default-src 'none'"))
         #expect(doc.contains("img-src data: http://127.0.0.1:5000"))
         #expect(doc.contains("<div id=\"mc-root\"><p>Hi</p></div>"))
+    }
+
+    @MainActor @Test(arguments: [false, true], [false, true])
+    func narrowTableHeadersKeepWholeWords(fixedLayout: Bool, failedImage: Bool) async throws {
+        let url = "https://example.org/" + String(repeating: "a", count: 160)
+        // In a fixed layout a heading can overlap its neighbor without widening the document.
+        let layout = fixedLayout ? """
+        <table width="100%" style="table-layout:fixed"><tr>
+        <th><a style="display:inline-block" href="#">https://example.org/actions/runs/123456789</a></th>
+        <th>Next column</th></tr><tr>
+        <td><table><tr><th>https://example.org/actions/runs/123456789</th></tr></table></td>
+        <td>Next column</td></tr></table>
+        """ : """
+        <table><tr><th><table><tr><th><p><a href="#">\(url)</a></p></th></tr></table></th></tr></table>
+        <table><tr><th><table><tr><th><span>\(url)</span></th></tr></table></th></tr></table>
+        <table><thead><tr><td>\(url)</td></tr></thead></table>
+        <table><tr>
+        <td><table><tr><th>https://example.org/org/repo/actions/runs/123456789</th></tr></table></td>
+        <td><table><tr><th>https://example.org/org/repo/actions/runs/987654321</th></tr></table></td>
+        </tr></table>
+        """
+        // A missing source produces a placeholder before layout. An invalid PNG does so at runtime.
+        let source = failedImage ? #"src="data:image/png;base64,AAAA""# : ""
+        let html = """
+        <table width="100%"><tr><th width="1%">Status</th><th>Job</th></tr>
+        <tr><td>×</td><td>\(url)</td></tr></table>
+        <table width="100%"><tr>
+        <th width="1%"><a href="#"><img \(source) alt="Status"></a></th>
+        <th><img \(source) width="100" alt="ContinuousIntegrationWorkflowFailure"></th>
+        </tr></table>
+        \(layout)
+        """
+        let result = try await measure(html, script: """
+        const range = document.createRange(), root = document.getElementById('mc-root');
+        const overflow = Array.from(document.querySelectorAll('th,td'), c => c.scrollWidth - c.clientWidth);
+        const [label, description] = document.querySelectorAll('th .mc-img-off');
+        range.selectNodeContents(document.querySelector('th'));
+        const lines = range.getClientRects().length;
+        range.selectNodeContents(label);
+        [lines, range.getClientRects().length, root.scrollWidth - root.clientWidth,
+         Math.max(...overflow), description.scrollWidth - description.clientWidth, Number(getComputedStyle(root).zoom)]
+        """)
+        // Both Status labels stay on one line, with no overlap, clipping or scaling.
+        #expect(result == [1, 1, 0, 0, 0, 1])
+    }
+
+    @MainActor @Test(arguments: [false, true])
+    func floatedTableHeadingsStayInsideTheirContainer(rtl: Bool) async throws {
+        let word = String(repeating: "a", count: 160)
+        let table = #"<table align="\#(rtl ? "left" : "right")"><tr><th>\#(word)</th></tr></table>"#
+        let html = rtl ? #"<div dir="rtl" style="width:240px;overflow:hidden">\#(table)</div>"# : table
+        let result = try await measure(html, script: """
+        const table = document.querySelector('table'), box = table.getBoundingClientRect();
+        const parent = table.parentElement.getBoundingClientRect();
+        [Math.max(0, parent.left - box.left), Math.max(0, box.right - parent.right),
+         Number(getComputedStyle(document.getElementById('mc-root')).zoom)]
+        """)
+        #expect(result == [0, 0, 1])
+    }
+
+    @MainActor @Test(arguments: ["hidden", "clip"], ["ltr", "rtl"])
+    func endAlignedTextFitsInsideHeading(overflow: String, direction: String) async throws {
+        let style = "justify-content:flex-end;width:100px;overflow:\(overflow)"
+        let html = """
+        <table dir="\(direction)"><tr>
+        <th><div style="display:flex;\(style)">ContinuousIntegrationWorkflowFailure</div></th>
+        <th><div style="display:grid;\(style)">ContinuousIntegrationWorkflowFailure</div></th>
+        </tr></table>
+        """
+        // A box can report no overflow while clipping the start of its text.
+        let result = try await measure(html, script: """
+        const range = document.createRange();
+        Array.from(document.querySelectorAll('th div'), box => {
+            range.selectNodeContents(box);
+            const text = range.getBoundingClientRect(), bounds = box.getBoundingClientRect();
+            return Math.max(0, bounds.left - text.left, text.right - bounds.right);
+        })
+        """)
+        #expect(result == [0, 0])
+    }
+
+    @MainActor private func measure(_ html: String, script: String) async throws -> [Double] {
+        let doc = EmailDocument.build(.init(html: html, appearance: .sheet, dark: false, textColor: "#000",
+                                            backgroundColor: "#fff", linkColor: "#00f", imageOrigin: nil))
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.defaultWebpagePreferences.allowsContentJavaScript = false
+        config.userContentController.addUserScript(WKUserScript(source: EmailDocument.measureScript(relight: false),
+            injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: .defaultClient))
+        let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 480, height: 400), configuration: config)
+        view.loadHTMLString(doc, baseURL: nil)
+        let deadline = ContinuousClock.now + .seconds(5)
+        while view.isLoading && ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(!view.isLoading)
+        let result = try await view.evaluateJavaScript(script, in: nil, contentWorld: .defaultClient)
+        return try #require(result as? [Double])
     }
 
     @Test func absolutizesEngineLinks() {
