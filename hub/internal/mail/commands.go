@@ -571,15 +571,30 @@ func (s *Service) applyCommand(ctx context.Context, tx *store.Tx, userID string,
 			}
 			inMailbox = filter(inMailbox, func(m *msgRow) bool { return !own[m.ID] })
 		}
+		mbx, err := s.loadMailbox(ctx, tx, userID, f.MailboxID)
+		if err != nil {
+			return nil, err
+		}
+		gmail := provider.Kind(mbx.Provider) == provider.KindGmail
 		view := c.View
 		if f.Role == "trash" || f.Role == "spam" {
 			view = f.Role // everything goes there
 		}
 		target := pick(inMailbox, view, func(thread []*msgRow) []*msgRow {
-			t := filter(thread, func(m *msgRow) bool {
-				return !m.Draft && !(m.InSent && m.Outgoing) && !slices.Contains(m.FolderIDs, f.ID)
+			return filter(thread, func(m *msgRow) bool {
+				if m.Draft {
+					return false
+				}
+				own := m.InSent && m.Outgoing
+				if m.InInbox && f.Role != "inbox" && (!own || gmail) {
+					// Mail with labels can be in the Inbox and in the folder
+					// or Sent at once: it still has to leave the Inbox, or
+					// the whole conversation stays there. (A JMAP move would
+					// take an own reply out of Sent.)
+					return true
+				}
+				return !own && !slices.Contains(m.FolderIDs, f.ID)
 			})
-			return t
 		})
 		if len(target) == 0 {
 			target = filter(inMailbox, notDraft)

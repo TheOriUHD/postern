@@ -268,7 +268,7 @@ on every selected conversation. Each is sent to the mailbox the messages live in
 | **Report spam** / **Not spam** | **More actions**, `!` | Moves to Spam or back to the Inbox. |
 | **Mark as read** / **Mark as unread** | row, **More actions**, `Shift+I`, `Shift+U` | Sets or clears the read flag. |
 | **Star** / **Remove star** | toolbar, row, `S` | Sets or clears the flag (Gmail: Starred). |
-| **Move to folder** | toolbar, `V` | Opens a folder picker; type to filter. A folder of another mailbox copies the mail there and puts the originals in Trash. |
+| **Move to folder** | toolbar, `V` | Opens a folder picker; type to filter. In Gmail the conversation gets the folder's label and leaves the Inbox; its other labels stay. A folder of another mailbox copies the mail there and puts the originals in Trash. |
 | **Tag** | toolbar, `L` | Opens the tag picker; see [Tags](tags.md). |
 | **Snooze** | toolbar, row, `H` | See [Snooze](later.md#snooze). |
 

@@ -291,7 +291,7 @@ Nachrichten liegen.
 | **Als Spam melden** / **Kein Spam** | **Weitere Aktionen**, `!` | Verschiebt in Spam oder zurück in den Posteingang. |
 | **Als gelesen markieren** / **Als ungelesen markieren** | Zeile, **Weitere Aktionen**, `Shift+I`, `Shift+U` | Setzt oder entfernt das Gelesen-Flag. |
 | **Mit Stern markieren** / **Stern entfernen** | Symbolleiste, Zeile, `S` | Setzt oder entfernt das Flag (Gmail: Mit Stern). |
-| **In Ordner verschieben** | Symbolleiste, `V` | Öffnet eine Ordnerauswahl; zum Filtern tippen. Ein Ordner eines anderen Postfachs kopiert die Mail dorthin und legt die Originale in den Papierkorb. |
+| **In Ordner verschieben** | Symbolleiste, `V` | Öffnet eine Ordnerauswahl; zum Filtern tippen. In Gmail bekommt die Unterhaltung das Label des Ordners und verlässt den Posteingang; ihre anderen Labels bleiben. Ein Ordner eines anderen Postfachs kopiert die Mail dorthin und legt die Originale in den Papierkorb. |
 | **Tag** | Symbolleiste, `L` | Öffnet die Tag-Auswahl; siehe [Tags](tags.md). |
 | **Zurückstellen** | Symbolleiste, Zeile, `H` | Siehe [Zurückstellen](later.md#zurückstellen). |
 
