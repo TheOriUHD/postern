@@ -8,7 +8,7 @@ import PosternKit
 /// Hub without clicking. Each step is logged to POSTERN_DEV_LOG (default: tmp/devscript.log).
 ///
 ///     wait 2 · go inbox|starred|drafts|outbox|<view> · open <n> · select <n,n> · selectall
-///     do <shortcut action id> · undo · search <text> · clear
+///     do <shortcut action id> · key <character> · undo · search <text> · clear
 ///     snooze <minutes> · followup <minutes> · tag <name> · move <folder path>
 ///     compose <to>|<subject>|<text> · reply <text> · replyall <text> · forward <to>|<text>
 ///     attach <path> · send · state · palette <query> · lock · markup · sort <date|from|subject|size> [asc|desc] · filter <unread,flagged…>
@@ -84,6 +84,13 @@ enum DevScript {
                 model.selectAll()
             case "do":
                 ShortcutAction.perform(arg, model: model)
+            case "key":
+                // A real key press through the app's event queue: each is its own undo step, as when typed.
+                if let window = NSApp.windows.first(where: { $0.isVisible && $0.title == model.title }) ?? NSApp.windows.first(where: \.isVisible),
+                   let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                            windowNumber: window.windowNumber, context: nil, characters: arg, charactersIgnoringModifiers: arg,
+                                            isARepeat: false, keyCode: 0) { NSApp.postEvent(e, atStart: false) }
+                try? await Task.sleep(for: .milliseconds(20))
             case "undo":
                 model.undo()
             case "search":
