@@ -107,20 +107,27 @@ func (p *Platform) Authenticate(r *http.Request) (*core.Principal, error) {
 
 var errNotOnWatch = httpx.E(http.StatusForbidden, httpx.CodeForbidden, "This can't be done from Apple Watch. Use the iPhone app or the web app.")
 
-// watchMay reports what an Apple Watch may ask for: mail. Its sign-in hangs on
-// the iPhone's and is the easiest to lose, so it can't connect devices, change
-// how the account is protected, or send mail elsewhere by rule.
+// watchMay reports what an Apple Watch may ask for: what its app uses to read,
+// write and file mail. Its sign-in hangs on the iPhone's and is the easiest to
+// lose, so everything else (connecting devices, the account, mailboxes, rules,
+// where alerts and AI requests go) is refused.
 func watchMay(r *http.Request) bool {
-	path := r.URL.Path
-	if path == "/api/v1/mailboxes" || strings.HasPrefix(path, "/api/v1/mailboxes/") {
+	path, ok := strings.CutPrefix(r.URL.Path, "/api/v1/")
+	if !ok {
+		return false
+	}
+	switch path {
+	case "auth/session", "auth/logout", "commands", "compose/prefill":
+		return true
+	}
+	area, _, _ := strings.Cut(path, "/")
+	switch area {
+	case "drafts", "outbox":
+		return true
+	case "threads", "messages", "counts", "mailboxes", "settings", "templates", "attachments", "proxy", "sync":
 		return r.Method == http.MethodGet
 	}
-	for _, p := range []string{"account", "pairing", "devices", "auth/app-code", "admin", "rules"} {
-		if path == "/api/v1/"+p || strings.HasPrefix(path, "/api/v1/"+p+"/") {
-			return false
-		}
-	}
-	return true
+	return false
 }
 
 var errSessionExpired = httpx.Unauthorized("Your session has expired. Please sign in again.")

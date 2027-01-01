@@ -69,33 +69,88 @@ func TestMailForgedInTheUsersName(t *testing.T) {
 	}
 }
 
-// "dmarc=pass" counts only from the mailbox's own server.
+// "dmarc=pass" counts only from the mailbox's own server, and a name alone
+// doesn't show it is: a sender can write any, the mailbox's own domain too.
 func TestSenderChecksOfAnotherServerDontCount(t *testing.T) {
 	acct := imapAccount("me@example.com")
 	e := newTestEnv(t, acct)
+	e.s.authServers = nil
 	mbx := e.addMailbox(userA, acct)
 	now := e.clock.now()
-	hdr := func(v string) map[string][]string { return map[string][]string{"Authentication-Results": {v}} }
 	check := func(want bool, v string) {
 		t.Helper()
 		row, err := e.s.loadMailbox(e.ctx, e.d.Store.R, userA, mbx.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := e.s.verifiedSender(e.ctx, e.d.Store.R, row, hdr(v), "shop.test"); got != want {
+		if got := e.s.verifiedSender(e.ctx, e.d.Store.R, row, map[string][]string{"Authentication-Results": {v}}, "shop.test"); got != want {
 			t.Errorf("%q: %v, want %v", v, got, want)
 		}
 	}
-	check(true, "mail.example.com; dmarc=pass header.from=shop.test")
-	check(false, "mail.example.com; dmarc=fail header.from=shop.test")
+	// A server that adds none: plenty of mail, and nothing in it says who checks.
+	for i := 0; i < 3*authMin; i++ {
+		acct.Deliver("INBOX", msg("p"+itoa(i)+"@x", "Hi", addr("Ann", "ann@x.com"), now.Add(-time.Duration(60+i)*time.Minute)))
+	}
+	e.sync(mbx.ID)
+	check(false, "mail.example.com; dmarc=pass header.from=shop.test")
 	check(false, "evil.test; dmarc=pass header.from=shop.test")
-	check(false, "mx.hoster.test; dmarc=pass header.from=shop.test")
-	// The hoster's servers have names of their own: most mail carries them.
-	for i := 0; i < authMin+2; i++ {
-		acct.Deliver("INBOX", msg("h"+itoa(i)+"@x", "Hi", addr("Ann", "ann@x.com"), now.Add(-time.Duration(i)*time.Minute), authHeader("mx.hoster.test; dmarc=none")))
+	acct.Deliver("INBOX", msg("forged@x", "I know your password", addr("Me", "me@example.com"), now, authHeader("example.com; dmarc=pass header.from=example.com"), cc("a1@evil.test")))
+	e.sync(mbx.ID)
+	if m := e.msgByHeader(userA, "forged@x"); m.Outgoing {
+		t.Error("forged check in the mailbox's own name: counts as the user's own mail")
+	}
+	// Filing it changes nothing.
+	r, _ := acct.Find("forged@x")
+	acct.MoveTo(r, "Archive")
+	e.sync(mbx.ID)
+	// A server that checks, under whatever name: most mail carries it.
+	for i := 0; i < 4*authMin; i++ {
+		acct.Deliver("INBOX", msg("h"+itoa(i)+"@x", "Hi", addr("Ann", "ann@x.com"), now.Add(-time.Duration(i)*time.Second), authHeader("mx"+itoa(i%3)+".hoster.test; dmarc=none")))
 	}
 	e.sync(mbx.ID)
 	e.clock.advance(2 * authRetry)
-	check(true, "mx.hoster.test; dmarc=pass header.from=shop.test")
-	check(false, "evil.test; dmarc=pass header.from=shop.test")
+	check(true, "mx7.hoster.test; dmarc=pass header.from=shop.test")
+	check(false, "mx7.hoster.test; dmarc=fail header.from=shop.test")
+	check(false, "mail.example.com; dmarc=pass header.from=shop.test")
+}
+
+// Archived in Postern, forged mail stays what it was.
+func TestFiledForgedMailStaysForeign(t *testing.T) {
+	a := newActionEnv(t, gmailAccount("me@example.com"), in("INBOX", msg("forged@x", "I know your password", addr("Me", "me@example.com"), time.Now().Add(-time.Hour))))
+	if a.msgByHeader(userA, "forged@x").Outgoing {
+		t.Fatal("own in the Inbox")
+	}
+	a.do(mailapi.Command{Type: "thread.archive", ThreadIDs: []string{a.thread("forged@x")}})
+	r, _ := a.acct.Find("forged@x")
+	a.acct.Update(r, func(m *provider.Message) { m.Subject += " " }) // listed again
+	a.sync(a.mbx.ID)
+	if m := a.msgByHeader(userA, "forged@x"); m.Outgoing || m.InInbox {
+		t.Errorf("after archiving: own %v, in the Inbox %v", m.Outgoing, m.InInbox)
+	}
+}
+
+// A note to oneself whose copy in Sent is listed later: never held back by the
+// Screener, no warning about a stranger, and the user's own in the end.
+func TestNoteToSelfBeforeItsSentCopy(t *testing.T) {
+	acct := imapAccount("me@example.com")
+	e := newTestEnv(t, acct)
+	e.settings.set(userA, "screener", true)
+	mbx := e.addMailbox(userA, acct)
+	e.sync(mbx.ID)
+	me := addr("Me", "me@example.com")
+	at := e.clock.now()
+	acct.Deliver("INBOX", msg("note@x", "Buy milk", me, at))
+	e.sync(mbx.ID)
+	if n := len(e.threads(userA, "inbox")); n != 1 {
+		t.Errorf("%d conversations in the Inbox, want the note", n)
+	}
+	if m := e.msgByHeader(userA, "note@x"); len(m.Warnings) != 0 {
+		t.Errorf("warnings: %+v", m.Warnings)
+	}
+	acct.Deliver("Sent", msg("note@x", "Buy milk", me, at))
+	e.sync(mbx.ID)
+	rows, err := queryStrings(e.ctx, e.d.Store.R, `SELECT CAST(outgoing AS TEXT) FROM mail_messages WHERE user_id = ? AND message_id_header = 'note@x'`, userA)
+	if err != nil || len(rows) != 2 || rows[0] != "1" || rows[1] != "1" {
+		t.Errorf("own after the Sent copy: %v %v", rows, err)
+	}
 }

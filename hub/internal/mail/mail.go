@@ -96,6 +96,8 @@ type Service struct {
 
 	authMu    sync.Mutex
 	authUsual map[string]authName // mailbox id → who signs its sender checks (authresults.go)
+	// authServers are names whose sender checks count without a history (tests).
+	authServers []string
 	// smimeRoots are the trusted S/MIME roots (nil: the system's; tests).
 	smimeRoots *x509.CertPool
 	// imports are the import jobs (importexport.go).

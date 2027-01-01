@@ -131,10 +131,9 @@ func (s *Service) imagesFromKnownSender(ctx context.Context, userID string, m *m
 		hdr = s.messageHeaders(ctx, m.ID)
 	}
 	verified := s.verifiedSenderOf(ctx, m, hdr, reg)
-	// The user's own domain is trusted unless their server checked the sender
-	// and couldn't verify it: then somebody only claims to be a colleague.
-	checked := len(canonicalHeaders(hdr)["Authentication-Results"]) > 0
-	if (verified || !checked) && s.ownDomain(ctx, userID, reg) {
+	// The user's own domain is trusted unless their server says the sender isn't
+	// from there: then somebody only claims to be a colleague.
+	if (verified || !phish.SenderFailed(textproto.MIMEHeader(canonicalHeaders(hdr)))) && s.ownDomain(ctx, userID, reg) {
 		return true
 	}
 	if !verified {

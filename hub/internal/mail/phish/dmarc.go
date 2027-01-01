@@ -47,3 +47,10 @@ func AuthservID(h textproto.MIMEHeader) string {
 func DMARCFailed(h textproto.MIMEHeader) bool {
 	return receiverAuthResults(h)["dmarc"]["fail"]
 }
+
+// SenderFailed reports whether the receiving server found that the message is
+// not from its From domain: DMARC failed, or SPF did and no DKIM signature held.
+func SenderFailed(h textproto.MIMEHeader) bool {
+	r := receiverAuthResults(h)
+	return r["dmarc"]["fail"] || r["spf"]["fail"] && !r["dkim"]["pass"]
+}

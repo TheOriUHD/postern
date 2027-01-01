@@ -31,10 +31,18 @@ extension APIClient {
         try await sendNoContent("DELETE", "/api/v1/account", json: ["password": password])
     }
 
-    /// `password`: needed when the Hub answers 403 `reauth_required` (signed in a while ago).
+    /// Throws `PlusStepUp` when the Hub wants the password first (signed in a while ago).
     public func totpSetup(password: String? = nil) async throws -> AccountsTotpSetup {
-        guard let password else { return try await send("POST", "/api/v1/account/totp/setup") }
-        return try await send("POST", "/api/v1/account/totp/setup", json: ["password": password])
+        let path = "/api/v1/account/totp/setup"
+        let body = try password.map { try APIJSON.encoder().encode(["password": $0]) }
+        let (data, http) = try await performRaw(request("POST", path, body: body))
+        if let step = PlusStepUp(status: http.statusCode, body: data) { throw step }
+        try check(data, http)
+        do {
+            return try APIJSON.decoder().decode(AccountsTotpSetup.self, from: data)
+        } catch {
+            throw APIError.decoding("\(path): \(error)")
+        }
     }
 
     public func totpEnable(code: String) async throws -> AccountsRecoveryCodes {

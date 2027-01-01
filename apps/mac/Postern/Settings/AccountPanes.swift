@@ -494,13 +494,12 @@ struct TotpSetupSheet: View {
         do {
             setup = .loaded(try await store.api.totpSetup(password: password.isEmpty ? nil : password))
             password = ""
+        } catch let step as PlusStepUp where step.password {
+            if needPassword { action.error = String(localized: "That password isn't right.") }
+            needPassword = true
+        } catch let step as PlusStepUp {
+            setup = .failed(step.message) // no password to ask for: sign in again
         } catch {
-            if SettingsErrorText.code(error) == "reauth_required" {
-                // The Hub's words: a wrong password, or that this account has none and has to sign in again.
-                if needPassword { action.error = SettingsErrorText.describe(error) }
-                needPassword = true
-                return
-            }
             setup = .failed(SettingsErrorText.describe(error))
         }
     }

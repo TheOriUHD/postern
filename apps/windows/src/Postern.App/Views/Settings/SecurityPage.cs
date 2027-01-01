@@ -4,6 +4,8 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Postern.Core.Api;
+using Postern.Core.Auth;
 using Postern.Core.Localization;
 using Postern.Core.Settings;
 

@@ -63,7 +63,8 @@ func TestWatchReadsMailOnly(t *testing.T) {
 		{"POST", "/api/v1/pairing"}, {"POST", "/api/v1/pairing/claims/" + claim.ClaimID + "/approve"},
 		{"POST", "/api/v1/account/passkeys/register/begin"}, {"POST", "/api/v1/account/totp/setup"}, {"PATCH", "/api/v1/account"},
 		{"POST", "/api/v1/auth/app-code"}, {"DELETE", "/api/v1/devices/" + phoneAuth.Device.ID}, {"GET", "/api/v1/admin/users"},
-		{"POST", "/api/v1/mailboxes"}, {"POST", "/api/v1/rules"},
+		{"POST", "/api/v1/mailboxes"}, {"POST", "/api/v1/rules"}, {"PATCH", "/api/v1/settings"}, {"PUT", "/api/v1/ai/config"},
+		{"PUT", "/api/v1/alerts/channels"}, {"POST", "/api/v1/identities"}, {"GET", "/api/v1/account/export"},
 	} {
 		if r := watch.raw(x[0], x[1], map[string]any{}, nil); r.StatusCode != 403 && r.StatusCode != 401 {
 			t.Errorf("%s %s: %d %s", x[0], x[1], r.StatusCode, r.body)

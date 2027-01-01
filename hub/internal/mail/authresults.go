@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/textproto"
 	"net/url"
+	"slices"
 	"time"
 
 	"postern/hub/internal/mail/phish"
@@ -13,25 +14,27 @@ import (
 // Whose sender check it is. Authentication-Results say that a mail really came
 // from its sender, but only those of the mailbox's own server count. Most
 // servers add theirs on top; one that adds none leaves what the sender wrote,
-// "dmarc=pass" included. So a pass counts only from a name that belongs to the
-// mailbox's server, or that most of this mailbox's mail carries. A failed check
+// "dmarc=pass" and any server name included. So a pass counts only at the big
+// providers, which always add theirs under a known name, or when most of this
+// mailbox's mail carries the name: a sender can't arrange that. A failed check
 // needs no such trust: nobody forges one against themselves.
 
 const (
 	authHistory = 200 // newest received messages looked at
 	authMin     = 10  // and at least this many of them with the name
 	authKeep    = time.Hour
-	authRetry   = time.Minute // while no name stands out (a new mailbox)
+	authRetry   = 5 * time.Minute // while no name stands out (a new mailbox)
 )
 
-// authNames: registrable domains under which a provider's servers name
-// themselves, where that isn't the domain of its IMAP host.
+// authNames: the registrable domains under which the servers of providers that
+// always check name themselves, by the domain of their IMAP or JMAP host.
 var authNames = map[string][]string{
 	"gmail.com":      {"google.com"},
 	"googlemail.com": {"google.com"},
-	"me.com":         {"icloud.com", "apple.com"},
-	"icloud.com":     {"me.com", "apple.com"},
-	"aol.com":        {"yahoo.com"},
+	"me.com":         {"icloud.com", "apple.com", "me.com"},
+	"icloud.com":     {"icloud.com", "apple.com", "me.com"},
+	"yahoo.com":      {"yahoo.com"},
+	"aol.com":        {"yahoo.com", "aol.com"},
 	"fastmail.com":   {"messagingengine.com"},
 }
 
@@ -47,43 +50,44 @@ func (s *Service) trustsAuthResults(ctx context.Context, q querier, mbx *mailbox
 	if mbx == nil || len(h.Values("Authentication-Results")) == 0 {
 		return false
 	}
-	id := phish.AuthservID(h)
+	name := authDomain(h)
 	switch provider.Kind(mbx.Provider) {
 	case provider.KindMicrosoft:
 		return true // Exchange always adds its own, mostly without a name
 	case provider.KindGmail:
-		return phish.Registrable(id) == "google.com"
+		return name == "google.com"
 	}
-	if id == "" {
+	if name == "" {
 		return false
 	}
-	own := []string{phish.Registrable(lower(mbx.Email))}
-	if phish.Freemail(own[0]) || mbx.Config.IMAP != nil {
-		own = append(own, authNames[own[0]]...)
-	}
+	host := ""
 	if mbx.Config.IMAP != nil {
-		host := phish.Registrable(lower(mbx.Config.IMAP.Host))
-		own = append(append(own, host), authNames[host]...)
+		host = mbx.Config.IMAP.Host
+	} else if u, err := url.Parse(mbx.Config.JMAPSessionURL); err == nil {
+		host = u.Hostname()
 	}
-	if u, err := url.Parse(mbx.Config.JMAPSessionURL); err == nil && u.Hostname() != "" {
-		host := phish.Registrable(lower(u.Hostname()))
-		own = append(append(own, host), authNames[host]...)
+	if slices.Contains(authNames[phish.Registrable(lower(host))], name) || slices.Contains(s.authServers, name) {
+		return true
 	}
-	reg := phish.Registrable(id)
-	for _, o := range own {
-		if o != "" && (reg == o || id == o) {
-			return true
-		}
-	}
-	return id == s.usualAuthName(ctx, q, mbx.ID)
+	return name == s.usualAuthName(ctx, q, mbx)
 }
 
-// usualAuthName is the name at least half of the mailbox's recent mail carries
+// authDomain is the name in the topmost Authentication-Results, as the domain
+// it belongs to: a provider's servers have names of their own (mx1, mx2, …).
+func authDomain(h textproto.MIMEHeader) string {
+	id := phish.AuthservID(h)
+	if reg := phish.Registrable(id); reg != "" {
+		return reg
+	}
+	return id
+}
+
+// usualAuthName is the domain at least half of the mailbox's recent mail carries
 // in its topmost Authentication-Results.
-func (s *Service) usualAuthName(ctx context.Context, q querier, mailboxID string) string {
+func (s *Service) usualAuthName(ctx context.Context, q querier, mbx *mailboxRow) string {
 	now := s.nowUTC()
 	s.authMu.Lock()
-	c, ok := s.authUsual[mailboxID]
+	c, ok := s.authUsual[mbx.ID]
 	s.authMu.Unlock()
 	if keep := authKeep; ok {
 		if c.name == "" {
@@ -93,19 +97,19 @@ func (s *Service) usualAuthName(ctx context.Context, q querier, mailboxID string
 			return c.name
 		}
 	}
-	rows, err := queryStrings(ctx, q, `SELECT headers FROM mail_messages WHERE mailbox_id = ? AND outgoing = 0 AND draft = 0 AND in_spam = 0
-		ORDER BY received_at DESC LIMIT ?`, mailboxID, authHistory)
+	rows, err := queryStrings(ctx, q, `SELECT headers FROM mail_messages WHERE user_id = ? AND mailbox_id = ? AND outgoing = 0 AND draft = 0 AND in_spam = 0
+		ORDER BY received_at DESC LIMIT ?`, mbx.UserID, mbx.ID, authHistory)
 	if err != nil {
 		return ""
 	}
 	count, best := map[string]int{}, ""
 	for _, raw := range rows {
-		id := phish.AuthservID(textproto.MIMEHeader(canonicalHeaders(parseJSON[map[string][]string](raw))))
-		if id == "" {
+		name := authDomain(textproto.MIMEHeader(canonicalHeaders(parseJSON[map[string][]string](raw))))
+		if name == "" {
 			continue
 		}
-		if count[id]++; count[id] > count[best] || best == "" {
-			best = id
+		if count[name]++; count[name] > count[best] || best == "" {
+			best = name
 		}
 	}
 	if count[best] < authMin || count[best]*2 < len(rows) {
@@ -115,7 +119,7 @@ func (s *Service) usualAuthName(ctx context.Context, q querier, mailboxID string
 	if s.authUsual == nil {
 		s.authUsual = map[string]authName{}
 	}
-	s.authUsual[mailboxID] = authName{name: best, at: now}
+	s.authUsual[mbx.ID] = authName{name: best, at: now}
 	s.authMu.Unlock()
 	return best
 }
@@ -137,8 +141,9 @@ func (s *Service) verifiedSenderOf(ctx context.Context, m *msgRow, hdr map[strin
 // mail must not pass as sent by the user (no warnings, images load, its
 // recipients become contacts). It is theirs in Sent and Drafts, when their
 // server verified it, and when they have the same message in Sent. Without any
-// check by the server, mail outside Inbox and Spam counts as filed by them.
-func (s *Service) isOwnMail(ctx context.Context, q querier, env *mbxEnv, row *msgRow, hdr map[string][]string) bool {
+// check by the server, mail outside Inbox and Spam counts as filed by them,
+// unless it was already known as someone else's (foreign) before it moved there.
+func (s *Service) isOwnMail(ctx context.Context, q querier, env *mbxEnv, row *msgRow, hdr map[string][]string, foreign bool) bool {
 	if row.Draft || row.InSent || row.InDrafts {
 		return true
 	}
@@ -147,7 +152,7 @@ func (s *Service) isOwnMail(ctx context.Context, q querier, env *mbxEnv, row *ms
 	}
 	h := textproto.MIMEHeader(canonicalHeaders(hdr))
 	checked := len(h.Values("Authentication-Results")) > 0
-	if !checked && !row.InInbox && !row.InSpam {
+	if !foreign && !checked && !row.InInbox && !row.InSpam {
 		return true
 	}
 	if row.MessageIDHeader == "" || phish.DMARCFailed(h) {

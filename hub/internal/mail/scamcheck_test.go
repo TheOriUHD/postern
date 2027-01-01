@@ -153,6 +153,11 @@ func TestAIScreening(t *testing.T) {
 	done := make(chan struct{})
 	go func() { defer close(done); _ = e.s.automation.Run(ctx) }()
 	defer func() { cancel(); <-done }()
+	// An AI server on this machine is for the Hub's admin.
+	if _, err := e.d.Store.W.Exec(`INSERT INTO users(id, email, name, role, webauthn_id, created_at, updated_at)
+		VALUES (?, 'me@work.test', 'Me', 'admin', x'01', '', '')`, userA); err != nil {
+		t.Fatal(err)
+	}
 	if res, b := e.do("PUT", "/api/v1/ai/config", userA, map[string]any{"provider": "openai-compatible", "baseUrl": srv.URL, "model": "m", "apiKey": "k"}); res.StatusCode != 200 {
 		t.Fatalf("config: %s", b)
 	}

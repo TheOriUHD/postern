@@ -694,6 +694,42 @@ func (s *Service) tagsFor(ctx context.Context, tx *store.Tx, env *mbxEnv, folder
 	return sortedUniq(out), nil
 }
 
+// ownCopies marks the copies of a sent message that arrived before it (a note to
+// self) as the user's own and returns their conversations.
+func (s *Service) ownCopies(ctx context.Context, tx *store.Tx, sent *msgRow) ([]string, error) {
+	if sent.MessageIDHeader == "" {
+		return nil, nil
+	}
+	copies, err := s.loadMessagesLite(ctx, tx, `m.user_id = ? AND m.message_id_header = ? AND m.from_email = ? AND m.outgoing = 0 AND m.id != ?`,
+		sent.UserID, sent.MessageIDHeader, sent.FromEmail, sent.ID)
+	if err != nil {
+		return nil, err
+	}
+	var threads []string
+	for _, m := range copies {
+		if phish.DMARCFailed(textproto.MIMEHeader(canonicalHeaders(s.headersOf(ctx, tx, m)))) {
+			continue
+		}
+		if _, err := tx.Exec(`UPDATE mail_messages SET outgoing = 1, warnings = '[]' WHERE id = ?`, m.ID); err != nil {
+			return nil, err
+		}
+		threads = append(threads, m.ThreadID)
+	}
+	return threads, nil
+}
+
+// headersOf are a message's stored headers, read when m doesn't carry them.
+func (s *Service) headersOf(ctx context.Context, q querier, m *msgRow) map[string][]string {
+	if m.Headers != nil {
+		return m.Headers
+	}
+	var raw string
+	if err := q.QueryRowContext(ctx, `SELECT headers FROM mail_messages WHERE id = ?`, m.ID).Scan(&raw); err != nil {
+		return nil
+	}
+	return parseJSON[map[string][]string](raw)
+}
+
 // warningsFor are the fake-mail hints of a received message.
 func (s *Service) warningsFor(ctx context.Context, tx *store.Tx, env *mbxEnv, row *msgRow, hdr textproto.MIMEHeader, firstTime bool, impersonates string) ([]mailapi.SecurityWarning, error) {
 	known, err := s.knownDomains(ctx, tx, env)
@@ -825,7 +861,7 @@ func (w *worker) upsertOne(ctx context.Context, tx *store.Tx, env *mbxEnv, pm *p
 			return nil, nil
 		}
 		row.setRoles(env.roles(row.FolderIDs, row.Draft))
-		if row.Outgoing && !s.isOwnMail(ctx, tx, env, row, row.Headers) {
+		if row.Outgoing && !s.isOwnMail(ctx, tx, env, row, row.Headers, !existing.Outgoing) {
 			row.Outgoing = false
 			if existing.Outgoing {
 				// Stored as the user's own before this was checked: no warnings yet.
@@ -878,7 +914,7 @@ func (w *worker) upsertOne(ctx context.Context, tx *store.Tx, env *mbxEnv, pm *p
 	// New message.
 	row.TagIDs = tags
 	row.setRoles(env.roles(row.FolderIDs, row.Draft))
-	row.Outgoing = row.Outgoing && s.isOwnMail(ctx, tx, env, row, hdr)
+	row.Outgoing = row.Outgoing && s.isOwnMail(ctx, tx, env, row, hdr, false)
 	if w.watch && (!row.InInbox || received.Before(env.now.Add(-watchWindow))) {
 		// Watch mode keeps only recent inbox headers (DIRECT-MODE.md §7).
 		return nil, nil
@@ -910,6 +946,10 @@ func (w *worker) upsertOne(ctx context.Context, tx *store.Tx, env *mbxEnv, pm *p
 	}
 	if duplicate || known {
 		// Another copy (other mailbox/folder) was already counted.
+	} else if env.my[from.Email] && !row.Outgoing {
+		// The user's own address, not (yet) shown to be theirs: a note to self whose
+		// copy in Sent comes later, or forged mail. Neither makes a contact, a
+		// stranger for the Screener or a first message.
 	} else if !row.Outgoing && from.Email != "" {
 		prev, flags, err := s.bumpContactReceived(ctx, tx, w.userID, from, row.ReceivedAt)
 		if err != nil {
@@ -990,6 +1030,13 @@ func (w *worker) upsertOne(ctx context.Context, tx *store.Tx, env *mbxEnv, pm *p
 	}
 	res.threads = append([]string{tid}, merged...)
 	res.folders = row.FolderIDs
+	if row.Outgoing && row.InSent {
+		own, err := s.ownCopies(ctx, tx, row)
+		if err != nil {
+			return nil, err
+		}
+		res.threads = sortedUniq(append(res.threads, own...))
+	}
 	res.changed = true
 	res.needBody = true
 	res.newMail = isNewMail(row, env.now, received, date) && live && !known && !res.blocked

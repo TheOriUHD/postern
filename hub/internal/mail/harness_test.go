@@ -219,6 +219,7 @@ func newTestEnvWith(t testing.TB, opts mailapi.Options, accounts ...*fakeprovide
 	ck := &clock{t: time.Now().UTC().Truncate(time.Millisecond)}
 	s.now = ck.now
 	s.sched.now = ck.now
+	s.authServers = []string{"example.com"} // "mx.example.com" in the tests' Authentication-Results
 	s.checkTimeout = 5 * time.Second
 	auto := &fakeAuto{outcomes: map[string]mailapi.RuleOutcome{}}
 	s.auto, s.cmds = auto, auto

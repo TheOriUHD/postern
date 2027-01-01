@@ -307,6 +307,21 @@ public struct PlusStepUp: Error, LocalizedError, Sendable, Equatable {
         self.message = message
     }
 
+    /// The step-up request in an answer of the Hub, or nil.
+    init?(status: Int, body: Data) {
+        struct Answer: Decodable {
+            struct Inner: Decodable {
+                struct Details: Decodable { var password: Bool? }
+                var code: String
+                var message: String
+                var details: Details?
+            }
+            var error: Inner
+        }
+        guard status == 403, let e = try? JSONDecoder().decode(Answer.self, from: body).error, e.code == "reauth_required" else { return nil }
+        self.init(password: e.details?.password == true, message: e.message)
+    }
+
     /// The step-up request in `error`, or nil.
     public static func from(_ error: Error) -> PlusStepUp? {
         if let s = error as? PlusStepUp { return s }
@@ -331,20 +346,9 @@ extension APIClient {
     /// when the Hub wants the password or a 2FA code first.
     public func plusDeleteAccount(password: String? = nil, code: String? = nil) async throws -> PlusDeleteResult {
         struct Body: Encodable { var password: String?; var code: String? }
-        struct StepUpBody: Decodable {
-            struct Inner: Decodable {
-                struct Details: Decodable { var password: Bool? }
-                var code: String
-                var message: String
-                var details: Details?
-            }
-            var error: Inner
-        }
         let body = try APIJSON.encoder().encode(Body(password: password, code: code))
         let (data, http) = try await performRaw(request("POST", "/api/v1/plus/delete-account", body: body))
-        if http.statusCode == 403, let e = try? JSONDecoder().decode(StepUpBody.self, from: data), e.error.code == "reauth_required" {
-            throw PlusStepUp(password: e.error.details?.password == true, message: e.error.message)
-        }
+        if let step = PlusStepUp(status: http.statusCode, body: data) { throw step }
         try check(data, http)
         do {
             return try APIJSON.decoder().decode(PlusDeleteResult.self, from: data)
