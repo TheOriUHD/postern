@@ -907,6 +907,13 @@ func (w *worker) upsertOne(ctx context.Context, tx *store.Tx, env *mbxEnv, pm *p
 		if reconciled {
 			res.changed = res.changed || false
 		}
+		if row.Outgoing && row.InSent && !existing.InSent { // a draft that was sent
+			own, err := s.ownCopies(ctx, tx, row)
+			if err != nil {
+				return nil, err
+			}
+			res.threads = sortedUniq(append(res.threads, own...))
+		}
 		res.needBody = existing.BodyState != "available"
 		return res, nil
 	}
@@ -914,7 +921,7 @@ func (w *worker) upsertOne(ctx context.Context, tx *store.Tx, env *mbxEnv, pm *p
 	// New message.
 	row.TagIDs = tags
 	row.setRoles(env.roles(row.FolderIDs, row.Draft))
-	row.Outgoing = row.Outgoing && s.isOwnMail(ctx, tx, env, row, hdr, false)
+	row.Outgoing = row.Outgoing && s.isOwnMail(ctx, tx, env, row, hdr, s.wasForeign(ctx, tx, row))
 	if w.watch && (!row.InInbox || received.Before(env.now.Add(-watchWindow))) {
 		// Watch mode keeps only recent inbox headers (DIRECT-MODE.md §7).
 		return nil, nil

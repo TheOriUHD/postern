@@ -103,6 +103,9 @@ func TestSenderChecksOfAnotherServerDontCount(t *testing.T) {
 	r, _ := acct.Find("forged@x")
 	acct.MoveTo(r, "Archive")
 	e.sync(mbx.ID)
+	if m := e.msgByHeader(userA, "forged@x"); m == nil || m.Outgoing || m.InInbox {
+		t.Errorf("moved by another program: %+v", m)
+	}
 	// A server that checks, under whatever name: most mail carries it.
 	for i := 0; i < 4*authMin; i++ {
 		acct.Deliver("INBOX", msg("h"+itoa(i)+"@x", "Hi", addr("Ann", "ann@x.com"), now.Add(-time.Duration(i)*time.Second), authHeader("mx"+itoa(i%3)+".hoster.test; dmarc=none")))

@@ -16,8 +16,8 @@ import (
 // servers add theirs on top; one that adds none leaves what the sender wrote,
 // "dmarc=pass" and any server name included. So a pass counts only at the big
 // providers, which always add theirs under a known name, or when most of this
-// mailbox's mail carries the name: a sender can't arrange that. A failed check
-// needs no such trust: nobody forges one against themselves.
+// mailbox's mail carries the name, which takes more than a few forged mails. A
+// failed check needs no such trust: nobody forges one against themselves.
 
 const (
 	authHistory = 200 // newest received messages looked at
@@ -134,6 +134,20 @@ func (s *Service) verifiedSender(ctx context.Context, q querier, mbx *mailboxRow
 func (s *Service) verifiedSenderOf(ctx context.Context, m *msgRow, hdr map[string][]string, reg string) bool {
 	mbx, err := s.loadMailbox(ctx, s.d.Store.R, m.UserID, m.MailboxID)
 	return err == nil && s.verifiedSender(ctx, s.d.Store.R, mbx, hdr, reg)
+}
+
+// wasForeign reports whether the account had this message before as somebody
+// else's: another mail program moved it, and it comes back as a new one.
+// mail_known_ids keeps received mail only (notify.go).
+func (s *Service) wasForeign(ctx context.Context, q querier, row *msgRow) bool {
+	key := normMsgID(row.MessageIDHeader)
+	if key == "" {
+		return false
+	}
+	var x int
+	return q.QueryRowContext(ctx, `SELECT 1 FROM mail_messages WHERE user_id = ? AND message_id_header = ? AND outgoing = 0
+		UNION ALL SELECT 1 FROM mail_known_ids WHERE user_id = ? AND mark_key = ? LIMIT 1`,
+		row.UserID, row.MessageIDHeader, row.UserID, key).Scan(&x) == nil
 }
 
 // isOwnMail decides whether a message with one of the user's own addresses as
