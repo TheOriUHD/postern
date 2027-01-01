@@ -10,6 +10,9 @@ struct RuleEditorScreen: View {
     var quickStep = false
 
     @State private var d = RuleDraft()
+    /// What the editor opened with: anything else is an edit that Cancel or a swipe would lose.
+    @State private var opened = RuleDraft()
+    @State private var confirmDiscard = false
     @State private var started = false
     @State private var tried = false
     @State private var serverErrors: RuleDraft.FieldErrors = [:]
@@ -105,7 +108,13 @@ struct RuleEditorScreen: View {
         .navigationTitle(rule == nil ? (quickStep ? String(localized: "New Quick Step") : String(localized: "New Rule")) : rule!.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel") { if dirty { confirmDiscard = true } else { dismiss() } }
+                    .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                        Button("Discard Changes", role: .destructive) { dismiss() }
+                        Button("Keep Editing", role: .cancel) {}
+                    }
+            }
             ToolbarItem(placement: .confirmationAction) {
                 if saving { ProgressView() } else { Button("Save") { save() } }
             }
@@ -114,8 +123,12 @@ struct RuleEditorScreen: View {
             guard !started else { return }
             started = true
             if let rule { d = RuleDraft(rule: rule) } else if quickStep { d = .newQuickStep() }
+            opened = d
         }
+        .asksBeforeDiscarding(dirty) { dismiss() }
     }
+
+    private var dirty: Bool { started && d != opened }
 
     // MARK: When
 
@@ -180,7 +193,7 @@ struct RuleEditorScreen: View {
                 } label: {
                     HStack {
                         VStack(alignment: .leading) {
-                            Text(f.path).foregroundStyle(.primary)
+                            Text(f.shownPath).foregroundStyle(.primary)
                             if store.mailboxes.count > 1 { Text(store.mailbox(f.mailboxId)?.email ?? "").font(.caption).foregroundStyle(Ink.quiet) }
                         }
                         Spacer()
@@ -383,7 +396,7 @@ struct RuleEditorScreen: View {
         Picker("Folder", selection: Binding(get: { value }, set: { set($0) })) {
             Text("Pick a folder").tag("")
             ForEach(store.folders.filter { $0.role == .custom || $0.role == .archive }) { f in
-                Text(store.mailboxes.count > 1 ? "\(f.path) (\(store.mailbox(f.mailboxId)?.email ?? ""))" : f.path).tag(f.id)
+                Text(store.mailboxes.count > 1 ? "\(f.shownPath) (\(store.mailbox(f.mailboxId)?.email ?? ""))" : f.shownPath).tag(f.id)
             }
         }
     }

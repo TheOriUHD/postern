@@ -331,8 +331,9 @@ func TestCredentialUpsyncOnRotation(t *testing.T) {
 	}
 	waitFor(t, "upsync queued", 5*time.Second, func() bool { return e.PendingChanges() == 1 })
 	hub.SetDown(false)
-	waitFor(t, "upsync replayed", 10*time.Second, func() bool { return e.PendingChanges() == 0 && len(eh.seen()) == 1 })
-	w := eh.seen()[0]
+	waitFor(t, "upsync replayed", 10*time.Second, func() bool { return e.PendingChanges() == 0 && len(eh.seen()) >= 1 })
+	seen := eh.seen() // two when the engine's own sync refreshed again
+	w := seen[len(seen)-1]
 	var body map[string]any
 	_ = json.Unmarshal(w.Body, &body)
 	oauth, _ := body["oauth"].(map[string]any)

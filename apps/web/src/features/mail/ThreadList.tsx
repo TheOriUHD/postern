@@ -1,7 +1,7 @@
 import { dateBucket, listedIn, localeWeekStart, shallowEqual, threadSortKey, type ListState } from "@postern/core";
 import type { Counts, ID, ListColumn, ListOrder, ListSort, Mailbox, QuickFilter, ThreadListQuery } from "@postern/protocol";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { AlarmClock, Archive, ArrowDownUp, Check, CheckCheck, ChevronDown, CircleAlert, FolderInput, Inbox, ListChecks, ListFilter, Lock, Mail, MailOpen, Menu as MenuIcon, MoreHorizontal, RefreshCw, ScanLine, ShieldAlert, Square, SquarePen, Star, Tag as TagIcon, Trash2, X } from "lucide-react";
+import { AlarmClock, Archive, ArrowDownUp, AtSign, Check, CheckCheck, ChevronDown, CircleAlert, FolderInput, Inbox, ListChecks, ListFilter, Lock, Mail, MailOpen, Menu as MenuIcon, MoreHorizontal, RefreshCw, ScanLine, ShieldAlert, Square, SquarePen, Star, Tag as TagIcon, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { toast } from "sonner";
 import { useCollection, useConnection, useDateFormat, useHasCapability, useListIds, useListSelect, useMyEmails, useSettings, useShortcutKeys, useSingleton, useStableQuery } from "../../app/hooks";
@@ -16,12 +16,14 @@ import { formatCount, getLocale, N_, plural, t } from "../../lib/i18n";
 import { openCompose } from "../compose/store";
 import { useMarkAllRead, useThreadActions } from "./actions";
 import { EmptyView } from "./EmptyView";
+import { folderName } from "./folderModel";
 import { ColorSubmenu } from "./colorMenu";
 import { dueLabel, FLAG_COLOR_NAMES, FlagSubmenu } from "./flagMenu";
 import { ColumnHeader } from "./ColumnHeader";
-import { fitWidths, gridTemplate, isPhone, loadWidths, normalizeColumns, saveWidths, shownColumns, tableFits } from "./columns";
-import { anchoredScrollTop, buildItems, emptyKind, extendSelection, HEADER_HEIGHT, TABLE_HEAD_HEIGHT, TABLE_ROW_HEIGHT, TABLE_SECTION_HEIGHT, itemIndexOf, pinnedPrefix, revealTarget, rowHeight, rowPositions, rowRange, setSize, toggleSelection, viewTotal, withSearchSections, type ListItem, type ScrollAnchor } from "./listModel";
+import { behindSubject, fitWidths, gridTemplate, isPhone, loadWidths, normalizeColumns, saveWidths, shownColumns } from "./columns";
+import { keptSelection, anchoredScrollTop, buildItems, emptyKind, extendSelection, HEADER_HEIGHT, TABLE_HEAD_HEIGHT, TABLE_ROW_HEIGHT, TABLE_SECTION_HEIGHT, itemIndexOf, pinnedPrefix, revealTarget, rowHeight, rowPositions, rowRange, setSize, toggleSelection, viewTotal, withSearchSections, type ListItem, type ScrollAnchor } from "./listModel";
 import { openRow, openRowKey, rowSummary } from "./rows";
+import { useRowMenu } from "./RowMenu";
 import { inboxSplitsOf, SaveSearchButton } from "./SavedSearches";
 import { SearchBar } from "./SearchBar";
 import { SearchChips } from "./SearchChips";
@@ -32,7 +34,10 @@ import { ThreadRow, type RowContext } from "./ThreadRow";
 import { OutOfOfficeBanner } from "../settings/OutOfOffice";
 
 export function viewTitle(view: AnyView, folders: ReturnType<typeof useCollection<"folder">>, tags: ReturnType<typeof useCollection<"tag">>, q?: string): string {
-  if (view.startsWith("folder:")) return folders.get(view.slice(7))?.name ?? t("Folder");
+  if (view.startsWith("folder:")) {
+    const folder = folders.get(view.slice(7));
+    return folder ? folderName(folder) : t("Folder");
+  }
   if (view.startsWith("tag:")) return tags.get(view.slice(4))?.name ?? t("Tag");
   const names: Record<string, string> = {
     inbox: t("Inbox"),
@@ -42,7 +47,7 @@ export function viewTitle(view: AnyView, folders: ReturnType<typeof useCollectio
     screener: t("Screener"),
     sent: t("Sent"),
     all: t("All mail"),
-    archive: t("Archive"),
+    archive: t("Archive|folder"),
     spam: t("Spam"),
     trash: t("Trash"),
     drafts: t("Drafts"),
@@ -373,7 +378,8 @@ function MarkAllReadButton() {
   );
 }
 
-export function ThreadList() {
+/** `maxPreviewLines`: a list below a low message shows fewer preview lines, so five conversations fit. */
+export function ThreadList({ maxPreviewLines }: { maxPreviewLines?: number } = {}) {
   const mc = useMC();
   const route = useMailRoute();
   const settings = useSettings();
@@ -395,25 +401,44 @@ export function ThreadList() {
   const actions = useThreadActions();
   const parentRef = useRef<HTMLDivElement>(null);
   const compact = settings.density === "compact";
-  const previewLines = settings.previewLines ?? 2;
+  const previewLines = Math.min(settings.previewLines ?? 2, maxPreviewLines ?? 3);
   // The table: only when chosen, offered by the Hub and the list is wide enough for it.
   const listColumnsCap = useHasCapability("listColumns");
   const wantsTable = listColumnsCap && settings.listLayout === "columns";
   const paneRef = useRef<HTMLElement>(null);
+  /** Where the list was scrolled to while it could last be seen. */
+  const leftAt = useRef(0);
   const [listWidth, setListWidth] = useState(0);
   useLayoutEffect(() => {
     const el = paneRef.current;
-    if (!el || !wantsTable || typeof ResizeObserver === "undefined") return;
-    const measure = () => el.clientWidth && setListWidth(el.clientWidth);
+    if (!el || typeof ResizeObserver === "undefined") return;
+    // Behind an open message the list is hidden: it comes back where it was, whatever happened meanwhile.
+    let hidden = false;
+    const measure = () => {
+      if (!el.clientWidth) {
+        hidden = true;
+        return;
+      }
+      setListWidth(el.clientWidth);
+      if (hidden && parentRef.current && leftAt.current) parentRef.current.scrollTop = leftAt.current;
+      hidden = false;
+    };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [wantsTable]);
-  const table = wantsTable && tableFits(listWidth) && !isPhone();
+  }, []);
+  // A table at every width (columns leave it one by one); only phones have rows.
+  const table = wantsTable && listWidth > 0 && !isPhone();
   const setting = useMemo(() => normalizeColumns(settings.listColumns), [settings.listColumns]);
   const columnsKey = table ? shownColumns(setting, listWidth).join(",") : "";
   const columns = useMemo(() => (columnsKey ? (columnsKey.split(",") as ListColumn[]) : null), [columnsKey]);
+  const behindKey = table ? behindSubject(setting, listWidth).join(",") : "";
+  const behind = useMemo(() => (behindKey ? (behindKey.split(",") as ListColumn[]) : []), [behindKey]);
+  // A narrow list's title keeps its room: the account button shrinks to its sign, then check for
+  // mail and mark as read move into the select menu.
+  const narrowHead = listWidth > 0 && listWidth < 470;
+  const foldHead = listWidth > 0 && listWidth < 400;
   const [savedWidths, setSavedWidths] = useState(loadWidths);
   const widths = useMemo(() => (columns ? fitWidths(columns, savedWidths, listWidth) : {}), [columns, savedWidths, listWidth]);
   // What is on screen is kept along with the dragged column, so nothing else moves when it is let go.
@@ -445,7 +470,10 @@ export function ThreadList() {
 
   useEffect(() => {
     ui.set({ listIds: navIds });
-  }, [navIds]);
+    if (!meta.loaded) return;
+    const kept = keptSelection(ui.get().selection, topIds.length ? [...navIds, ...topIds] : navIds);
+    if (kept) ui.set({ selection: kept });
+  }, [navIds, topIds, meta.loaded]);
 
   // A short list needs no best-of above it: the top results would only repeat it.
   const top = useMemo(() => (meta.complete && ids.length <= TOP_MIN_LIST ? [] : topIds), [meta.complete, ids.length, topIds]);
@@ -500,7 +528,8 @@ export function ThreadList() {
     onChange: (v) => report(v.range),
   });
 
-  useEffect(() => {
+  // Before the paint: switching between rows and the table must not show one frame of wrong places.
+  useLayoutEffect(() => {
     virtualizer.measure();
   }, [rowH, headerH, virtualizer]);
 
@@ -515,7 +544,9 @@ export function ThreadList() {
   const anchorRef = useRef<ScrollAnchor | null>(null);
   const takeAnchor = useCallback(() => {
     const el = parentRef.current;
-    if (!el) return;
+    // Hidden, the scroller reads 0: that is not where the person is.
+    if (!el || !el.clientHeight) return;
+    leftAt.current = el.scrollTop;
     const list = itemsRef.current;
     let top = 0;
     for (const it of list) {
@@ -530,7 +561,7 @@ export function ThreadList() {
   }, [rowH, headerH]);
   useLayoutEffect(() => {
     const el = parentRef.current;
-    if (!el) return;
+    if (!el || !el.clientHeight) return;
     const next = anchoredScrollTop(anchorRef.current, el.scrollTop, items, rowH, headerH);
     if (next !== null) el.scrollTop = next;
     takeAnchor();
@@ -579,6 +610,7 @@ export function ThreadList() {
     }
     parentRef.current?.scrollTo({ top: 0 });
     anchorRef.current = null;
+    leftAt.current = 0;
     clearSelection();
     ui.set({ focusedId: null });
   }, [placeKey]);
@@ -636,6 +668,7 @@ export function ThreadList() {
       previewLines,
       showAvatars: settings.showAvatars !== false,
       columns,
+      behind,
       mailboxNames,
       bySize: query.sort === "size",
       inTrashOrSpam: route.view === "trash" || route.view === "spam",
@@ -645,7 +678,7 @@ export function ThreadList() {
       futureDate: fmt.future,
       prefetch: (id) => mc.prefetchThread(id),
     }),
-    [mailboxColors, tags, me, route.view, compact, terms, settings.swipeLeft, settings.swipeRight, settings.swipeLeftLong, settings.swipeRightLong, rows, previewLines, settings.showAvatars, query.sort, fmt, mc, columns, mailboxNames],
+    [mailboxColors, tags, me, route.view, compact, terms, settings.swipeLeft, settings.swipeRight, settings.swipeLeftLong, settings.swipeRightLong, rows, previewLines, settings.showAvatars, query.sort, fmt, mc, columns, behind, mailboxNames],
   );
 
   // ── refresh ──
@@ -685,7 +718,10 @@ export function ThreadList() {
   const feeding = filterMailbox ? [filterMailbox] : sortedMailboxes;
   const kind = emptyKind({ view: route.view, split: route.split, ready, mailboxes: feeding, filtered: !!filterMailbox });
 
-  const showSkeleton = !meta.loaded && !meta.error;
+  const loadingList = !meta.loaded && !meta.error;
+  // Only when it takes a while: a folder or tab seen for the first time answers within a moment,
+  // and a skeleton that shows for that long is a blink.
+  const showSkeleton = useDelayed(loadingList) && loadingList;
   // Zero-access, Hub restarted: no rows can load until the password unlocks the data.
   const lockedUi = ui.useStore((u) => u.locked);
   const locked = lockedUi || meta.error?.code === "locked";
@@ -723,6 +759,7 @@ export function ThreadList() {
       setSelectingAll(false);
     }
   };
+  const rowMenu = useRowMenu(parentRef);
   const activeDescendant = cursor && itemIndexOf(items, cursor) >= 0 ? `row-${cursor}` : undefined;
   // The row standing for the open conversation (in message lists: the message that opened it).
   const activeKey = messageMode ? openRowKey(mc.store, route.threadId, focusedId) : route.threadId;
@@ -744,7 +781,18 @@ export function ThreadList() {
         {(route.view === "trash" || route.view === "spam") && <DeleteForeverPrompt />}
         <OutOfOfficeBanner />
         {selection.size > 0 ? (
-          <BulkBar ids={[...selection]} view={route.view} loaded={ids} complete={meta.complete} />
+          <>
+            <BulkBar ids={[...selection]} view={route.view} loaded={ids} complete={meta.complete} />
+            {/* Ctrl/⌘ A takes what is loaded: the rest of the list is one click away. */}
+            {!meta.complete && ids.length > 0 && ids.every((id) => selection.has(id)) && (
+              <div className="select-rest" role="status">
+                <button type="button" className="link-btn" disabled={selectingAll} onClick={() => void selectAll()}>
+                  {selectingAll && <Spinner size={12} />}{" "}
+                  {typeof total === "number" && total > ids.length ? t("Select all {n} in {place}", { n: formatCount(total), place: title }) : t("Select all in {place}", { place: title })}
+                </button>
+              </div>
+            )}
+          </>
         ) : (
           <div className="list-title-row">
             <div className="list-heading">
@@ -755,14 +803,16 @@ export function ThreadList() {
                 </span>
               )}
             </div>
-            {route.view !== "search" && sortedMailboxes.length > 1 && <AccountMenu mailboxes={sortedMailboxes} active={route.mailbox} onPick={(id) => route.setFilter({ mailbox: id })} />}
+            {route.view !== "search" && sortedMailboxes.length > 1 && <AccountMenu compact={narrowHead} mailboxes={sortedMailboxes} active={route.mailbox} onPick={(id) => route.setFilter({ mailbox: id })} />}
             {route.view !== "search" && power && <FilterMenu filters={filters} />}
             {route.view !== "search" && power && <SortMenu />}
-            {ids.length > 0 && <MarkAllReadButton />}
+            {ids.length > 0 && !foldHead && <MarkAllReadButton />}
             {route.view === "search" && <SaveSearchButton query={route.q ?? ""} />}
-            <IconButton size="sm" className={cx("refresh-btn", spinning && "is-spinning")} label={spinning ? t("Checking for new mail…") : t("Check for new mail")} aria-busy={spinning} onClick={refresh}>
-              <RefreshCw />
-            </IconButton>
+            {!(foldHead && ids.length > 0) && (
+              <IconButton size="sm" className={cx("refresh-btn", spinning && "is-spinning")} label={spinning ? t("Checking for new mail…") : t("Check for new mail")} aria-busy={spinning} onClick={refresh}>
+                <RefreshCw />
+              </IconButton>
+            )}
             {ids.length > 0 && (
               <Menu>
                 <MenuTrigger asChild>
@@ -783,6 +833,7 @@ export function ThreadList() {
                   <MenuItem icon={<CheckCheck />} onSelect={() => void selectAll()}>
                     {meta.complete ? t("Select all {n}", { n: formatCount(ids.length) }) : t("Select all")}
                   </MenuItem>
+                  {foldHead && <FoldedHeadItems onRefresh={refresh} />}
                 </MenuContent>
               </Menu>
             )}
@@ -819,8 +870,9 @@ export function ThreadList() {
         tabIndex={0}
         aria-label={title}
         aria-multiselectable="true"
-        aria-busy={showSkeleton}
+        aria-busy={loadingList}
         aria-activedescendant={activeDescendant}
+        onContextMenu={rowMenu.onContextMenu}
         onFocus={(e) => {
           // Reached with Tab: put the cursor on a row so J / K / Enter have something to work on.
           if (e.target !== e.currentTarget || ui.get().focusedId || !e.currentTarget.matches(":focus-visible")) return;
@@ -900,6 +952,7 @@ export function ThreadList() {
           </div>
         )}
       </div>
+      {rowMenu.menu}
     </section>
   );
 }
@@ -1016,15 +1069,15 @@ const QUICK_FILTERS: Array<{ value: QuickFilter; label: string }> = [
 ];
 
 /** Which account the list shows: a button of its own, named, where it is looked for. */
-function AccountMenu({ mailboxes, active, onPick }: { mailboxes: Mailbox[]; active?: ID; onPick: (id: ID | null) => void }) {
+function AccountMenu({ mailboxes, active, compact, onPick }: { mailboxes: Mailbox[]; active?: ID; compact?: boolean; onPick: (id: ID | null) => void }) {
   const current = mailboxes.find((m) => m.id === active);
   const names = spectrumNames(mailboxes);
   return (
     <Menu>
       <MenuTrigger asChild>
-        <button type="button" className={cx("account-menu-btn", current && "is-on")} aria-label={t("Account: {name}", { name: current ? current.email : t("All accounts") })}>
+        <button type="button" className={cx("account-menu-btn", current && "is-on")} aria-label={t("Account: {name}", { name: current ? current.email : t("All accounts") })} title={compact ? (current?.email ?? t("All accounts")) : undefined}>
           {current && <span className="dot" style={{ "--dot": current.color } as React.CSSProperties} />}
-          <span className="account-menu-label">{current ? (names.get(current.id) ?? current.email) : t("All accounts")}</span>
+          {compact ? !current && <AtSign aria-hidden className="account-menu-icon" /> : <span className="account-menu-label">{current ? (names.get(current.id) ?? current.email) : t("All accounts")}</span>}
           <ChevronDown aria-hidden />
         </button>
       </MenuTrigger>
@@ -1040,6 +1093,24 @@ function AccountMenu({ mailboxes, active, onPick }: { mailboxes: Mailbox[]; acti
         ))}
       </MenuContent>
     </Menu>
+  );
+}
+
+/** In a narrow list: what left the header's row, as menu items. */
+function FoldedHeadItems({ onRefresh }: { onRefresh: () => void }) {
+  const markAll = useMarkAllRead();
+  return (
+    <>
+      <MenuSep />
+      {markAll && (
+        <MenuItem icon={<MailOpen />} onSelect={markAll}>
+          {t("Mark all as read")}
+        </MenuItem>
+      )}
+      <MenuItem icon={<RefreshCw />} onSelect={onRefresh}>
+        {t("Check for new mail")}
+      </MenuItem>
+    </>
   );
 }
 

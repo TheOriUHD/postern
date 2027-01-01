@@ -275,7 +275,7 @@
     <value>Prüfe die Servereinstellungen unten und versuche es noch einmal.</value>
   </data>
   <data name="AddMailbox_ProviderErrorTitle" xml:space="preserve">
-    <value>Der Mailserver antwortet nicht</value>
+    <value>Keine Verbindung zum Mailserver</value>
   </data>
   <data name="AddMailbox_Recommended" xml:space="preserve">
     <value>Empfohlen</value>
@@ -1726,6 +1726,42 @@
   <data name="Compose_Saved" xml:space="preserve">
     <value>Gespeichert</value>
   </data>
+  <data name="Compose_AlreadySent" xml:space="preserve">
+    <value>Diese Nachricht wurde schon gesendet.</value>
+  </data>
+  <data name="Compose_BeingSent" xml:space="preserve">
+    <value>Diese Nachricht wird gesendet.</value>
+  </data>
+  <data name="Compose_ScheduledToSend" xml:space="preserve">
+    <value>Diese Nachricht ist zum Senden geplant.</value>
+  </data>
+  <data name="Compose_EarlierSent" xml:space="preserve">
+    <value>Eine frühere Version dieser Nachricht wurde schon gesendet. Deine letzten Änderungen sind darin nicht enthalten.</value>
+  </data>
+  <data name="Compose_EarlierScheduled" xml:space="preserve">
+    <value>Eine frühere Version dieser Nachricht ist zum Senden geplant. Deine letzten Änderungen sind darin nicht enthalten.</value>
+  </data>
+  <data name="Compose_EarlierSending" xml:space="preserve">
+    <value>Eine frühere Version dieser Nachricht wird bereits gesendet. Deine letzten Änderungen sind darin nicht enthalten.</value>
+  </data>
+  <data name="Compose_SavingAfterUploads" xml:space="preserve">
+    <value>Wird gespeichert, sobald die Dateien hochgeladen sind…</value>
+  </data>
+  <data name="MailSpecial_NotSentYet" xml:space="preserve">
+    <value>Noch nicht gesendet: {0} Nächster Versuch {1}.</value>
+  </data>
+  <data name="MailSpecial_SendAgainTitle" xml:space="preserve">
+    <value>Noch einmal senden?</value>
+  </data>
+  <data name="MailSpecial_SendAgainBody" xml:space="preserve">
+    <value>Sie ist vielleicht schon angekommen. Noch einmal senden?</value>
+  </data>
+  <data name="MailSpecial_SendAgain" xml:space="preserve">
+    <value>Erneut senden</value>
+  </data>
+  <data name="Compose_SendAgainQuestion" xml:space="preserve">
+    <value>Sie ist vielleicht schon angekommen. Noch einmal senden?</value>
+  </data>
   <data name="Compose_SavedToDrafts" xml:space="preserve">
     <value>In Entwürfen gespeichert</value>
   </data>
@@ -2056,6 +2092,15 @@
   <data name="Doc_MissingBody" xml:space="preserve">
     <value>Der Text dieser E-Mail ist auf diesem Computer nicht verfügbar.</value>
   </data>
+  <data name="Doc_UnknownSender" xml:space="preserve">
+    <value>Unbekannter Absender</value>
+  </data>
+  <data name="Doc_EncryptedSmime" xml:space="preserve">
+    <value>Diese Nachricht ist verschlüsselt und Postern kann sie nicht öffnen. Öffne sie mit einem E-Mail-Programm, das dein Zertifikat hat, etwa Apple Mail oder Outlook.</value>
+  </data>
+  <data name="Doc_EncryptedPgp" xml:space="preserve">
+    <value>Diese Nachricht ist verschlüsselt und Postern kann sie nicht öffnen. Öffne sie mit einem Programm, das deinen PGP-Schlüssel hat, etwa Thunderbird.</value>
+  </data>
   <data name="Doc_NoSubject" xml:space="preserve">
     <value>(kein Betreff)</value>
   </data>
@@ -2098,7 +2143,7 @@
     <value>Importieren</value>
   </data>
   <data name="ImportExport_ImportDescription" xml:space="preserve">
-    <value>Postern legt die Nachrichten im gewählten Ordner bei deinem Mail-Anbieter ab. Thunderbird und Apple Mail exportieren .mbox-Dateien, die meisten Apps speichern einzelne Nachrichten als .eml.</value>
+    <value>Postern legt die Nachrichten im gewählten Ordner bei deinem Mail-Anbieter ab. Thunderbird und Apple Mail exportieren .mbox-Dateien, die meisten Apps speichern einzelne Nachrichten als .eml. „Postfach exportieren“ in Apple Mail speichert einen Ordner, der auf .mbox endet: Öffne ihn und wähle die Datei mbox darin. Outlook für Windows speichert E-Mails als .pst-Datei, die Postern nicht lesen kann. Importiere sie zuerst in Thunderbird und speichere die Ordner dann als .mbox.</value>
   </data>
   <data name="ImportExport_IntoFolder" xml:space="preserve">
     <value>In Ordner</value>
@@ -2148,7 +2193,7 @@
   <data name="ImportExport_Processing" xml:space="preserve">
     <value>Wird importiert: {0:N0} von {1:N0} Nachrichten</value>
   </data>
-  <data name="ImportExport_ProcessingCount" xml:space="preserve">
+  <data name="ImportExport_ProcessingCount_Other" xml:space="preserve">
     <value>Wird importiert: bisher {0:N0} Nachrichten</value>
   </data>
   <data name="ImportExport_Done_One" xml:space="preserve">
@@ -2176,7 +2221,7 @@
     <value>Dein Hub kann noch keine Mails importieren. Aktualisiere ihn auf die neueste Version.</value>
   </data>
   <data name="ImportExport_NoPst" xml:space="preserve">
-    <value>Dein Hub kann keine .pst-Dateien lesen. Exportiere die Mails aus Outlook zuerst als .mbox oder .eml.</value>
+    <value>Outlook für Windows speichert E-Mails als .pst-Datei, die Postern nicht lesen kann. Importiere sie zuerst in Thunderbird und speichere die Ordner dann als .mbox.</value>
   </data>
   <data name="ImportExport_NoMailboxes" xml:space="preserve">
     <value>Füge zuerst ein Postfach hinzu, um Mails zu importieren oder zu exportieren.</value>
@@ -2727,7 +2772,7 @@
     <value>Dein Hub hat geantwortet, aber nicht mit einer Anmeldung.</value>
   </data>
   <data name="HubApi_NotAHub" xml:space="preserve">
-    <value>Diese Adresse antwortet, ist aber kein Postern-Hub.</value>
+    <value>Geprüft: {0}. Die Adresse eines Hubs sieht zum Beispiel so aus: mail.example.com.</value>
   </data>
   <data name="HubApi_Redirect" xml:space="preserve">
     <value>Die Adresse deines Hubs leitet woandershin weiter. Gib die Adresse ein, die du im Browser verwendest.</value>
@@ -2880,7 +2925,7 @@
     <value>Signatur gespeichert</value>
   </data>
   <data name="Identities_Title" xml:space="preserve">
-    <value>Absender und Signaturen</value>
+    <value>Identitäten</value>
   </data>
   <data name="Identities_WasAdded" xml:space="preserve">
     <value>{0} wurde hinzugefügt.</value>
@@ -3710,7 +3755,7 @@
   <data name="MailBulk_More" xml:space="preserve">
     <value>Mehr</value>
   </data>
-  <data name="MailBulk_ReaderSelected" xml:space="preserve">
+  <data name="MailBulk_ReaderSelected_Other" xml:space="preserve">
     <value>{0} Unterhaltungen ausgewählt</value>
   </data>
   <data name="MailBulk_SelectAll" xml:space="preserve">
@@ -5126,7 +5171,7 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
     <value>Dein Hub antwortet nicht</value>
   </data>
   <data name="Onboarding_NotAHub" xml:space="preserve">
-    <value>Das ist kein Postern Hub</value>
+    <value>Unter dieser Adresse gibt es keinen Postern Hub</value>
   </data>
   <data name="Onboarding_NotSetUpDetail" xml:space="preserve">
     <value>Öffne ihn im Browser, um das erste Konto zu erstellen, und komm dann zurück.</value>
@@ -6862,7 +6907,7 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="RuleTest_NoMatch" xml:space="preserve">
     <value>Kein Treffer</value>
   </data>
-  <data name="RuleTest_OfLast" xml:space="preserve">
+  <data name="RuleTest_OfLast_Other" xml:space="preserve">
     <value>von deinen letzten {0} E-Mails passen. Nichts wurde geändert.</value>
   </data>
   <data name="RuleTest_OnlyMatches" xml:space="preserve">
@@ -7463,7 +7508,7 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
     <value>Handy Telefon Computer Sitzungen verbinden</value>
   </data>
   <data name="SettingsNav_Identities" xml:space="preserve">
-    <value>Absender und Signaturen</value>
+    <value>Identitäten</value>
   </data>
   <data name="SettingsNav_Identities_Keywords" xml:space="preserve">
     <value>Alias Absenderadresse Signatur Antwortadresse</value>
@@ -10216,6 +10261,9 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   <data name="MailRisk_ThisIsSafe.Content" xml:space="preserve">
     <value>Das ist sicher</value>
   </data>
+  <data name="MailRisk_Why.Content" xml:space="preserve">
+    <value>Warum?</value>
+  </data>
   <data name="MailRisk_MarkedSafe" xml:space="preserve">
     <value>Als sicher markiert</value>
   </data>
@@ -10233,6 +10281,30 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   </data>
   <data name="MailAi_CheckFailed" xml:space="preserve">
     <value>Die KI-Prüfung hat nicht geklappt. {0}</value>
+  </data>
+  <data name="FolderName_Inbox" xml:space="preserve">
+    <value>Posteingang</value>
+  </data>
+  <data name="FolderName_Sent" xml:space="preserve">
+    <value>Gesendet</value>
+  </data>
+  <data name="FolderName_Drafts" xml:space="preserve">
+    <value>Entwürfe</value>
+  </data>
+  <data name="FolderName_Archive" xml:space="preserve">
+    <value>Archiv</value>
+  </data>
+  <data name="FolderName_Trash" xml:space="preserve">
+    <value>Papierkorb</value>
+  </data>
+  <data name="FolderName_Spam" xml:space="preserve">
+    <value>Spam</value>
+  </data>
+  <data name="FolderName_All" xml:space="preserve">
+    <value>Alle E-Mails</value>
+  </data>
+  <data name="Column_Unread" xml:space="preserve">
+    <value>Ungelesen</value>
   </data>
   <data name="Column_Flag" xml:space="preserve">
     <value>Markierung</value>
@@ -10341,5 +10413,188 @@ Klicken für die Vorschau · Rechtsklick zum Speichern · in einen Ordner ziehen
   </data>
   <data name="ComposePlace_Desc" xml:space="preserve">
     <value>Du kannst jede Nachricht beim Schreiben in ein eigenes Fenster verschieben.</value>
+  </data>
+  <data name="Err_HubNotAnswering" xml:space="preserve">
+    <value>Dein Hub antwortet nicht. Versuche es gleich noch einmal.</value>
+  </data>
+  <data name="Notif_TurnedOff" xml:space="preserve">
+    <value>Benachrichtigungen sind für Postern in den Windows-Einstellungen ausgeschaltet.</value>
+  </data>
+  <data name="Notif_OpenWindowsSettings" xml:space="preserve">
+    <value>Windows-Einstellungen öffnen</value>
+  </data>
+  <data name="MailBulk_ReaderSelected_One" xml:space="preserve">
+    <value>{0} Unterhaltung ausgewählt</value>
+  </data>
+  <data name="RuleTest_OfLast_One" xml:space="preserve">
+    <value>deiner letzten {0} Nachricht passt. Es wurde nichts geändert.</value>
+  </data>
+  <data name="ImportExport_ProcessingCount_One" xml:space="preserve">
+    <value>Wird importiert: bisher {0:N0} Nachricht</value>
+  </data>
+  <data name="ImportExport_Interrupted" xml:space="preserve">
+    <value>Der Import wurde abgebrochen, weil dein Hub neu gestartet ist. Die bisher importierten Nachrichten bleiben im Ordner: Sieh dort nach, bevor du noch einmal importierst.</value>
+  </data>
+  <data name="Err_HubTooOld" xml:space="preserve">
+    <value>Dein Hub kann das noch nicht. Aktualisiere ihn auf die neueste Version.</value>
+  </data>
+  <data name="SettingsNav_Signatures" xml:space="preserve">
+    <value>Signaturen</value>
+  </data>
+  <data name="SettingsNav_Signatures_Keywords" xml:space="preserve">
+    <value>unterschrift signatur handschriftlich firma grußformel</value>
+  </data>
+  <data name="Signatures_Title" xml:space="preserve">
+    <value>Signaturen</value>
+  </data>
+  <data name="Signatures_Description" xml:space="preserve">
+    <value>Schreib eine Signatur einmal und wähle, welche deiner Adressen sie verwenden.</value>
+  </data>
+  <data name="Signatures_OldHub" xml:space="preserve">
+    <value>Aktualisiere deinen Hub, um alle Signaturen in einer Liste zu führen. Bis dahin hat jede Adresse ihre eigenen unter Identitäten.</value>
+  </data>
+  <data name="Signatures_LoadWhat" xml:space="preserve">
+    <value>deine Signaturen</value>
+  </data>
+  <data name="Signatures_Draw" xml:space="preserve">
+    <value>Zeichnen</value>
+  </data>
+  <data name="Signatures_New" xml:space="preserve">
+    <value>Neue Signatur</value>
+  </data>
+  <data name="Signatures_NewEllipsis" xml:space="preserve">
+    <value>Neue Signatur …</value>
+  </data>
+  <data name="Signatures_None" xml:space="preserve">
+    <value>Noch keine Signaturen. Erstelle die erste und wähle, welche Adressen sie verwenden.</value>
+  </data>
+  <data name="Signatures_Create" xml:space="preserve">
+    <value>Signatur erstellen</value>
+  </data>
+  <data name="Signatures_Closing" xml:space="preserve">
+    <value>Name und Grußformel</value>
+  </data>
+  <data name="Signatures_Company" xml:space="preserve">
+    <value>Firma</value>
+  </data>
+  <data name="Signatures_Handwritten" xml:space="preserve">
+    <value>Handschriftlich</value>
+  </data>
+  <data name="Signatures_Empty" xml:space="preserve">
+    <value>Leer</value>
+  </data>
+  <data name="Signatures_YourName" xml:space="preserve">
+    <value>Dein Name</value>
+  </data>
+  <data name="Signatures_Regards" xml:space="preserve">
+    <value>Viele Grüße</value>
+  </data>
+  <data name="Signatures_Role" xml:space="preserve">
+    <value>Deine Funktion</value>
+  </data>
+  <data name="Signatures_CompanyName" xml:space="preserve">
+    <value>Firmenname</value>
+  </data>
+  <data name="Signatures_Phone" xml:space="preserve">
+    <value>Telefonnummer</value>
+  </data>
+  <data name="Signatures_Website" xml:space="preserve">
+    <value>www.beispiel.de</value>
+  </data>
+  <data name="Signatures_Legal" xml:space="preserve">
+    <value>Pflichtangaben: Sitz, Registernummer, Geschäftsführung</value>
+  </data>
+  <data name="Signatures_Edit" xml:space="preserve">
+    <value>Bearbeiten</value>
+  </data>
+  <data name="Signatures_EditTitle" xml:space="preserve">
+    <value>Signatur bearbeiten</value>
+  </data>
+  <data name="Signatures_MoreFor" xml:space="preserve">
+    <value>Mehr für {0}</value>
+  </data>
+  <data name="Signatures_Rename" xml:space="preserve">
+    <value>Umbenennen …</value>
+  </data>
+  <data name="Signatures_RenameTitle" xml:space="preserve">
+    <value>Signatur umbenennen</value>
+  </data>
+  <data name="Signatures_RenameButton" xml:space="preserve">
+    <value>Umbenennen</value>
+  </data>
+  <data name="Signatures_Duplicate" xml:space="preserve">
+    <value>Duplizieren</value>
+  </data>
+  <data name="Signatures_CopyName" xml:space="preserve">
+    <value>{0} Kopie</value>
+  </data>
+  <data name="Signatures_Delete" xml:space="preserve">
+    <value>Löschen …</value>
+  </data>
+  <data name="Signatures_DeleteTitle" xml:space="preserve">
+    <value>Signatur „{0}“ löschen?</value>
+  </data>
+  <data name="Signatures_DeleteButton" xml:space="preserve">
+    <value>Signatur löschen</value>
+  </data>
+  <data name="Signatures_DeleteUnused" xml:space="preserve">
+    <value>Keine Adresse verwendet sie.</value>
+  </data>
+  <data name="Signatures_DeleteOne" xml:space="preserve">
+    <value>{0} verwendet sie und hat dort dann keine Signatur mehr.</value>
+  </data>
+  <data name="Signatures_DeleteMany" xml:space="preserve">
+    <value>Diese Adressen verwenden sie und haben dort dann keine Signatur mehr: {0}</value>
+  </data>
+  <data name="Signatures_WasDeleted" xml:space="preserve">
+    <value>Die Signatur „{0}“ wurde gelöscht.</value>
+  </data>
+  <data name="Signatures_Undo" xml:space="preserve">
+    <value>Rückgängig</value>
+  </data>
+  <data name="Signatures_UsedNew" xml:space="preserve">
+    <value>{0} (neue E-Mails)</value>
+  </data>
+  <data name="Signatures_UsedReply" xml:space="preserve">
+    <value>{0} (Antworten und Weiterleitungen)</value>
+  </data>
+  <data name="Signatures_NotUsed" xml:space="preserve">
+    <value>Von keiner Adresse verwendet</value>
+  </data>
+  <data name="Signatures_Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Signatures_Shared" xml:space="preserve">
+    <value>Änderungen gelten überall, wo diese Signatur verwendet wird.</value>
+  </data>
+  <data name="Signatures_UsedBy" xml:space="preserve">
+    <value>Verwendet von</value>
+  </data>
+  <data name="Signatures_UseForAll" xml:space="preserve">
+    <value>Für alle Adressen verwenden</value>
+  </data>
+  <data name="Signatures_NewMail" xml:space="preserve">
+    <value>Neue E-Mails</value>
+  </data>
+  <data name="Signatures_Replies" xml:space="preserve">
+    <value>Antworten und Weiterleitungen</value>
+  </data>
+  <data name="Signatures_Save" xml:space="preserve">
+    <value>Speichern</value>
+  </data>
+  <data name="Signatures_DiscardTitle" xml:space="preserve">
+    <value>Änderungen verwerfen?</value>
+  </data>
+  <data name="Signatures_DiscardBody" xml:space="preserve">
+    <value>Die Signatur bleibt, wie sie war.</value>
+  </data>
+  <data name="Signatures_Discard" xml:space="preserve">
+    <value>Änderungen verwerfen</value>
+  </data>
+  <data name="Identities_DescriptionLibrary" xml:space="preserve">
+    <value>Die Adressen, von denen du sendest, jede mit eigenem Namen. Eine Antwort geht von der Adresse aus, an die die Nachricht ging.</value>
+  </data>
+  <data name="Identities_DeleteBodyLibrary" xml:space="preserve">
+    <value>Von dieser Adresse kannst du nicht mehr senden. Deine Signaturen bleiben, ebenso bereits gesendete E-Mails.</value>
   </data>
 </root>

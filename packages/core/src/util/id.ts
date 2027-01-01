@@ -58,6 +58,7 @@ export function ulid(now: number = Date.now()): string {
  */
 export const ID_PREFIX = {
   identity: "idn",
+  signature: "sig",
   space: "spc",
   tag: "tag",
   rule: "rul",

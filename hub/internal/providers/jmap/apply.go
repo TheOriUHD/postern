@@ -33,7 +33,9 @@ func mapSetError(e *setError) error {
 	switch e.Type {
 	case "rateLimit":
 		return &provider.RateLimitError{RetryAfter: time.Minute, Err: e}
-	case "serverFail", "serverUnavailable":
+	case "serverFail":
+		return &provider.RefusedError{Err: fmt.Errorf("jmap: temporary failure: %w", e)}
+	case "serverUnavailable":
 		return fmt.Errorf("jmap: temporary failure: %w", e)
 	default: // notFound, forbidden, invalidProperties, overQuota, tooLarge, ...
 		return &provider.PermanentError{Err: e}

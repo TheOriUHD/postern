@@ -36,7 +36,7 @@ type ctlRoute struct {
 
 // collection paths → entity.
 var collections = map[string]string{
-	"identities": "identity", "spaces": "space", "tags": "tag", "splits": "split",
+	"identities": "identity", "signatures": entSignature, "spaces": "space", "tags": "tag", "splits": "split",
 	"rules": entRule, "templates": entTemplate, "drafts": entDraft,
 }
 
@@ -51,7 +51,9 @@ type ctlEntity struct {
 
 var ctlEntities = map[string]ctlEntity{
 	"identity": {prefix: ids.Identity, listKey: "identities", mail: true, required: []string{"mailboxId", "email"},
-		keys: []string{"mailboxId", "email", "name", "signatureHtml", "replyTo", "isDefault", "sortOrder", "composeFont", "composeFontSize"}},
+		keys: []string{"mailboxId", "email", "name", "signatureHtml", "replyTo", "isDefault", "sortOrder", "composeFont", "composeFontSize",
+			"signatures", "signatureNewId", "signatureReplyId", "signaturePlacement"}},
+	entSignature: {prefix: "sig", listKey: "signatures", mail: true, required: []string{"name"}, keys: []string{"name", "html", "sortOrder"}},
 	"space": {prefix: ids.Space, listKey: "spaces", mail: true, required: []string{"name"},
 		keys: []string{"name", "color", "icon", "mailboxIds", "sortOrder"}},
 	"tag":   {prefix: ids.Tag, listKey: "tags", mail: true, required: []string{"name"}, keys: []string{"name", "color", "sortOrder"}},
@@ -521,6 +523,10 @@ func (e *Engine) newEntity(ctx context.Context, p *core.Principal, entity string
 		set("color", "")
 		set("mailboxIds", []string{})
 		set("sortOrder", n)
+	case entSignature:
+		set("html", "")
+		set("sortOrder", n)
+		set("updatedAt", store.FormatTime(e.clock()))
 	case "identity":
 		set("name", "")
 		set("signatureHtml", "")

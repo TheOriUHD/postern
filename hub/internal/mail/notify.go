@@ -77,7 +77,7 @@ func isNewMail(m *msgRow, now, received, date time.Time) bool {
 // knownMessage reports that the account (mailbox mailboxID, address account)
 // already had a message with this Message-ID (see the rule above). Messages
 // without one are never known.
-func (s *Service) knownMessage(ctx context.Context, q querier, userID, mailboxID, account, msgIDHeader string) (bool, error) {
+func (s *Service) knownMessage(ctx context.Context, q querier, userID, mailboxID, account, msgIDHeader, from, subject string) (bool, error) {
 	key := normMsgID(msgIDHeader)
 	if key == "" {
 		return false, nil
@@ -87,7 +87,10 @@ func (s *Service) knownMessage(ctx context.Context, q querier, userID, mailboxID
 		q    string
 		args []any
 	}{
-		{`SELECT 1 FROM mail_messages WHERE user_id = ? AND mark_key = ? AND mailbox_id = ? LIMIT 1`, []any{userID, key, mailboxID}},
+		// The row of this mail (a reused Message-ID is another mail); an own
+		// copy counts however a list sends it back.
+		{`SELECT 1 FROM mail_messages WHERE user_id = ? AND mark_key = ? AND mailbox_id = ?
+			AND (outgoing = 1 OR (from_email = ? AND subject = ?)) LIMIT 1`, []any{userID, key, mailboxID, from, subject}},
 		{`SELECT 1 FROM mail_known_ids WHERE user_id = ? AND mark_key = ? AND account = ? AND at >= ? LIMIT 1`, []any{userID, key, lower(account), cutoff}},
 		{`SELECT 1 FROM mail_marks WHERE user_id = ? AND message_id_header = ?`, []any{userID, key}},
 		{`SELECT 1 FROM mail_sent_log WHERE user_id = ? AND lower(message_id_header) = ? LIMIT 1`, []any{userID, key}},
@@ -513,6 +516,7 @@ func (s *Service) notifyNewMail(ctx context.Context, userID string, msgIDs []str
 	mbxNotify, mbxEmail := map[string]string{}, map[string]string{}
 	now := s.nowUTC()
 	notified := map[string]bool{}
+	keys := copyKeys(msgs)
 	var out []*msgRow
 	for _, m := range msgs {
 		if _, ok := mbxNotify[m.MailboxID]; !ok {
@@ -520,24 +524,38 @@ func (s *Service) notifyNewMail(ctx context.Context, userID string, msgIDs []str
 				mbxNotify[m.MailboxID], mbxEmail[m.MailboxID] = mb.Notify, mb.Email
 			}
 		}
-		dk := dedupeKey(m)
+		dk := keys[m.ID]
 		if notified[dk] {
 			continue // same message delivered to two mailboxes
 		}
+		// Another mail that reuses this Message-ID is news of its own.
+		reused := false
 		if m.MessageIDHeader != "" {
-			var x int
-			// Only an earlier copy in an inbox counts: the copy in the
-			// sender's own Sent folder announced nothing.
-			if err := q.QueryRowContext(ctx, `SELECT 1 FROM mail_messages WHERE user_id = ? AND message_id_header = ? AND n < ? AND in_inbox = 1 LIMIT 1`,
-				userID, m.MessageIDHeader, m.N).Scan(&x); err == nil {
-				continue // an earlier copy was already announced
+			earlier, err := s.loadMessagesLite(ctx, q, `m.user_id = ? AND m.message_id_header = ? AND m.n < ? LIMIT 20`,
+				userID, m.MessageIDHeader, m.N)
+			if err != nil {
+				return
+			}
+			announced := false
+			for _, e := range earlier {
+				switch {
+				case !sameMail(e, m):
+					reused = true
+				case e.InInbox:
+					// Only an earlier copy in an inbox counts: the copy in
+					// the sender's own Sent folder announced nothing.
+					announced = true
+				}
+			}
+			if announced {
+				continue
 			}
 		}
 		x := s.notifyExtras(ctx, q, userID, m, threads[m.ThreadID])
 		if !notifyDecisionFull(m, threads[m.ThreadID], mbxNotify[m.MailboxID], prefs, contacts[m.FromEmail], outcomes[m.ID], now, x) {
 			continue
 		}
-		if s.notifiedBefore(ctx, q, userID, m.MessageIDHeader) {
+		if !reused && s.notifiedBefore(ctx, q, userID, m.MessageIDHeader) {
 			continue // by an earlier step, before a restart, or a copy removed since
 		}
 		notified[dk] = true

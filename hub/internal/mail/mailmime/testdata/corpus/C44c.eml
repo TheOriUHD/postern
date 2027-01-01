@@ -1,0 +1,32 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C44c delivered receipt headers only
+Date: Tue, 22 Dec 2026 09:05:00 +0100
+Message-ID: <c44c@corpus.example>
+MIME-Version: 1.0
+Content-Type: multipart/report; boundary="=_report_39210709"; report-type=delivery-status
+
+--=_report_39210709
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Delivery succeeded.
+--=_report_39210709
+Content-Type: message/delivery-status
+
+Reporting-MTA: dns; mx.example.com
+
+Final-Recipient: rfc822; nobody@example.org
+Action: delivered
+Status: 5.1.1
+Diagnostic-Code: smtp; 550 5.1.1 User unknown
+
+--=_report_39210709
+Content-Type: text/rfc822-headers
+
+From: you@work.test
+To: nobody@example.org
+Subject: original subject
+Date: Mon, 21 Dec 2026 10:00:00 +0100
+
+--=_report_39210709--

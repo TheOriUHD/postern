@@ -179,6 +179,10 @@ settings** yourself. The connection itself may go to a LAN address.
   | Spam | Spam, Junk, Junk E-mail, Bulk Mail, Spamverdacht, Unerwünscht, Courrier indésirable |
   | Archive | Archive, Archives, Archiv, Archivo, Archivio, Archief |
 
+  Junk-E-Mail, Gelöschte Elemente and the other names Outlook, Apple Mail and Thunderbird use are
+  known too. Of two folders that fit (say `Sent` and `Sent Items`), the Hub takes one near the
+  top that holds mail, else the more usual name, and never creates another one.
+
   Archive moves mail to the archive folder and creates `Archive` if there is none.
 - **New mail.** The Hub keeps a second connection in IMAP IDLE on the inbox, renewed every 25
   minutes, and syncs as soon as the server reports a change. All folders are checked every 2

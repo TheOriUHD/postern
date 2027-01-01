@@ -1,4 +1,4 @@
-import { ApiError, isHubUnreachableError } from "@postern/core";
+import { ApiError, isHubUnreachableError, isMissingRoute, isScriptError, readableMessage, sentence, shownMessage } from "@postern/core";
 import { currentLanguage, t } from "./i18n";
 
 /**
@@ -32,22 +32,26 @@ export function errorText(e: unknown, fallback?: string): string {
         break;
     }
     if (e.status === 429) return t("Too many tries. Wait a minute, then try again.");
+    if (isMissingRoute(e)) return t("Your Hub can't do this yet. Update it to the latest version.");
+    if (e.userText) return sentence(e.message);
+    // A proxy's error page instead of the Hub's answer: the Hub is away or restarting.
+    if (e.code === "internal" && (e.status === 502 || e.status === 503 || e.status === 504 || (e.status >= 520 && e.status <= 530))) return t("Your Hub isn't answering. Try again in a moment.");
     if (e.status >= 500 || e.code === "internal") return t("Something went wrong on your Hub. Try again in a moment.");
-    return serverSentence(e.message) ?? generic;
+    return apiSentence(e) ?? generic;
   }
   // Errors made in this app carry text that is already in the person's language.
-  if (e instanceof Error) return readable(e.message) ?? generic;
+  if (e instanceof Error) return isScriptError(e) ? generic : (readable(e.message) ?? generic);
   return typeof e === "string" ? (serverSentence(e) ?? generic) : generic;
 }
 
-const TECHNICAL = /failed to fetch|load failed|networkerror|request failed|^http \d|^\w*error\b|^typeerror|unexpected token|is not a function|undefined|null\b|[{}<>]|\b[45]\d\d\b|^\w+_\w+$|i\/o timeout|econn|dial tcp|^imap:|^smtp:/i;
-
 /** A message fit to show as is: a sentence, not a stack trace or status code. Otherwise null. */
-export function readable(message: string | null | undefined): string | null {
-  const m = (message ?? "").trim();
-  if (!m || m.length > 220 || TECHNICAL.test(m)) return null;
-  const s = m.charAt(0).toUpperCase() + m.slice(1);
-  return /[.!?…]$/.test(s) ? s : `${s}.`;
+export const readable = readableMessage;
+
+/** The Hub's words for an error answer, when they may be shown; null: say it in the app's own. */
+export function apiSentence(e: ApiError): string | null {
+  if (isMissingRoute(e)) return t("Your Hub can't do this yet. Update it to the latest version.");
+  if (e.userText) return sentence(e.message);
+  return shownMessage(e) === null ? null : serverSentence(e.message);
 }
 
 let hubTranslates = false;

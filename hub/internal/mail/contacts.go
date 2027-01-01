@@ -361,7 +361,7 @@ func (s *Service) personCard(ctx context.Context, userID string, c *Contact) (Pe
 	frows, err := s.d.Store.R.QueryContext(ctx, `SELECT a.id, a.filename, a.content_type, a.size, a.content_id, m.id, m.thread_id,
 			COALESCE(NULLIF(m.date, ''), m.received_at), m.outgoing
 		FROM mail_messages m JOIN mail_attachments a ON a.message_id = m.id
-		WHERE m.user_id = ? AND a.inline = 0 AND m.in_trash = 0 AND m.in_spam = 0 AND m.draft = 0 AND (m.from_email IN (`+in+`)
+		WHERE m.user_id = ? AND a.inline = 0 AND `+notInvite+` AND m.in_trash = 0 AND m.in_spam = 0 AND m.draft = 0 AND (m.from_email IN (`+in+`)
 			OR m.outgoing = 1 AND m.n IN (SELECT rowid FROM mail_fts WHERE mail_fts MATCH ?))
 		ORDER BY m.received_at DESC, a.part LIMIT 40`, args...)
 	if err != nil {

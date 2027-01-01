@@ -137,6 +137,12 @@ public sealed class NotificationsPage : SettingsPage
         device.Children.Add(SettingsUi.Card(Loc.Get("Notif_DeviceNotifs"), Loc.Get("Notif_DeviceNotifsDesc"),
             _live.Switch(() => Ctx.DBool("notifications", true), v => _ = Ctx.SetDeviceAsync("notifications", v), Loc.Get("Notif_DeviceNotifs"), "notifications-device"),
             Glyphs.Computer, "notifications-device-card"));
+        if (Services.Desktop.Toasts.TurnedOff)
+        {
+            device.Children.Add(SettingsUi.Card(Loc.Get("Notif_TurnedOff"), null,
+                SettingsUi.Button(Loc.Get("Notif_OpenWindowsSettings"), () => _ = Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:notifications")), id: "notifications-open-windows"),
+                Glyphs.Of(0xE7ED), "notifications-off-card"));
+        }
         device.Children.Add(SettingsUi.Card(Loc.Get("Notif_Sound"), Loc.Get("Notif_SoundDesc"),
             _live.Switch(() => Ctx.DBool("sound", true), v => _ = Ctx.SetDeviceAsync("sound", v), Loc.Get("Notif_Sound"), "notifications-sound"),
             Glyphs.Of(0xE767), "notifications-sound-card"));

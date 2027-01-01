@@ -149,7 +149,7 @@ public sealed partial class RuleEditorPage
                 if (mailboxes.Count > 1) list.Children.Add(new TextBlock { Text = m.Email, Style = StyleRes("BodyStrongTextBlockStyle"), Margin = new Thickness(0, 8, 0, 2) });
                 foreach (var f in Ctx.State.FoldersOf(m.Id).Where(f => f.Selectable && f.Role is not ("drafts" or "outbox")))
                 {
-                    var cb = new CheckBox { Content = f.Path.Length > 0 ? f.Path : f.Name, IsChecked = _d.FolderIds.Contains(f.Id), MinWidth = 0 };
+                    var cb = new CheckBox { Content = f.ShownPath, IsChecked = _d.FolderIds.Contains(f.Id), MinWidth = 0 };
                     WithId(cb, "rule-folder-" + f.Id);
                     var id = f.Id;
                     cb.Click += (_, _) =>

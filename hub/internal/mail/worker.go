@@ -77,6 +77,7 @@ type worker struct {
 	lastProgress   time.Time // last mailbox change that only carried backfill progress
 	bulkSteps      int       // steps of the running backfill (statistics refresh)
 	progress       float64
+	lastUndone     time.Time // when an undone change was last reported (ops.go)
 	// throttledSince: when the provider began rate-limiting this mailbox's
 	// sync (zero while it is not); see handleError.
 	throttledSince time.Time

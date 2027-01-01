@@ -51,6 +51,25 @@ public static class Toasts
         }
     }
 
+    /// <summary>Windows doesn't let Postern notify (switched off in Windows Settings).</summary>
+    public static bool TurnedOff
+    {
+        get
+        {
+            if (!_registered) return false;
+            try
+            {
+                return AppNotificationManager.Default.Setting is AppNotificationSetting.DisabledForApplication
+                    or AppNotificationSetting.DisabledForUser or AppNotificationSetting.DisabledByGroupPolicy;
+            }
+            catch (Exception e)
+            {
+                Log.Info("notifications: setting: " + e.Message);
+                return false;
+            }
+        }
+    }
+
     public static void Unregister()
     {
         if (!_registered) return;

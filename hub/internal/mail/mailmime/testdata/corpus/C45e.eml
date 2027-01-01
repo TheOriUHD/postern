@@ -1,0 +1,32 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C45e mailing list footer
+Date: Tue, 22 Dec 2026 09:10:00 +0100
+Message-ID: <c45e@corpus.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="=_mixed_52396905"
+
+--=_mixed_52396905
+Content-Type: multipart/alternative; boundary="=_alternative_40412716"
+
+--=_alternative_40412716
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+real body text
+--=_alternative_40412716
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<p>real body html</p>
+--=_alternative_40412716--
+
+--=_mixed_52396905
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 7bit
+
+
+_______________________________________________
+List footer listwort
+
+--=_mixed_52396905--

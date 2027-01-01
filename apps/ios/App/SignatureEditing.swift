@@ -104,7 +104,12 @@ struct SignatureEditorScreen: View {
     var name: Binding<String>?
     @Binding var html: String
     let api: APIClient
+    /// White paper in every appearance (settings): black ink shows in dark mode.
+    var paper = false
+    /// Open "Draw Signature" at once; the drawing goes above the text.
+    var drawFirst = false
 
+    @State private var drawingGoesFirst = false
     @State private var controller: SignatureEditorController?
     @State private var pictureSelected = false
     @State private var uploading = 0
@@ -139,8 +144,18 @@ struct SignatureEditorScreen: View {
                 Divider()
             }
             if let controller {
-                SignatureWebView(controller: controller)
-                    .padding(.horizontal, 6)
+                if paper {
+                    // A sheet of paper with its own edge, not a white band across the screen.
+                    SignatureWebView(controller: controller)
+                        .background(.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color(uiColor: .separator)))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                } else {
+                    SignatureWebView(controller: controller)
+                        .padding(.horizontal, 6)
+                }
             } else {
                 Spacer()
             }
@@ -176,7 +191,10 @@ struct SignatureEditorScreen: View {
             Task { await insert(data: data, filename: filename, kind: .picture) }
         }
         .sheet(isPresented: $drawing) {
-            DrawSignatureSheet(api: api) { tag in controller?.insertPicture(tag) }
+            DrawSignatureSheet(api: api) { tag in
+                if drawingGoesFirst { controller?.insertPictureAtStart(tag) } else { controller?.insertPicture(tag) }
+                drawingGoesFirst = false
+            }
         }
     }
 
@@ -208,7 +226,7 @@ struct SignatureEditorScreen: View {
         guard controller == nil else { return }
         let api = api
         let c = SignatureEditorController(html: html, placeholder: String(localized: "Write your signature"),
-                                          fontSize: Double(UIFont.preferredFont(forTextStyle: .body).pointSize),
+                                          fontSize: Double(UIFont.preferredFont(forTextStyle: .body).pointSize), paper: paper,
                                           loadPicture: { id in try await api.uploadData(id) })
         c.onChange = { next in html = next }
         c.onPictureSelection = { pictureSelected = $0 }
@@ -218,6 +236,14 @@ struct SignatureEditorScreen: View {
             }
         }
         controller = c
+        if drawFirst {
+            drawingGoesFirst = true
+            // Once the screen is up.
+            Task {
+                try? await Task.sleep(for: .milliseconds(600))
+                drawing = true
+            }
+        }
     }
 
     private func addLink() {

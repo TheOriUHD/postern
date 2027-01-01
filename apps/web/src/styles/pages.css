@@ -954,16 +954,28 @@
 }
 
 .set-row-label {
+  display: block;
   font-weight: 560;
   color: var(--ink);
   overflow-wrap: anywhere;
 }
 
 .set-row-desc {
+  display: block;
   margin-top: 2px;
   font-size: 12.5px;
   color: var(--muted);
   overflow-wrap: anywhere;
+}
+
+.cert-file-name {
+  min-width: 0;
+  margin-left: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 12.5px;
 }
 
 .set-row-control {
@@ -1293,9 +1305,10 @@
   color: var(--faint);
 }
 
+/* Flex, not a grid: the last row's tiles share it, so no empty grey block is left over. */
 .stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 1px;
   margin: 0;
   background: var(--line);
@@ -1304,6 +1317,7 @@
 }
 
 .stats > div {
+  flex: 1 1 150px;
   padding: 12px 16px;
   background: var(--raised);
 }
@@ -2133,7 +2147,7 @@
 .rp-outcome-failed,
 .chip-danger {
   --chip-bg: var(--danger-soft);
-  --chip-fg: var(--danger);
+  --chip-fg: color-mix(in oklab, var(--danger) 82%, var(--ink));
 }
 
 .rp-more {
@@ -2257,11 +2271,11 @@
 .rule-attn {
   margin: 0 8px 4px;
   width: auto;
-  color: var(--warn);
+  color: color-mix(in oklab, var(--warn) 80%, var(--ink));
 }
 
 .rule-attn .nav-icon {
-  color: var(--warn);
+  color: inherit;
 }
 
 @media (max-width: 760px) {
@@ -2385,8 +2399,16 @@
   gap: 4px 8px;
 }
 
+/* In a narrow settings card the formatting buttons wrap instead of running out of it. */
+.sig-toolbar .format-bar {
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .sig-tools {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
   margin-left: auto;
@@ -2396,9 +2418,196 @@
   height: auto;
 }
 
+/* The signature library: each on white paper (as a recipient sees it, and black ink shows in
+   dark mode), its name and who uses it beside it. */
+.sig-row {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.sig-row:first-child {
+  border-top: 0;
+}
+
+.sig-row .set-row-desc {
+  overflow-wrap: anywhere;
+}
+
+.sig-card-button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.sig-card {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  background: #fff;
+  color: #151a24;
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  text-align: left;
+}
+
+.sig-card-in {
+  width: max-content;
+  max-width: 320px;
+  flex: none;
+  transform-origin: left center;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.sig-card-in p {
+  margin: 0;
+}
+
+.sig-card-in img {
+  max-width: 100%;
+  height: auto;
+}
+
+.sig-card-in a {
+  color: #2546c9;
+}
+
+.sig-card-empty {
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.sig-empty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--ink-2);
+}
+
+.sig-empty > svg {
+  width: 24px;
+  height: 24px;
+}
+
+.sig-empty p {
+  margin: 0;
+  max-width: 320px;
+}
+
+@media (max-width: 640px) {
+  .sig-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .sig-row .sig-card-button {
+    grid-column: 1 / -1;
+    margin-bottom: 4px;
+  }
+}
+
+/* In the dialog the editor and the list shrink with it: the format bar folds, nothing sticks out. */
+.sig-dialog .field,
+.sig-dialog .sig-paper,
+.sig-dialog .sig-editor,
+.sig-dialog .sig-uses {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The text being written is white paper too, so what is typed, pictured or drawn looks as sent. */
+.sig-paper .editor-content {
+  background: #fff;
+  color: #151a24;
+  caret-color: #151a24;
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+}
+
+.sig-paper .sig-editor .editor-content {
+  min-height: 120px;
+}
+
+.sig-uses {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.sig-uses-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sig-uses-head legend {
+  float: left;
+  padding: 0;
+}
+
+.sig-use {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 16px;
+  min-height: 36px;
+  border-top: 1px solid var(--line);
+}
+
+.sig-use-who {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sig-use-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .sig-use {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 4px 0;
+  }
+
+  .sig-use-who {
+    flex-basis: 100%;
+  }
+
+  .sig-use-box {
+    min-height: 28px;
+  }
+}
+
+.sig-select {
+  max-width: 240px;
+}
+
 /* "Draw signature": white paper in every theme, so dark ink always shows while signing. */
 .sig-pad {
   display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 
@@ -2430,6 +2639,7 @@
 
 .sig-pad-tools {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
@@ -2446,6 +2656,10 @@
 @media (max-width: 560px) {
   .sig-pad-paper {
     height: 160px;
+  }
+
+  .dialog-footer:has(.sig-pad-upload) {
+    flex-wrap: wrap;
   }
 
   .dialog-footer .sig-pad-upload {

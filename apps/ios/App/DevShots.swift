@@ -4,14 +4,17 @@ import SwiftUI
 
 /// Development only, for the App Store screenshots (scripts/store-shots/ios.sh):
 /// POSTERN_DEV_DEMO=<path to a DemoHub snapshot> starts in the demo, and
-/// POSTERN_DEV_SHOW=inbox | mailboxes | thread:<n> | id:<thread> | search:<text> | compose:<mailto link> |
-/// ai (Settings ▸ AI) | appearance (Settings ▸ Appearance) opens a screen. POSTERN_DEV_SET=columns,bottom,ai changes settings first.
+/// POSTERN_DEV_SHOW=inbox | list | mailboxes | thread:<n> | id:<thread> | search:<text> | compose:<mailto link> |
+/// ai (Settings ▸ AI) | appearance (Settings ▸ Appearance) | signatures[:edit|new|hand|address] (Settings ▸ Signatures) opens a screen. POSTERN_DEV_SET=columns,bottom,ai changes settings first.
 @MainActor
 enum DevShots {
     private static let env = ProcessInfo.processInfo.environment
 
     static var opensAI: Bool { env["POSTERN_DEV_SHOW"] == "ai" }
     static var opensAppearance: Bool { env["POSTERN_DEV_SHOW"] == "appearance" }
+    static var opensSignatures: Bool { env["POSTERN_DEV_SHOW"]?.hasPrefix("signatures") == true }
+    /// "signatures:<what>": the editor for the first one, a new one, a handwritten one, or an address's page.
+    static var signaturesTarget: String { env["POSTERN_DEV_SHOW"]?.split(separator: ":").dropFirst().first.map(String.init) ?? "" }
 
     static func startDemo(_ session: AppSession) async -> Bool {
         guard let path = env["POSTERN_DEV_DEMO"], let data = FileManager.default.contents(atPath: path),
@@ -48,7 +51,8 @@ enum DevShots {
             model.selectedRow = arg
             model.openThread = arg
             column.wrappedValue = .detail
-        case "ai", "appearance": model.showingSettings = true
+        case "list": break
+        case "ai", "appearance", "signatures": model.showingSettings = true
         case "search":
             if wide { open(0) }
             model.searchText = arg

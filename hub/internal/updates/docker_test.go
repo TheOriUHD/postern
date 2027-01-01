@@ -295,6 +295,11 @@ func TestUpdaterRollsBack(t *testing.T) {
 	if j.State != "failed" || !strings.Contains(j.Message, "went back to the old version") {
 		t.Fatalf("job %+v", j)
 	}
+	// The job says "failed" just before the old Hub starts (it asks for the reason then).
+	oldStart := "POST /containers/aaaaaaaaaaaa1111111111111111111111111111111111111111111111111111/start"
+	for end := time.Now().Add(3 * time.Second); time.Now().Before(end) && !strings.Contains(fd.callList(), oldStart); {
+		time.Sleep(5 * time.Millisecond)
+	}
 	calls := fd.callList()
 	for _, want := range []string{
 		"POST /containers/bbbb/stop",

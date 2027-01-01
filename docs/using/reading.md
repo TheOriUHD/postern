@@ -54,6 +54,7 @@ Scam mail often carries a well-known name on a made-up address, such as "DHL Pak
 The banner shows the address the message really came from, with the part that says who owns it in
 bold (`x7kqz2.top` above; anyone can put `dhl` in front of their own domain), and what Postern
 noticed. **Move to Spam** gets rid of it. **This is safe** removes the warning on all your devices.
+Where the reading pane is low, the Windows app leaves the reasons out; **Why?** shows them.
 
 No mark doesn't mean that a message is genuine: Postern never calls mail "safe". What is checked is
 listed in [Mail rendering security](../security/mail-rendering.md#phishing-checks).
@@ -114,7 +115,21 @@ Autocrypt header is only taken for the address the message comes from. Keys are 
 account only, in the encrypted mail database on your Hub, and removed with your account.
 Postern doesn't look keys up on key servers, and it doesn't decrypt encrypted mail.
 
+## Encrypted messages
+
+For an S/MIME or PGP encrypted message, Postern says that it is encrypted and can't open it.
+Open it with a mail program that has your certificate (Apple Mail, Outlook) or your PGP key
+(Thunderbird). The encrypted file stays listed, so you can save it.
+
 ## Attachments
+
+A picture that the message never shows is listed as a file, even when the sender packed it
+with the text. File names lose invisible characters, so a name can't pretend to end in
+something else; a program named to look like a document gets a warning. Bounces and read
+receipts show their text and the returned message, not the machine-readable parts.
+
+Forwarding a meeting invitation sends its `invite.ics` along. Nothing is answered for you, and
+the original event is not changed.
 
 ### winmail.dat
 
@@ -134,6 +149,11 @@ inside attached messages open the same way.
 
 **Download all** saves every attachment of a message in one zip file named after the subject.
 Files with the same name get " (2)", " (3)" added. Pictures placed inside the text are left out.
+
+## Printing
+
+Print and **Save as PDF** are always dark on white, whatever theme you use, and list the names
+of the attached files.
 
 ## Translating a message
 

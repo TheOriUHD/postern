@@ -56,6 +56,9 @@ struct ImportExportPane: View {
                             .accessibilityIdentifier("import.choose")
                     }
                 }
+                Text("From Apple Mail, use Mailbox > Export Mailbox and pick the folder it saves.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                Text(ImportUploader.outlookHint).font(.footnote).foregroundStyle(.secondary)
                 if let result { Label(result, systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
                 SettingsFieldError(message: error)
             }
@@ -95,7 +98,7 @@ struct ImportExportPane: View {
         }
         .onChange(of: mailbox.wrappedValue) { _, m in folder.wrappedValue = folders(m).first?.id }
         Picker("Folder", selection: folder) {
-            ForEach(folders(mailbox.wrappedValue)) { f in Text(f.path.isEmpty ? f.name : f.path).tag(Optional(f.id)) }
+            ForEach(folders(mailbox.wrappedValue)) { f in Text(f.shownPath).tag(Optional(f.id)) }
         }
         .disabled(folders(mailbox.wrappedValue).isEmpty)
     }
@@ -103,9 +106,10 @@ struct ImportExportPane: View {
     private func chooseFiles() {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
-        panel.canChooseDirectories = false
-        panel.allowedContentTypes = [UTType(filenameExtension: "mbox"), UTType(filenameExtension: "eml")].compactMap { $0 }
-        panel.message = String(localized: "Choose .mbox or .eml files to import.")
+        // Folders too, and any file: Apple Mail exports a folder ending in .mbox, and the files
+        // in it and Thunderbird's have no extension. ImportSources says what isn't mail.
+        panel.canChooseDirectories = true
+        panel.message = String(localized: "Choose .mbox or .eml files, or a folder Apple Mail exported.")
         guard panel.runModal() == .OK, !panel.urls.isEmpty, let folder = importFolder, let api = store?.api else { return }
         let files = panel.urls
         result = nil
@@ -122,8 +126,8 @@ struct ImportExportPane: View {
                     error = e
                 } else {
                     result = r.failed > 0
-                        ? String(localized: "Imported \(r.imported.formatted()) messages (\(r.failed.formatted()) failed)")
-                        : String(localized: "Imported \(r.imported.formatted()) messages")
+                        ? String(localized: "Imported \(r.imported) messages (\(r.failed) failed)")
+                        : String(localized: "Imported \(r.imported) messages")
                 }
             } catch is CancellationError {
                 progress = nil

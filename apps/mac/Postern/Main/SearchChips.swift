@@ -137,7 +137,7 @@ struct SearchChipBar: View {
                 if !custom.isEmpty {
                     Divider()
                     ForEach(custom) { f in
-                        Button(f.path) { model.applySearch(SearchQuery.setting("in", to: f.path, in: q)) }
+                        Button(f.shownPath) { model.applySearch(SearchQuery.setting("in", to: f.path, in: q)) }
                     }
                 }
                 if current != nil {

@@ -94,7 +94,11 @@ struct ColumnLayoutTests {
         #expect(ColumnLayout.shown(all, width: 800) == all)
         #expect(ColumnLayout.shown(all, width: 650) == [.flag, .attachment, .from, .subject, .tags, .date])
         #expect(ColumnLayout.shown(all, width: 500) == [.flag, .attachment, .from, .subject, .date])
-        #expect(!ColumnLayout.usesTable(.columns, width: 400) && ColumnLayout.usesTable(.columns, width: 430))
+        #expect(!ColumnLayout.usesTable(.columns, width: 370) && ColumnLayout.usesTable(.columns, width: 380))
+        // Narrow, the marks stand behind the subject; the list stays a table.
+        #expect(ColumnLayout.shown(ListColumn.standard, width: 380) == [.from, .subject, .date])
+        #expect(ColumnLayout.besideSubject(ListColumn.standard, width: 380) == [.flag, .attachment])
+        #expect(ColumnLayout.besideSubject(ListColumn.standard, width: 480).isEmpty)
         #expect(!ColumnLayout.usesTable(.rows, width: 900))
         #expect(ColumnLayout.toggled(.subject, in: all) == all)
         #expect(ColumnLayout.toggled(.tags, in: all) == [.flag, .attachment, .from, .subject, .date, .mailbox])

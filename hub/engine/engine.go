@@ -18,12 +18,25 @@ import (
 	"errors"
 	"log/slog"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 
 	"postern/hub/internal/clientmode"
 )
+
+// A signal that reaches an app's main thread while it waits for the window
+// system hangs the app for good on iOS 27 and macOS 27 (the wait in libdispatch
+// is interrupted and never woken again), and iOS then stops responding to
+// gestures too. An answer written to a connection the app has already closed (a
+// contact search cancelled by the next letter, connections that died while the
+// app was suspended) raises SIGPIPE, which mostly lands on that thread. The
+// write reports EPIPE anyway, so the signal is never wanted. The Go runtime's
+// own signal, SIGURG, is switched off where the engine is built
+// (apps/mobile/scripts/build-engine.sh, asyncpreemptoff).
+func init() { signal.Ignore(syscall.SIGPIPE) }
 
 type startConfig struct {
 	HubURL     string `json:"hubUrl"`

@@ -72,6 +72,9 @@ struct NotificationSettings: View {
                     .disabled(push.status == .denied)
                 Toggle("Sound", isOn: Binding(get: { model.store.deviceSettings.sound }, set: sound))
                     .disabled(!here || push.status == .denied)
+                if push.status == .denied, let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                    Link("Open Settings", destination: url)
+                }
             } footer: {
                 if push.status == .denied {
                     Text("Notifications are turned off for Postern in the Settings app.")

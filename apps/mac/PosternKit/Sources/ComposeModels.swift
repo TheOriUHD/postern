@@ -350,12 +350,14 @@ public struct OutboxItem: Decodable, Sendable, Hashable, Identifiable {
     public var sendAt: Date
     public var isUndoWindow: Bool
     public var error: String?
+    /// Failed only: it may have been delivered; sending it again asks first.
+    public var maybeSent: Bool
     public var sentMessageId: ID?
     public var createdAt: Date
     /// The conversation is archived once this is sent.
     public var archive: Bool
 
-    enum CodingKeys: String, CodingKey { case id, owner, draftId, identityId, subject, to, status, sendAt, isUndoWindow, error, sentMessageId, createdAt, archive }
+    enum CodingKeys: String, CodingKey { case id, owner, draftId, identityId, subject, to, status, sendAt, isUndoWindow, error, maybeSent, sentMessageId, createdAt, archive }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -369,6 +371,7 @@ public struct OutboxItem: Decodable, Sendable, Hashable, Identifiable {
         sendAt = try c.date(.sendAt) ?? Date()
         isUndoWindow = try c.bool(.isUndoWindow)
         error = try c.decodeIfPresent(String.self, forKey: .error).flatMap { $0.isEmpty ? nil : $0 }
+        maybeSent = try c.bool(.maybeSent)
         sentMessageId = try c.decodeIfPresent(String.self, forKey: .sentMessageId).flatMap { $0.isEmpty ? nil : $0 }
         createdAt = try c.date(.createdAt) ?? sendAt
         archive = try c.bool(.archive)

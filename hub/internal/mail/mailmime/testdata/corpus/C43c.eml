@@ -1,0 +1,25 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C43c apple html with named inline photo no cid
+Date: Tue, 22 Dec 2026 09:01:00 +0100
+Message-ID: <c43c@corpus.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="=_mixed_37375955"
+
+--=_mixed_37375955
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<p>Here is the photo you asked for.</p>
+--=_mixed_37375955
+Content-Type: image/png
+Content-Transfer-Encoding: base64
+Content-Disposition: inline; filename="IMG_7777.png"
+
+iVBORw0KGgoAAAANSUhEUgAAAMgAAABQCAIAAADTD63nAAAA6UlEQVR4nO3SQQkAIADAQOMYwv4Y
+yxIOQQ4uwB4bc224bjwv4EvGImEsEsYiYSwSxiJhLBLGImEsEsYiYSwSxiJhLBLGImEsEsYiYSwS
+xiJhLBLGImEsEsYiYSwSxiJhLBLGImEsEsYiYSwSxiJhLBLGImEsEsYiYSwSxiJhLBLGImEsEsYi
+YSwSxiJhLBLGImEsEsYiYSwSxiJhLBLGImEsEsYiYSwSxiJhLBLGImEsEsYiYSwSxiJhLBLGImEs
+EsYiYSwSxiJhLBLGImEsEsYiYSwSxiJhLBLGImEsEsYiYSwSxiJhLBIH8Z5CSNtZrkYAAAAASUVO
+RK5CYII=
+--=_mixed_37375955--

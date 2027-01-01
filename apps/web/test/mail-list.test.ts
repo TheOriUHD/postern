@@ -10,6 +10,7 @@ import {
   itemIndexOf,
   markAllReadPlan,
   itemOffset,
+  keptSelection,
   neighbours,
   pinnedPrefix,
   positionOf,
@@ -152,5 +153,15 @@ describe("printing waits for the conversation", () => {
     expect(printable({ loading: 0, frames: [{ loaded: false, images: [] }] })).toBe(false);
     expect(printable({ loading: 0, frames: [{ loaded: true, images: [true, false] }] })).toBe(false);
     expect(printable({ loading: 0, frames: [{ loaded: true, images: [true, true] }, { loaded: true, images: [] }] })).toBe(true);
+  });
+});
+
+describe("marks after the list changed", () => {
+  it("drops only the marks without a row", () => {
+    expect([...(keptSelection(new Set(["a", "b", "c"]), ["c", "a", "d"]) ?? [])]).toEqual(["a", "c"]);
+  });
+  it("says nothing changed when every mark has its row", () => {
+    expect(keptSelection(new Set(["a"]), ["a", "b"])).toBeNull();
+    expect(keptSelection(new Set(), [])).toBeNull();
   });
 });

@@ -1,0 +1,65 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C01 Word HTML mit VML
+Date: Tue, 22 Dec 2026 08:01:00 +0100
+Message-ID: <c01@corpus.example>
+MIME-Version: 1.0
+Content-Type: multipart/related; boundary="=_related_75646059"
+
+--=_related_75646059
+Content-Type: multipart/alternative; boundary="=_alternative_73682121"
+
+--=_alternative_73682121
+Content-Type: text/plain; charset=windows-1252
+Content-Transfer-Encoding: quoted-printable
+
+Hallo Frau M=FCller,
+
+anbei die Pr=FCfung.
+
+--=_alternative_73682121
+Content-Type: text/html; charset=windows-1252
+Content-Transfer-Encoding: quoted-printable
+
+<html xmlns:v=3D"urn:schemas-microsoft-com:vml" xmlns:o=3D"urn:schemas-micr=
+osoft-com:office:office" xmlns:w=3D"urn:schemas-microsoft-com:office:word">=
+<head>
+<!--[if gte mso 9]><xml><o:OfficeDocumentSettings><o:AllowPNG/></o:OfficeDo=
+cumentSettings></xml><![endif]-->
+<style><!-- @font-face {font-family:"Calibri";} p.MsoNormal, li.MsoNormal {=
+margin:0cm;font-size:11.0pt;font-family:"Calibri",sans-serif;} a:link {colo=
+r:#0563C1;} @page WordSection1 {size:612.0pt 792.0pt;} div.WordSection1 {pa=
+ge:WordSection1;} --></style></head>
+<body lang=3DDE link=3D"#0563C1" vlink=3D"#954F72"><div class=3DWordSection=
+1>
+<p class=3DMsoNormal>Hallo Frau M=FCller,<o:p></o:p></p><p class=3DMsoNorma=
+l><o:p>&nbsp;</o:p></p>
+<p class=3DMsoNormal>anbei die Pr=FCfung der Rechnungs=FCbersicht.<o:p></o:=
+p></p>
+<p class=3DMsoListParagraph style=3D'text-indent:-18.0pt;mso-list:l0 level1=
+ lfo1'><![if !supportLists]><span style=3D'font-family:Symbol'><span style=
+=3D'mso-list:Ignore'>=B7<span style=3D'font:7.0pt "Times New Roman"'>&nbsp;=
+&nbsp;&nbsp;&nbsp;</span></span></span><![endif]>Erster Punkt<o:p></o:p></p>
+<!--[if gte vml 1]><v:rect style=3D"width:200pt;height:40pt" fillcolor=3D"r=
+ed"><v:textbox><div>NUR-VML-TEXT</div></v:textbox></v:rect><![endif]--><![i=
+f !vml]><img width=3D200 height=3D80 src=3D"cid:image001.png@01D"><![endif]>
+<!--[if mso]><table><tr><td>MSO-ONLY-SHOULD-NOT-SHOW</td></tr></table><![en=
+dif]-->
+<!--[if !mso]><!--><p>NON-MSO-SHOULD-SHOW</p><!--<![endif]-->
+<p class=3DMsoNormal><span style=3D'color:black'>Mit freundlichen Gr=FC=DFe=
+n</span><o:p></o:p></p></div></body></html>
+--=_alternative_73682121--
+
+--=_related_75646059
+Content-Type: image/png
+Content-Transfer-Encoding: base64
+Content-Disposition: inline; filename="image001.png"
+Content-ID: <image001.png@01D>
+
+iVBORw0KGgoAAAANSUhEUgAAAMgAAABQCAIAAADTD63nAAAA6UlEQVR4nO3SUQkAIBTAQOO8/imM
+ZQmHIAcXYB9bewauW88L+JKxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuE
+sUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFI
+GIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiL
+hLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi8QBZsFf/bUJKXEAAAAASUVO
+RK5CYII=
+--=_related_75646059--

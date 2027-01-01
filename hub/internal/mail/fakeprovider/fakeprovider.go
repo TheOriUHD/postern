@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -781,11 +782,24 @@ func (d *Adapter) Apply(ctx context.Context, op provider.Operation) (provider.Op
 			}
 		case provider.OpMove:
 			if a.labels() {
-				src := op.SourceFolderRemoteID
-				if src == "" {
-					src = inbox
+				// As the Gmail adapter does (providers/gmail/apply.go).
+				var drop []string
+				switch op.TargetFolderRemoteID {
+				case trash:
+					drop = []string{inbox, spam}
+				case spam:
+					drop = []string{inbox, trash}
+				case inbox:
+					drop = []string{trash, spam}
+				default:
+					if op.SourceFolderRemoteID == "" {
+						drop = []string{inbox, trash, spam}
+					}
 				}
-				e.msg.FolderRemoteIDs = addUniq(without(e.msg.FolderRemoteIDs, src), op.TargetFolderRemoteID)
+				if src := op.SourceFolderRemoteID; src != "" && src != op.TargetFolderRemoteID {
+					drop = append(drop, src)
+				}
+				e.msg.FolderRemoteIDs = addUniq(without(e.msg.FolderRemoteIDs, drop...), op.TargetFolderRemoteID)
 				touch()
 			} else {
 				move(op.TargetFolderRemoteID)
@@ -1103,4 +1117,20 @@ func (d *Adapter) Import(ctx context.Context, folder string, raw []byte, opt pro
 	a.mu.Unlock()
 	ref := a.Deliver(folder, provider.Message{MessageID: mid, Raw: raw, Seen: opt.Seen, Flagged: opt.Flagged, Answered: opt.Answered, ReceivedAt: opt.Received})
 	return &ref, nil
+}
+
+var _ provider.MessageFinder = (*Adapter)(nil)
+
+// FindInFolder implements provider.MessageFinder.
+func (d *Adapter) FindInFolder(_ context.Context, folder, messageID string) ([]provider.MessageRef, error) {
+	a := d.acct
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	var out []provider.MessageRef
+	for _, e := range a.msgs {
+		if e.msg.MessageID == messageID && (e.msg.Ref.FolderRemoteID == folder || slices.Contains(e.msg.FolderRemoteIDs, folder)) {
+			out = append(out, e.msg.Ref)
+		}
+	}
+	return out, nil
 }

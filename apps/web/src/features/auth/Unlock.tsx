@@ -131,7 +131,8 @@ export function UnlockGate() {
     } catch (e) {
       if (e instanceof WrongKeyError || (e instanceof ApiError && e.status === 403)) setError(wrongPassword());
       else if (e instanceof ApiError) setError(e.isNetwork ? t("Couldn't reach your Hub. Check your connection and try again.") : errorText(e));
-      else setError(e instanceof Error && e.message && !/key|decrypt|cipher/i.test(e.message) ? e.message : wrongPassword());
+      // The key library's words ("unsupported key derivation") are never the message.
+      else setError(e instanceof Error && e.message && !/key|decrypt|cipher/i.test(e.message) ? errorText(e, wrongPassword()) : wrongPassword());
     } finally {
       setBusy(false);
     }
@@ -220,7 +221,9 @@ export function RecoverDialog({ open, onOpenChange, email: initialEmail, onRecov
       setKey("");
       setPw("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      if (e instanceof WrongKeyError || (e instanceof ApiError && e.status === 403)) setError(t("That recovery key doesn't match. Check it and try again. Your data is unchanged."));
+      else if (e instanceof Error && e.message === "That isn't a recovery key.") setError(t("That isn't a recovery key."));
+      else setError(errorText(e));
     } finally {
       setBusy(false);
     }

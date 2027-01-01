@@ -340,7 +340,7 @@ public sealed partial class MailPage
         AutomationProperties.SetName(list, Loc.Format("Folder_MoveTitle", f.Name));
         if (dest.TopLevel) list.Items.Add(DestinationRow(Loc.Get("Folder_TopLevel"), "\uE8B7", null, null));
         foreach (var p in dest.Parents)
-            list.Items.Add(DestinationRow(p.Path.Replace("/", " › ", StringComparison.Ordinal), FolderGlyph(p.Role), p.Color, p.Id));
+            list.Items.Add(DestinationRow(p.ShownPath, FolderGlyph(p.Role), p.Color, p.Id));
         var d = new ContentDialog
         {
             XamlRoot = XamlRoot,
@@ -522,7 +522,7 @@ public sealed partial class MailPage
             foreach (var f in recent)
             {
                 var f1 = f;
-                var text = f.Path.Replace("/", " › ", StringComparison.Ordinal);
+                var text = f.ShownPath;
                 if (groups.Count > 1 && _s.State.Mailbox(f.MailboxId) is { } mb) text += " · " + mb.Email;
                 var i = Item(text, FolderGlyph(f.Role), () => Move(ids, f1), auto: "Move-recent-" + f.Id);
                 i.Icon = FolderIcon(f);
@@ -536,7 +536,7 @@ public sealed partial class MailPage
             foreach (var f in MoveTargetsOf(mb.Id))
             {
                 var f1 = f;
-                var item = Item(f.Path.Replace("/", " › ", StringComparison.Ordinal), FolderGlyph(f.Role), () => Move(ids, f1), auto: "Move-" + f.Id);
+                var item = Item(f.ShownPath, FolderGlyph(f.Role), () => Move(ids, f1), auto: "Move-" + f.Id);
                 item.Icon = FolderIcon(f);
                 group.Items.Add(item);
             }
@@ -603,7 +603,7 @@ public sealed partial class MailPage
             return item;
         }
         ListViewItem FolderRowItem(Folder f, string auto, bool withMailbox) =>
-            Row(f.Path.Replace("/", " › ", StringComparison.Ordinal), FolderIcon(f), withMailbox ? _s.State.Mailbox(f.MailboxId)?.Email : null, () => Move(ids, f), auto);
+            Row(f.ShownPath, FolderIcon(f), withMailbox ? _s.State.Mailbox(f.MailboxId)?.Email : null, () => Move(ids, f), auto);
 
         void Fill(string q)
         {
@@ -616,7 +616,7 @@ public sealed partial class MailPage
             var any = false;
             foreach (var mb in groups)
             {
-                var shown = MoveTargetsOf(mb.Id).Where(f => q.Length == 0 || WordPrefixMatch(q, f.Path.Replace("/", " ", StringComparison.Ordinal) + " " + mb.Email)).ToList();
+                var shown = MoveTargetsOf(mb.Id).Where(f => q.Length == 0 || WordPrefixMatch(q, f.Path.Replace("/", " ", StringComparison.Ordinal) + " " + f.Title + " " + mb.Email)).ToList();
                 if (shown.Count == 0) continue;
                 any = true;
                 if (groups.Count > 1 || q.Length == 0) list.Items.Add(Heading(GroupHeading(mb, own)));

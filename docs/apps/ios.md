@@ -157,7 +157,8 @@ there.
 **Settings → App Lock** asks for Face ID, Touch ID or your passcode when you open
 Postern. It is a per-device setting and off by default.
 
-- The lock covers the app before any mail is shown, and covers it in the app switcher.
+- The lock covers the app before any mail is shown, and covers it in the app switcher. On iPad it
+  covers every Postern window, also one opened while it is locked.
 - **Lock** chooses when it locks again after you leave: immediately, after 1 (the default), 5 or
   15 minutes, or after an hour.
 - After a cancelled prompt, tap **Unlock**. If Face ID or Touch ID doesn't recognise you, iOS

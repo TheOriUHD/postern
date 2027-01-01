@@ -19,11 +19,11 @@ public static class ColumnModel
     public static readonly IReadOnlyList<string> All = [Flag, Attachment, From, Subject, Tags, Date, Mailbox, Size];
     public static readonly IReadOnlyList<string> Default = [Flag, Attachment, From, Subject, Tags, Date, Mailbox];
 
-    /// <summary>Under this list width the list shows rows.</summary>
-    public const double RowsBelow = 420;
+    /// <summary>The narrowest a table gets; under this list width the list shows rows.</summary>
+    public const double RowsBelow = 380;
 
     /// <summary>Under this list width a column is left out: the subject needs the room more.</summary>
-    private static double LeavesBelow(string id) => id switch { Mailbox => 760, Size => 700, Tags => 640, _ => 0 };
+    private static double LeavesBelow(string id) => id switch { Mailbox => 760, Size => 700, Tags => 640, Attachment => 480, Flag => 440, _ => 0 };
     public const double DotWidth = 20, SubjectMin = 140;
 
     /// <summary>Columns nobody has resized give way until the subject has this much (web SUBJECT_COMFORT;
@@ -68,6 +68,10 @@ public static class ColumnModel
     /// <summary>The columns on screen at this list width (the setting itself is not changed).</summary>
     public static IReadOnlyList<string> Shown(IReadOnlyList<string> order, double listWidth) =>
         order.Where(c => listWidth >= LeavesBelow(c)).ToList();
+
+    /// <summary>Flag and paperclip of a list too narrow for their columns: they stand behind the subject.</summary>
+    public static IReadOnlySet<string> BesideSubject(IReadOnlyList<string> order, double listWidth) =>
+        order.Where(c => c is Flag or Attachment && listWidth < LeavesBelow(c)).ToHashSet();
 
     public static double DefaultWidth(string id) => id switch
     {

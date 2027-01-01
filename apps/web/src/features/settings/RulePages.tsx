@@ -507,7 +507,7 @@ function QueueRow({ o, onChanged, onRecipients, confirm }: { o: RuleOutboundItem
         <div className="rp-meta">
           <span>
             {t(KIND_WORD[o.kind])}
-            {o.to.length ? ` ${t("to")} ${o.to.join(", ")}` : ""}
+            {o.to.length ? ` ${t("to|recipient")} ${o.to.join(", ")}` : ""}
           </span>
           <span>
             {mailbox(o.mailboxId)}
@@ -523,7 +523,9 @@ function QueueRow({ o, onChanged, onRecipients, confirm }: { o: RuleOutboundItem
         </ol>
         {(o.errorClass || o.error) && open && (
           <div className={cx("rp-detail", o.status === "needs_attention" && "tone-error")}>
-            {o.errorClass ? t(ERROR_LABEL[o.errorClass]) : null} {o.error && o.error !== (o.errorClass ? t(ERROR_LABEL[o.errorClass]) : "") ? serverSentence(o.error) : null}
+            {o.errorClass ? t(ERROR_LABEL[o.errorClass]) : null}{" "}
+            {/* For an unconfirmed send the Hub's sentence says the same as ours. */}
+            {o.error && o.errorClass !== "unconfirmed" && o.error !== (o.errorClass ? t(ERROR_LABEL[o.errorClass]) : "") ? serverSentence(o.error) : null}
           </div>
         )}
         {o.errorClass === "auth" && open && (

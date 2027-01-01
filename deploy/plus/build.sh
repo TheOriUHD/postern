@@ -22,6 +22,7 @@ done
 case "$out" in /*) ;; *) out="$ROOT/$out" ;; esac
 
 version="$(git -C "$ROOT" describe --tags --always --dirty 2>/dev/null || echo 0.0.0-dev)"
+version="${version#v}" # the tag is v0.12.0, the version 0.12.0, as in every other build
 commit="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo unknown)"
 date="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 stage="$(mktemp -d)"

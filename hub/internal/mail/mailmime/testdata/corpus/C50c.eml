@@ -1,0 +1,22 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C50c smime encrypted no key
+Date: Tue, 22 Dec 2026 09:22:00 +0100
+Message-ID: <c50c@corpus.example>
+MIME-Version: 1.0
+Content-Disposition: attachment; filename="smime.p7m"
+Content-Type: application/x-pkcs7-mime; smime-type=enveloped-data; name="smime.p7m"
+Content-Transfer-Encoding: base64
+
+MIICBwYJKoZIhvcNAQcDoIIB+DCCAfQCAQAxggFvMIIBawIBADBTMDsxFjAUBgNV
+BAMMDVNlbmRlciBQZXJzb24xITAfBgkqhkiG9w0BCQEWEnNlbmRlckBleGFtcGxl
+LmNvbQIUS/sGP6qdADyJjbjbqnzxx5c/pfcwDQYJKoZIhvcNAQEBBQAEggEANyBq
+ndWO+4AalFueK5wbpMQfcvprHZKmavjwkLWjlI4w9tFzrcZzqeQkK4RRo6JLzVHe
+4OJPBVr5UfA5L55FfFb9U4Eo3s479Uj50Ecv0+vZCqZk60W0Q3JU2Q40jh2V0ekW
+zEYAA1Z4qwEsNRqlBqUeMavEb0VOioLnCbhjOndQo2rSQGTOxW0cFO6+BBe3Ck60
+pLZRazTorkDNMaGNZzoxVJQurqv0HF0wiEvQW+Gi1ZDaCYcgYbWGqeP5UwcVnjRT
+UpaVPG0l96z77apm8T0JjJTnGorHhglZNv2ns9ViPLN+yiWYx0zMymxPQs0IIFDC
+FMJDHAkI0QGrReEVUTB8BgkqhkiG9w0BBwEwHQYJYIZIAWUDBAEqBBDR7QRuAAT6
+tIwMXPOa8kMMgFD0CHMZncB5TLOFRKHjzew1pgSWkhgj6qjTbTPo6Aq2Jcs+GKDE
+c/goQRcPTjHZMGduWERdUfj62VlsD/FAkmGT2nrSkpRjmCo3v/1Djg2cdw==
+

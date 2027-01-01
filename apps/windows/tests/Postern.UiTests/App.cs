@@ -121,11 +121,29 @@ public sealed class App : IDisposable
         }
     }
 
+    /// <summary>
+    /// The first match. A search over the whole window ends at a shown web view, so what the page has after
+    /// the open message (a message being written) is looked for part by part.
+    /// </summary>
+    private AutomationElement? First(FlaUI.Core.Conditions.ConditionBase cond, AutomationElement? root)
+    {
+        if ((root ?? Window).FindFirstDescendant(cond) is { } hit) return hit;
+        if (root is not null || Window.FindFirstDescendant(By.ByClassName("InputSiteWindowClass")) is not { } page) return null;
+        var walker = Automation.TreeWalkerFactory.GetRawViewWalker();
+        var past = false;
+        for (var part = walker.GetFirstChild(page); part is not null; part = walker.GetNextSibling(part))
+        {
+            if (past && (part.FindFirst(FlaUI.Core.Definitions.TreeScope.Element | FlaUI.Core.Definitions.TreeScope.Descendants, cond) is { } later)) return later;
+            past |= part.Properties.ClassName.ValueOrDefault == "Microsoft.UI.Xaml.Controls.WebView2";
+        }
+        return null;
+    }
+
     /// <summary>Waits for an element by AutomationId (or Name when <paramref name="byName"/>).</summary>
     public AutomationElement Find(string id, bool byName = false, AutomationElement? root = null, double seconds = 20)
     {
         var cond = byName ? By.ByName(id) : By.ByAutomationId(id);
-        var found = Retry.WhileNull(() => (root ?? Window).FindFirstDescendant(cond), TimeSpan.FromSeconds(seconds), TimeSpan.FromMilliseconds(200)).Result;
+        var found = Retry.WhileNull(() => First(cond, root), TimeSpan.FromSeconds(seconds), TimeSpan.FromMilliseconds(200)).Result;
         if (found is not null) return found;
         var shot = Shot("failure-" + id);
         var ids = string.Join(", ", (root ?? Window).FindAllDescendants().Select(e => { try { return e.Properties.AutomationId.ValueOrDefault + "/" + e.Properties.Name.ValueOrDefault; } catch { return "?"; } })
@@ -134,7 +152,7 @@ public sealed class App : IDisposable
     }
 
     public AutomationElement? TryFind(string id, bool byName = false, AutomationElement? root = null, double seconds = 3) =>
-        Retry.WhileNull(() => (root ?? Window).FindFirstDescendant(byName ? By.ByName(id) : By.ByAutomationId(id)), TimeSpan.FromSeconds(seconds), TimeSpan.FromMilliseconds(200)).Result;
+        Retry.WhileNull(() => First(byName ? By.ByName(id) : By.ByAutomationId(id), root), TimeSpan.FromSeconds(seconds), TimeSpan.FromMilliseconds(200)).Result;
 
     /// <summary>Another top-level window of the app (compose, settings), by title prefix.</summary>
     public Window FindWindow(string titleStartsWith, double seconds = 20)
@@ -176,6 +194,22 @@ public sealed class App : IDisposable
     public static void Type(string text) => Keyboard.Type(text);
 
     public static void Wait(int ms) => Thread.Sleep(ms);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern void mouse_event(uint flags, int dx, int dy, uint data, nuint extra);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int index);
+
+    /// <summary>Moves the pointer there and says so to the window: setting the position alone is silent on a PC without a mouse.</summary>
+    public static void Point(System.Drawing.Point to)
+    {
+        // Absolute positions run from 0 to 65535 over the screen.
+        void Send(int x, int y) => mouse_event(0x8001, (int)((x + 0.5) * 65536 / GetSystemMetrics(0)), (int)((y + 0.5) * 65536 / GetSystemMetrics(1)), 0, 0);
+        Send(to.X + 2, to.Y);
+        Thread.Sleep(15);
+        Send(to.X, to.Y);
+    }
 
     /// <summary>Saves a PNG of the window (or another window) as &lt;name&gt;-&lt;theme&gt;.png in the screenshot folder.</summary>
     public string Shot(string name, Window? w = null)

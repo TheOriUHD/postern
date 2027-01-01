@@ -70,6 +70,8 @@ struct SettingsLoadFailed: View {
         } actions: {
             Button("Try Again") { Task { await retry() } }
         }
+        // In a form's row it would sit left of the middle otherwise.
+        .frame(maxWidth: .infinity)
     }
 }
 

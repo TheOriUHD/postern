@@ -177,6 +177,12 @@ public sealed partial class SettingsView : Grid
             _ = BackAsync();
         };
 
+        // Esc and the shortcuts need the focus in here: when the settings open, and when a window made
+        // narrower took away the control that had it.
+        Loaded += (_, _) => KeepFocus();
+        SizeChanged += (_, _) => KeepFocus();
+        _nav.DisplayModeChanged += (_, _) => KeepFocus();
+
         _toastTimer.Tick += (_, _) =>
         {
             _toastTimer.Stop();
@@ -191,6 +197,14 @@ public sealed partial class SettingsView : Grid
         _session.ConnectionChanged += OnConnectionChanged;
         _ = LoadAsync();
     }
+
+    private void KeepFocus() => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+    {
+        if (_open != this || XamlRoot is not { } root || VisualTreeHelper.GetOpenPopupsForXamlRoot(root).Count > 0) return;
+        for (var at = FocusManager.GetFocusedElement(root) as DependencyObject; at is not null; at = VisualTreeHelper.GetParent(at))
+            if (at == this) return;
+        ((_nav.SelectedItem as Control) ?? _nav).Focus(FocusState.Programmatic);
+    });
 
     private static KeyboardAccelerator Accel(VirtualKey key, VirtualKeyModifiers mods, Action a)
     {
@@ -372,6 +386,7 @@ public sealed partial class SettingsView : Grid
         "devices" => new DevicesPage(ctx),
         "mailboxes" => new MailboxesPage(ctx),
         "identities" => new IdentitiesPage(ctx),
+        "signatures" => new SignaturesPage(ctx),
         "certificates" => new SigningPage(ctx),
         "spaces" => new SpacesPage(ctx),
         "tags" => new TagsPage(ctx),

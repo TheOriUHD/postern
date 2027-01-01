@@ -116,7 +116,7 @@ all folders checked every 2 minutes, a copy of sent mail saved in Sent.
 - With a custom domain on Fastmail, use your Fastmail login address (or the custom address) as
   the mailbox address; the Hub finds Fastmail from your MX records.
 - To send from an alias, set it up as a sending identity in Fastmail's settings first, then add
-  it in Postern under **Settings → Identities & signatures → Add an
+  it in Postern under **Settings → Identities → Add an
   address**. Over JMAP, an address Fastmail does not know is sent with your first identity.
 
 ## Troubleshooting

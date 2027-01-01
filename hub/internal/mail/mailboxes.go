@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -273,40 +272,6 @@ func (s *Service) checkConnection(ctx context.Context, cfg provider.Config) (pro
 	return a.Caps(), nil
 }
 
-// connectError turns a Check failure into a 422 with guidance.
-func connectError(err error, host string) error {
-	if provider.IsAuthError(err) {
-		if msg := providers.SignInHelp(host); msg != "" {
-			return &httpx.Error{Status: http.StatusUnprocessableEntity, Code: httpx.CodeAuthFailed, Err: err, Message: msg}
-		}
-		return &httpx.Error{Status: http.StatusUnprocessableEntity, Code: httpx.CodeAuthFailed, Err: err,
-			Message: "The server rejected the sign-in. Check the username and password. Gmail, iCloud, Yahoo and many others " +
-				"require an app-specific password when two-step verification is on."}
-	}
-	var ne net.Error
-	msg := "Couldn't connect"
-	if host != "" {
-		msg += " to " + host
-	}
-	switch {
-	case errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout()):
-		msg += ": the connection timed out. Check the server name, port and security setting."
-	default:
-		msg += ": " + truncate(err.Error(), 200)
-	}
-	return &httpx.Error{Status: http.StatusUnprocessableEntity, Code: httpx.CodeProviderError, Message: msg, Err: err}
-}
-
-func providerErr(err error, msg string) error {
-	if provider.IsAuthError(err) {
-		return &httpx.Error{Status: http.StatusUnprocessableEntity, Code: httpx.CodeAuthFailed, Message: "The provider rejected the mailbox credentials.", Err: err}
-	}
-	if errors.Is(err, mailapi.ErrNotFound) {
-		return httpx.NotFound("Mailbox")
-	}
-	return &httpx.Error{Status: http.StatusBadGateway, Code: httpx.CodeProviderError, Message: msg + ": " + truncate(err.Error(), 200), Err: err}
-}
-
 func validServer(c *ServerConfig) bool {
 	if c == nil || strings.TrimSpace(c.Host) == "" || c.Port <= 0 || c.Port > 65535 {
 		return false
@@ -397,7 +362,7 @@ func (s *Service) hAddMailbox(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		// Which server refused and its own words; never the address.
 		s.log.Warn("mailbox: connection check failed", "host", host, "auth", provider.IsAuthError(err), "err", truncate(strings.NewReplacer(email, "…", nm.Config.Username, "…").Replace(err.Error()), 200))
-		return connectError(err, host)
+		return connectError(err, cfg, host)
 	}
 	nm.Caps = caps
 	m, err := s.createMailbox(ctx, p.UserID, nm)
@@ -560,6 +525,7 @@ func (s *Service) deleteMailbox(ctx context.Context, m *mailboxRow) error {
 			`DELETE FROM mail_folders WHERE mailbox_id = ?`,
 			`DELETE FROM mail_identities WHERE mailbox_id = ?`,
 			`DELETE FROM mail_ops WHERE mailbox_id = ?`,
+			`DELETE FROM mail_moves WHERE mailbox_id = ?`,
 			`DELETE FROM mail_unsettled WHERE mailbox_id = ?`,
 			`DELETE FROM mail_tag_remotes WHERE mailbox_id = ?`,
 			`DELETE FROM mail_thread_keys WHERE key LIKE 'p:' || ? || ':%'`,
@@ -700,7 +666,7 @@ func (s *Service) hUpdateCredentials(w http.ResponseWriter, r *http.Request) err
 		return httpx.BadRequest("Reconnect this mailbox by signing in with the provider again")
 	}
 	if _, err := s.checkConnection(ctx, cfg); err != nil {
-		return connectError(err, host)
+		return connectError(err, cfg, host)
 	}
 	if err := s.saveCredentials(ctx, m, cfgM, creds); err != nil {
 		return err

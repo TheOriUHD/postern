@@ -772,7 +772,8 @@ struct SendingQueuePane: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Progress: \(o.stage.label)")
             if o.isOpen, o.errorClass != nil || o.error != nil {
-                Text([o.errorLabel, o.error != o.errorLabel ? o.error : nil].compactMap { $0 }.joined(separator: " "))
+                // For an unconfirmed send the Hub's sentence says the same as ours.
+                Text([o.errorLabel, o.error != o.errorLabel && o.errorClass != "unconfirmed" ? o.error : nil].compactMap { $0 }.joined(separator: " "))
                     .font(.caption).foregroundStyle(o.status == .needsAttention ? .red : .secondary)
             }
             if o.isOpen, o.errorClass == "auth" {

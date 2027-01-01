@@ -109,7 +109,7 @@ struct SenderCard: View {
                 // One sheet at a time: compose opens once the card is down.
                 Task {
                     try? await Task.sleep(for: .milliseconds(450))
-                    model.composing = ComposeRequest(kind: .mailto(MailtoLink(to: [to])))
+                    model.present(ComposeRequest(kind: .mailto(MailtoLink(to: [to]))))
                 }
             }
             action(String(localized: "All mail"), "tray.full") {
@@ -288,7 +288,7 @@ struct SenderCard: View {
         dismiss()
         Task {
             try? await Task.sleep(for: .milliseconds(450))
-            model.composing = ComposeRequest(kind: .mailto(MailtoLink(to: [to])))
+            model.present(ComposeRequest(kind: .mailto(MailtoLink(to: [to]))))
         }
     }
 

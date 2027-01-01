@@ -286,6 +286,7 @@ public enum MailCapability {
     public static let providerContacts = "providerContacts"
     public static let sharedMailboxes = "sharedMailboxes"
     public static let aliasDiscovery = "aliasDiscovery"
+    public static let signatureLibrary = "signatureLibrary"
 }
 
 extension Message {

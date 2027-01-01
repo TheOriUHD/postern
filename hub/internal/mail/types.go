@@ -248,6 +248,9 @@ type MessageBody struct {
 	// QuoteLine is the first line (Text split on "\n") of the trailing
 	// quoted history; nil when there is none.
 	QuoteLine *int `json:"quoteLine,omitempty"`
+	// Encrypted: "smime" or "pgp" when the message is encrypted and can't be
+	// read here; clients say so instead of showing an empty message.
+	Encrypted string `json:"encrypted,omitempty"`
 	// Signature is the result of checking a PGP or S/MIME signature; nil
 	// when the message is not signed.
 	Signature *MessageSignature `json:"signature,omitempty"`
@@ -347,5 +350,6 @@ const (
 	entMessage    = "message"
 	entSplit      = "split"
 	entContact    = "contact"
+	entSignature  = "signature"
 	entInvalidate = "invalidate"
 )

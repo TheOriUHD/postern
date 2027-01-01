@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -128,6 +127,10 @@ func (s *Service) createIdentity(ctx context.Context, tx *store.Tx, userID strin
 		in.SignaturePlacement, in.Delegation); err != nil {
 		return in, err
 	}
+	// Its signatures (if any) are in the library already.
+	if _, err := tx.Exec(`UPDATE mail_identities SET signature_library = 1 WHERE id = ?`, in.ID); err != nil {
+		return in, err
+	}
 	if err := setIdentityComposeFont(tx, userID, in); err != nil {
 		return in, err
 	}
@@ -179,62 +182,93 @@ const (
 
 var signatureIDRe = regexp.MustCompile(`^[a-z0-9_]{1,40}$`)
 
-func (in identityInput) apply(i *mailapi.Identity) error {
-	if in.Email != nil {
-		e := lower(*in.Email)
-		if !validEmail(e) {
-			return httpx.BadRequest("Invalid email address")
-		}
-		i.Email = e
-	}
-	if in.Name != nil {
-		i.Name = strings.TrimSpace(*in.Name)
-	}
-	if in.Signatures != nil {
+// applySignatures takes what a client says about an address's signatures.
+// Older clients send the whole list (or only signatureHtml): an entry they
+// write edits the library entry of that id or adds one, and one they leave out
+// is only unassigned. Newer ones only send which entry is assigned.
+func (in identityInput) applySignatures(i *mailapi.Identity, l *library) error {
+	switch {
+	case in.Signatures != nil:
 		if len(*in.Signatures) > maxSignatures {
 			return httpx.BadRequest("An address can have at most %d signatures", maxSignatures)
 		}
 		seen := map[string]bool{}
+		renamed := map[string]string{}
 		list := make([]mailapi.Signature, 0, len(*in.Signatures))
 		for n, sg := range *in.Signatures {
 			if sg.ID == "" {
-				sg.ID = "sig_" + ids.Token(8)
+				sg.ID = newSignatureID()
 			}
 			sg.ID = strings.ToLower(sg.ID)
 			if !signatureIDRe.MatchString(sg.ID) || seen[sg.ID] {
 				return httpx.BadRequest("Invalid or repeated signature id %q", sg.ID)
 			}
 			seen[sg.ID] = true
-			sg.Name = strings.TrimSpace(sg.Name)
-			if sg.Name == "" {
-				sg.Name = "Signature " + strconv.Itoa(n+1)
+			if len(sg.HTML) > maxSignatureHTMLLen {
+				return httpx.E(http.StatusRequestEntityTooLarge, "too_large", "This signature is too large")
 			}
-			if r := []rune(sg.Name); len(r) > maxSignatureNameLen {
-				sg.Name = string(r[:maxSignatureNameLen])
-			}
+			sg.Name = cleanSignatureName(sg.Name, n+1)
 			sg.HTML = cleanSignature(sg.HTML)
+			cur, ok := l.get(sg.ID)
+			_, held := i.SignatureByID(sg.ID)
+			differs := cur.Name != sg.Name || (cur.HTML != sg.HTML && cleanSignature(cur.HTML) != sg.HTML)
+			// "sig_main" is the id every client gives an address's first
+			// signature: another address's one is not this one.
+			if ok && !held && differs && sg.ID == "sig_main" {
+				renamed[sg.ID] = newSignatureID()
+				sg.ID, ok = renamed[sg.ID], false
+			}
+			switch {
+			case !ok:
+				if err := l.add(sg.ID, sg.Name, sg.HTML, i.Email); err != nil {
+					return err
+				}
+			case differs:
+				cur.Name, cur.HTML = sg.Name, sg.HTML
+				l.put(cur)
+			}
 			list = append(list, sg)
 		}
 		i.Signatures = list
-	} else if in.SignatureHTML != nil {
-		// An older client edits "the" signature: the one for new mail, or
-		// a first one used for new mail and replies.
-		html := cleanSignature(*in.SignatureHTML)
-		done := false
-		for k := range i.Signatures {
-			if i.Signatures[k].ID == i.SignatureNewID && i.SignatureNewID != "" {
-				i.Signatures[k].HTML, done = html, true
+		// The references follow a renamed id.
+		for _, ref := range []*string{&i.SignatureNewID, &i.SignatureReplyID} {
+			if renamed[*ref] != "" {
+				*ref = renamed[*ref]
 			}
 		}
-		if !done && html != "" {
-			sg := mailapi.Signature{ID: "sig_main", Name: "Signature", HTML: html}
-			if _, taken := i.SignatureByID(sg.ID); taken {
-				sg.ID = "sig_" + ids.Token(8)
+		for _, ref := range []**string{&in.SignatureNewID, &in.SignatureReplyID} {
+			if *ref != nil && renamed[**ref] != "" {
+				id := renamed[**ref]
+				*ref = &id
 			}
-			i.Signatures = append(i.Signatures, sg)
-			i.SignatureNewID = sg.ID
+		}
+	case in.SignatureHTML != nil:
+		// The oldest clients edit "the" signature: the one for new mail.
+		if len(*in.SignatureHTML) > maxSignatureHTMLLen {
+			return httpx.E(http.StatusRequestEntityTooLarge, "too_large", "This signature is too large")
+		}
+		html := cleanSignature(*in.SignatureHTML)
+		cur, ok := l.get(i.SignatureNewID)
+		switch {
+		case html == "":
+			if ok && i.SignatureReplyID == i.SignatureNewID {
+				i.SignatureReplyID = ""
+			}
+			i.SignatureNewID = ""
+		case ok && cur.HTML != html && cleanSignature(cur.HTML) != html:
+			cur.HTML = html
+			l.put(cur)
+		case !ok:
+			id := "sig_main"
+			if _, taken := l.get(id); taken {
+				id = newSignatureID()
+			}
+			if err := l.add(id, "Signature", html, i.Email); err != nil {
+				return err
+			}
+			i.SignatureNewID = id
 			if i.SignatureReplyID == "" {
-				i.SignatureReplyID = sg.ID
+				i.SignatureReplyID = id
 			}
 		}
 	}
@@ -245,9 +279,32 @@ func (in identityInput) apply(i *mailapi.Identity) error {
 		i.SignatureReplyID = *in.SignatureReplyID
 	}
 	for _, ref := range []string{i.SignatureNewID, i.SignatureReplyID} {
-		if _, ok := i.SignatureByID(ref); ref != "" && !ok {
+		// A client that sends the whole list means its own entries.
+		_, ok := l.get(ref)
+		if in.Signatures != nil {
+			_, ok = i.SignatureByID(ref)
+		}
+		if ref != "" && !ok {
 			return httpx.BadRequest("There is no signature %q", ref)
 		}
+	}
+	return nil
+}
+
+// apply writes the input onto the identity; signatures go to the library l.
+func (in identityInput) apply(i *mailapi.Identity, l *library) error {
+	if in.Email != nil {
+		e := lower(*in.Email)
+		if !validEmail(e) {
+			return httpx.BadRequest("Invalid email address")
+		}
+		i.Email = e
+	}
+	if in.Name != nil {
+		i.Name = strings.TrimSpace(*in.Name)
+	}
+	if err := in.applySignatures(i, l); err != nil {
+		return err
 	}
 	if in.SignaturePlacement != nil {
 		switch *in.SignaturePlacement {
@@ -257,7 +314,7 @@ func (in identityInput) apply(i *mailapi.Identity) error {
 			return httpx.BadRequest("signaturePlacement must be \"above\" or \"below\"")
 		}
 	}
-	i.NormalizeSignatures(false)
+	assignSignatures(i, l)
 	if in.ReplyTo != nil {
 		r := lower(*in.ReplyTo)
 		if r != "" && !validEmail(r) {
@@ -296,6 +353,9 @@ func checkDelegation(m *mailboxRow, i mailapi.Identity) error {
 }
 
 func (s *Service) hListIdentities(w http.ResponseWriter, r *http.Request) error {
+	if err := s.adoptSignatures(r.Context(), httpx.MustPrincipal(r).UserID); err != nil {
+		return err
+	}
 	is, err := s.Identities(r.Context(), httpx.MustPrincipal(r).UserID)
 	if err != nil {
 		return err
@@ -335,10 +395,21 @@ func (s *Service) hCreateIdentity(w http.ResponseWriter, r *http.Request) error 
 			return httpx.NotFound("Mailbox")
 		}
 		id := mailapi.Identity{ID: in.ID, MailboxID: *in.MailboxID}
-		if err := in.apply(&id); err != nil {
+		if err := s.adoptSignaturesTx(r.Context(), tx, p.UserID); err != nil {
+			return err
+		}
+		rows, err := loadSignatureLibrary(r.Context(), tx, p.UserID)
+		if err != nil {
+			return err
+		}
+		lib := newLibrary(rows)
+		if err := in.apply(&id, lib); err != nil {
 			return err
 		}
 		if err := checkDelegation(mb, id); err != nil {
+			return err
+		}
+		if err := s.saveLibrary(r.Context(), tx, p.UserID, lib, ""); err != nil {
 			return err
 		}
 		out, err = s.createIdentity(r.Context(), tx, p.UserID, id)
@@ -358,6 +429,9 @@ func (s *Service) hPatchIdentity(w http.ResponseWriter, r *http.Request) error {
 	}
 	var out mailapi.Identity
 	err := s.d.Store.Tx(r.Context(), func(tx *store.Tx) error {
+		if err := s.adoptSignaturesTx(r.Context(), tx, p.UserID); err != nil {
+			return err
+		}
 		is, err := scanIdentities(r.Context(), tx, `user_id = ? AND id = ?`, p.UserID, r.PathValue("id"))
 		if err != nil {
 			return err
@@ -367,7 +441,15 @@ func (s *Service) hPatchIdentity(w http.ResponseWriter, r *http.Request) error {
 		}
 		id := is[0]
 		wasDefault := id.IsDefault
-		if err := in.apply(&id); err != nil {
+		rows, err := loadSignatureLibrary(r.Context(), tx, p.UserID)
+		if err != nil {
+			return err
+		}
+		lib := newLibrary(rows)
+		if err := in.apply(&id, lib); err != nil {
+			return err
+		}
+		if err := s.saveLibrary(r.Context(), tx, p.UserID, lib, id.ID); err != nil {
 			return err
 		}
 		if in.MailboxID != nil && *in.MailboxID != id.MailboxID {

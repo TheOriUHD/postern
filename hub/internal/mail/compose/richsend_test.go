@@ -18,6 +18,17 @@ import (
 	"postern/hub/internal/mail/mailapi"
 )
 
+func TestRestoreForwardImages(t *testing.T) {
+	const in = `<img data-postern-image="https://cdn.example/photo?a=1&amp;b=2" alt="A &amp; B">` +
+		`<img src="cid:edited" data-postern-image="https://cdn.example/old">` +
+		`<img data-postern-image="javascript:alert(1)" alt="Invalid">`
+	const want = `<img alt="A &amp; B" src="https://cdn.example/photo?a=1&amp;b=2">` +
+		`<img src="cid:edited"><img alt="Invalid">`
+	if got := restoreForwardImages(in); got != want {
+		t.Errorf("restored images: %s", got)
+	}
+}
+
 func TestComposeFontWrapperPlacement(t *testing.T) {
 	serif := mailapi.Identity{ComposeFont: "serif", ComposeFontSize: 18}
 	const wrap = `<div style="font-family:Georgia, 'Times New Roman', serif;font-size:18px">`

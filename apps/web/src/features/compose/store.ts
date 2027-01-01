@@ -69,7 +69,10 @@ export function localDrafts(): LocalDrafts {
 export function sessionFor(win: ComposeWindow, mc: MailClient): ComposeSession {
   let s = sessions.get(win.key);
   if (!s || s.isDisposed) {
-    s = new ComposeSession({ mc, local, onDraftId: (key, id) => updateCompose(key, { draftId: id }), notify: (n) => notifier?.(n) }, win, restores.get(win.key));
+    s = new ComposeSession({ mc, local, onDraftId: (key, id) => updateCompose(key, { draftId: id }), notify: (n) => {
+      if (n.kind === "alreadySent") dropCompose(win.key);
+      notifier?.(n);
+    } }, win, restores.get(win.key));
     restores.delete(win.key);
     sessions.set(win.key, s);
     installGuards();
@@ -130,6 +133,12 @@ function windowOf(key: string): ComposeWindow | undefined {
 }
 
 export function openCompose(opts: { draftId?: ID; initial?: Partial<DraftInput>; prefill?: ComposeWindow["prefill"]; threadId?: ID; full?: boolean }): string {
+  // Set aside while its files finish uploading: it is the same message, not a second window.
+  const aside = opts.draftId ? [...parked.values()].find((w) => w.draftId === opts.draftId || sessions.get(w.key)?.id === opts.draftId) : undefined;
+  if (aside) {
+    unparkCompose(aside.key, { focus: true });
+    return aside.key;
+  }
   const { windows } = compose.get();
   const existing = opts.draftId
     ? windows.find((w) => w.draftId === opts.draftId || sessions.get(w.key)?.id === opts.draftId)
@@ -175,7 +184,7 @@ export function closeCompose(key: string): void {
     restores.delete(key);
     return;
   }
-  void s.flush().then((ok) => {
+  void s.uploadsSettled().then(() => s.flush()).then((ok) => {
     // Reopened in the meantime: it is in use again.
     if (windowOf(key) || parked.has(key)) return;
     if (!ok && win && !s.isDisposed) {
@@ -211,6 +220,10 @@ export function parkCompose(key: string): void {
   parked.set(key, win);
   removeWindow(key);
   returnFocus(key, !!win.threadId);
+}
+
+export function isOnScreen(key: string): boolean {
+  return !!windowOf(key);
 }
 
 /** Bring a parked window back, as it was. `focus`: the user asked for it (Undo), so the caret goes back into the text. */
@@ -289,7 +302,8 @@ function installGuards(): void {
     const inDesktopApp = !!(window as { mailclientDesktop?: unknown }).mailclientDesktop;
     for (const s of sessions.values()) {
       s.persistLocalNow();
-      if (s.unprotected && !inDesktopApp) {
+      // A file still on its way is only in this page.
+      if ((s.unprotected || s.view.uploads.length > 0) && !inDesktopApp) {
         e.preventDefault();
         // Older browsers only ask when this is set.
         e.returnValue = "";

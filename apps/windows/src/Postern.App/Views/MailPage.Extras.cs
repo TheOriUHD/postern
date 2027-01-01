@@ -172,13 +172,16 @@ public sealed partial class MailPage
                     var failed = (string?)o["status"] == "failed";
                     var device = (string?)o["owner"] == "device";
                     var at = DateTimeOffset.TryParse((string?)o["sendAt"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var sa) ? sa : DateTimeOffset.Now;
+                    // Failed before and tried again: why, and when.
+                    var retrying = !failed && (string?)o["error"] is { Length: > 0 } why
+                        ? Loc.Format("MailSpecial_NotSentYet", why, Core.Commands.Presets.Describe(at.LocalDateTime, DateTime.Now)) : null;
                     rows.Add(new SpecialRow
                     {
                         Id = (string?)o["id"] ?? "", Kind = "outbox", Json = o, Glyph = failed ? "" : "", Failed = failed,
                         Title = Addresses(o["to"]) is { Length: > 0 } to ? to : Loc.Get("MailSpecial_NoRecipients"),
                         Subtitle = (string?)o["subject"] is { Length: > 0 } subj ? subj : Loc.Get("Mail_NoSubject"),
                         Meta = failed ? Loc.Get("MailSpecial_NotSent") : (string?)o["status"] == "sending" ? Loc.Get("MailSpecial_Sending") : Loc.Format("MailSpecial_Sends", Core.Commands.Presets.Describe(at.LocalDateTime, DateTime.Now)),
-                        Error = failed ? ((string?)o["error"] ?? Loc.Get("MailSpecial_CouldntSend")) : device ? Loc.Get("MailSpecial_FromDevice") : "",
+                        Error = failed ? ((string?)o["error"] ?? Loc.Get("MailSpecial_CouldntSend")) : retrying is not null ? retrying : device ? Loc.Get("MailSpecial_FromDevice") : "",
                     });
                 }
                 SetEmpty("\uE916", Loc.Get("MailSpecial_NothingScheduledTitle"), Loc.Get("MailSpecial_NothingScheduledBody"));
@@ -265,6 +268,10 @@ public sealed partial class MailPage
     {
         if (action == "cancel" && !row.Failed && !await ConfirmAsync(Loc.Get("MailSpecial_StopTitle"), Loc.Get("MailSpecial_StopBody"), Loc.Get("MailSpecial_StopAndEdit")))
             return;
+        // It may already be out: a second copy only goes when the person says so.
+        if (action == "send-now" && (bool?)row.Json?["maybeSent"] == true
+            && !await ConfirmAsync(Loc.Get("MailSpecial_SendAgainTitle"), Loc.Get("MailSpecial_SendAgainBody"), Loc.Get("MailSpecial_SendAgain")))
+            return;
         try
         {
             var res = await _s.Api!.SendJsonAsync(HttpMethod.Post, $"/api/v1/outbox/{Uri.EscapeDataString(row.Id)}/{action}");
@@ -278,6 +285,9 @@ public sealed partial class MailPage
         await LoadDraftCountsAsync();
         await LoadSpecialAsync();
     }
+
+    /// <summary>Retried sends already said (outbox id and reason).</summary>
+    private readonly HashSet<string> _toldRetry = [];
 
     /// <summary>Counts for the Drafts and Scheduled entries in the navigation.</summary>
     private async Task LoadDraftCountsAsync()
@@ -293,6 +303,12 @@ public sealed partial class MailPage
             _outboxFailed = items.Count(i => (string?)i["status"] == "failed");
             _outboxCount = items.Count(i => (string?)i["status"] == "scheduled" && (bool?)i["isUndoWindow"] != true);
             SetDraftsAndOutbox(drafts?["drafts"] as JsonArray, items);
+            foreach (var i in items.Where(i => (string?)i["status"] == "scheduled"))
+            {
+                if ((string?)i["error"] is not { Length: > 0 } why || !_toldRetry.Add((string?)i["id"] + why)) continue;
+                var at = DateTimeOffset.TryParse((string?)i["sendAt"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var sa) ? sa : DateTimeOffset.Now;
+                ShowNote(Loc.Format("MailSpecial_NotSentYet", why, Core.Commands.Presets.Describe(at.LocalDateTime, DateTime.Now)), error: true);
+            }
             BuildNav();
             FailedBanner.IsOpen = _outboxFailed > 0 && _query.View != "scheduled";
             FailedBanner.Title = Loc.Plural("MailSpecial_FailedBanner", _outboxFailed);

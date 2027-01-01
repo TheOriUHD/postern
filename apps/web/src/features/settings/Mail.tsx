@@ -33,6 +33,7 @@ const SOUND_LABELS: Record<MailboxSound, string> = {
 };
 
 const SignatureSettingsEditor = lazy(() => import("./RichEditors").then((m) => ({ default: m.SignatureSettingsEditor })));
+const AddressSignatures = lazy(() => import("./Signatures").then((m) => ({ default: m.AddressSignatures })));
 const TemplateEditor = lazy(() => import("./RichEditors").then((m) => ({ default: m.TemplateEditor })));
 
 /**
@@ -373,6 +374,7 @@ export function IdentitySettings() {
   const mailboxes = useSorted("mailbox");
   const hub = useSingleton("hub");
   const canFind = !!hub?.capabilities.includes("aliasDiscovery");
+  const hasLibrary = !!hub?.capabilities.includes("signatureLibrary");
   const canDelegate = !!hub?.capabilities.includes("sharedMailboxes");
   const [finding, setFinding] = useState<Mailbox | null>(null);
   const [adding, setAdding] = useState<ID | null>(null);
@@ -405,7 +407,10 @@ export function IdentitySettings() {
     }
   };
   return (
-    <Page title={t("Identities & signatures")} description={t("The addresses you send from, each with its own name and signature. A reply starts from the address the message was sent to.")}>
+    <Page
+      title={hasLibrary ? t("Identities") : t("Identities & signatures")}
+      description={hasLibrary ? t("The addresses you send from, each with its own name. A reply starts from the address the message was sent to.") : t("The addresses you send from, each with its own name and signature. A reply starts from the address the message was sent to.")}
+    >
       <StoreList>
         {!mailboxes.length && (
           <Section>
@@ -443,7 +448,7 @@ export function IdentitySettings() {
                           onClick={() =>
                             confirm({
                               title: t("Delete {email}?", { email: i.email }),
-                              description: t("You can no longer send from this address, and its signature is deleted. Mail you already sent stays."),
+                              description: hasLibrary ? t("You can no longer send from this address. Your signatures stay, and so does mail you already sent.") : t("You can no longer send from this address, and its signature is deleted. Mail you already sent stays."),
                               confirmLabel: t("Delete address"),
                               done: t("{email} was deleted.", { email: i.email }),
                               run: async () => {
@@ -519,17 +524,23 @@ export function IdentitySettings() {
                   <div className="compose-font-preview" style={styleOf(composeFontStyle(i.composeFont, i.composeFontSize))} aria-hidden>
                     {t("The quick brown fox jumps over the lazy dog.")}
                   </div>
-                  <Row label={i.signatures ? t("Signatures") : t("Signature")} stack>
-                    <Suspense
-                      fallback={
-                        <div className="sig-editor" aria-busy>
-                          <Spinner size={14} />
-                        </div>
-                      }
-                    >
-                      <SignatureSettingsEditor identity={i} onSave={(change) => patch(i, change)} />
+                  {hasLibrary ? (
+                    <Suspense fallback={null}>
+                      <AddressSignatures identity={i} />
                     </Suspense>
-                  </Row>
+                  ) : (
+                    <Row label={i.signatures ? t("Signatures") : t("Signature")} stack>
+                      <Suspense
+                        fallback={
+                          <div className="sig-editor" aria-busy>
+                            <Spinner size={14} />
+                          </div>
+                        }
+                      >
+                        <SignatureSettingsEditor identity={i} onSave={(change) => patch(i, change)} />
+                      </Suspense>
+                    </Row>
+                  )}
                 </div>
               ))}
             {adding === mb.id ? (

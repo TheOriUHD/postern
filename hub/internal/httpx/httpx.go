@@ -37,6 +37,25 @@ type Error struct {
 	Message string
 	Details any
 	Err     error // internal cause, never sent to clients
+	// Detail is the technical cause (a server's own words, a Go error), for a
+	// "Details" disclosure. Never part of Message and never translated.
+	Detail string
+}
+
+// WithDetail returns e carrying err's text as its technical detail.
+func (e *Error) WithDetail(err error) *Error {
+	if err != nil {
+		e.Err, e.Detail = err, clipDetail(err.Error())
+	}
+	return e
+}
+
+func clipDetail(s string) string {
+	const limit = 500
+	if r := []rune(s); len(r) > limit {
+		return string(r[:limit]) + "…"
+	}
+	return s
 }
 
 func (e *Error) Error() string {
@@ -168,6 +187,11 @@ type errorBody struct {
 		Code    string `json:"code"`
 		Message string `json:"message"`
 		Details any    `json:"details,omitempty"`
+		// UserText says Message is a sentence written for the person, in
+		// their language: the apps show it as it is, however long it is.
+		// Without it (an older Hub, an internal error) they use their own words.
+		UserText bool   `json:"userText,omitempty"`
+		Detail   string `json:"detail,omitempty"`
 	} `json:"error"`
 }
 
@@ -197,6 +221,8 @@ func WriteError(w http.ResponseWriter, r *http.Request, log *slog.Logger, err er
 	body.Error.Code = e.Code
 	body.Error.Message = Localize(r, e.Message)
 	body.Error.Details = e.Details
+	body.Error.UserText = e.Code != CodeInternal
+	body.Error.Detail = e.Detail
 	WriteJSON(w, e.Status, body)
 }
 

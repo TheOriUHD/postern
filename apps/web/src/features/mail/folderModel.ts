@@ -4,7 +4,7 @@
  * folders the sidebar shows (favorites, hidden ones).
  */
 import type { Folder, FolderRole, ID, Mailbox } from "@postern/protocol";
-import { plural, t } from "../../lib/i18n";
+import { N_, plural, t } from "../../lib/i18n";
 import { buildTree, type TreeRow } from "./sidebarModel";
 
 /** The same colours as tags. */
@@ -154,4 +154,25 @@ export function followFolder(gone: Pick<Folder, "mailboxId" | "path">, folders: 
   }
   for (const f of folders) if (f.mailboxId === gone.mailboxId && f.path === path) return f;
   return null;
+}
+
+const ROLE_NAMES: Partial<Record<Folder["role"], string>> = {
+  inbox: N_("Inbox"),
+  sent: N_("Sent"),
+  drafts: N_("Drafts"),
+  archive: N_("Archive|folder"),
+  trash: N_("Trash"),
+  spam: N_("Spam"),
+  all: N_("All mail"),
+};
+
+/** The app's own name for a standard folder ("Trash" for the provider's "Deleted Items"); its own name for the rest. */
+export function folderName(f: Pick<Folder, "role" | "name">): string {
+  const role = ROLE_NAMES[f.role];
+  return role ? t(role) : f.name;
+}
+
+/** The same for a list of targets, where the rest show their whole path. */
+export function folderLabel(f: Pick<Folder, "role" | "path" | "name">): string {
+  return ROLE_NAMES[f.role] ? folderName(f) : f.path || f.name;
 }

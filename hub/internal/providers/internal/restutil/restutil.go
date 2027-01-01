@@ -124,6 +124,9 @@ func (e *HTTPError) Error() string {
 	return b.String()
 }
 
+// Refusal is the provider's own answer, for text shown to a person.
+func (e *HTTPError) Refusal() (status int, message string) { return e.Status, e.Message }
+
 // ReadErrorBody reads at most MaxErrorBody bytes of resp.Body.
 func ReadErrorBody(resp *http.Response) []byte {
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, MaxErrorBody))

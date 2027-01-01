@@ -26,6 +26,8 @@ New-Item -ItemType Directory -Force $data | Out-Null
 $hubPort = 28080 + $off; $imapPort = 21143 + $off; $smtpPort = 21025 + $off; $ctlPort = 21080 + $off
 $hub = "http://127.0.0.1:$hubPort"
 $procs = @()
+# Another Hub on this port (a demo, another run) would answer instead of ours, and the test would talk to it.
+foreach ($p in $hubPort, $ctlPort) { if (Get-NetTCPConnection -State Listen -LocalPort $p -ErrorAction SilentlyContinue) { throw "port $p is in use: pick another -Instance" } }
 
 function Wait-Url($url, $seconds) {
   $deadline = (Get-Date).AddSeconds($seconds)

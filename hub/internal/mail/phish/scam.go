@@ -527,7 +527,7 @@ func Risk(ws []mailapi.SecurityWarning) string {
 		case KindBrand, KindLookalikeDomain, KindDisplayNameSpoof:
 			points += 2
 			forged = true
-		case KindAuthFailed, KindSuspiciousDomain, KindSuspiciousLink, KindImpersonation:
+		case KindAuthFailed, KindSuspiciousDomain, KindSuspiciousLink, KindImpersonation, KindDisguisedFile:
 			points += 2
 		case KindLinkMismatch, KindReplyToMismatch:
 			points++

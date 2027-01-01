@@ -322,8 +322,12 @@ func (s *Service) wakeSnoozed(ctx context.Context, userID string) error {
 				if latest.Seen && !latest.Outgoing {
 					unread = append(unread, latest.ID)
 				}
-				if !sum.InInbox && !latest.InTrash && !latest.InSpam {
-					moveBack = append(moveBack, tid)
+				if !sum.InInbox {
+					if id, err := s.wakeMessage(ctx, tx, tid); err != nil {
+						return err
+					} else if id != "" {
+						moveBack = append(moveBack, id)
+					}
 				}
 			}
 			notes = append(notes, n)
@@ -343,7 +347,7 @@ func (s *Service) wakeSnoozed(ctx context.Context, userID string) error {
 		cmds = append(cmds, mailapi.Command{ID: ids.New("cmd"), Type: "message.markRead", MessageIDs: unread, Read: mailapi.Bool(false)})
 	}
 	if len(moveBack) > 0 {
-		cmds = append(cmds, mailapi.Command{ID: ids.New("cmd"), Type: "thread.moveToInbox", ThreadIDs: moveBack})
+		cmds = append(cmds, mailapi.Command{ID: ids.New("cmd"), Type: "message.moveToInbox", MessageIDs: moveBack})
 	}
 	if len(cmds) > 0 {
 		s.Exec(ctx, userID, "", cmds)
@@ -421,7 +425,13 @@ func (s *Service) fireFollowUps(ctx context.Context, userID string) error {
 				continue
 			}
 			if !sum.InInbox {
-				moveBack = append(moveBack, tid)
+				id, err := s.wakeMessage(ctx, tx, tid)
+				if err != nil {
+					return err
+				}
+				if id != "" {
+					moveBack = append(moveBack, id)
+				}
 			}
 			n := core.Notification{ID: ids.New("ntf"), UserID: userID, Kind: core.NotifyFollowUp, ThreadID: tid,
 				From: sum.LastFrom, Title: "No reply yet: " + sum.Subject, Subject: sum.Subject, Snippet: sum.Snippet, At: now}
@@ -446,12 +456,26 @@ func (s *Service) fireFollowUps(ctx context.Context, userID string) error {
 		return err
 	}
 	if len(moveBack) > 0 {
-		s.Exec(ctx, userID, "", []mailapi.Command{{ID: ids.New("cmd"), Type: "thread.moveToInbox", ThreadIDs: moveBack}})
+		s.Exec(ctx, userID, "", []mailapi.Command{{ID: ids.New("cmd"), Type: "message.moveToInbox", MessageIDs: moveBack}})
 	}
 	for _, n := range notes {
 		s.Notify(ctx, n)
 	}
 	return nil
+}
+
+// wakeMessage is the one message a conversation returning to the Inbox is
+// moved back with: the newest received one (the newest of all when nothing was
+// received, as for a reminder about one's own mail). Older mail of the
+// conversation stays where it was filed, and nothing comes back from Trash or
+// Spam: "" when that message is there.
+func (s *Service) wakeMessage(ctx context.Context, q querier, threadID string) (string, error) {
+	msgs, err := s.loadMessagesLite(ctx, q, `m.thread_id = ? AND m.deleting = 0 AND m.draft = 0
+		ORDER BY m.outgoing, m.received_at DESC, m.n DESC LIMIT 1`, threadID)
+	if err != nil || len(msgs) == 0 || msgs[0].InTrash || msgs[0].InSpam || msgs[0].InInbox {
+		return "", err
+	}
+	return msgs[0].ID, nil
 }
 
 func nameOrEmail(a mailapi.Address) string {

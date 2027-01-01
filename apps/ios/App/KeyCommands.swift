@@ -24,7 +24,7 @@ enum ShortcutAction {
         case "nav.open": if model.openThread == nil { model.openNext(1) }
         case "nav.back": model.openThread = nil
         case "nav.search": model.focusSearch()
-        case "thread.archive": if has { model.canArchiveHere ? model.archive(ids) : model.moveToInbox(ids) }
+        case "thread.archive": if has { model.offersArchive(model.detail?.thread) ? model.archive(ids) : model.moveToInbox(ids) }
         case "thread.trash": if has { model.trash(ids) }
         case "thread.spam": if has { model.spam(ids) }
         case "thread.star": if has { model.toggleFlag(ids) }
@@ -384,12 +384,12 @@ struct CommandPalette: View {
                 model.place = .mailbox(mb.id)
             })
             for f in store.folderTree(mailbox: mb.id).map(\.folder) where f.selectable && f.role == .custom && !f.hidden {
-                out.append(Item(id: "f:\(f.id)", title: String(localized: "Go to \(f.path)"), group: mb.title, symbol: "folder") {
+                out.append(Item(id: "f:\(f.id)", title: String(localized: "Go to \(f.shownPath)"), group: mb.title, symbol: "folder") {
                     model.place = .folder(f.id)
                 })
                 if open {
                     let ids = model.current
-                    out.append(Item(id: "mv:\(f.id)", title: String(localized: "Move to \(f.path)"), group: mb.title, symbol: "folder.badge.plus") {
+                    out.append(Item(id: "mv:\(f.id)", title: String(localized: "Move to \(f.shownPath)"), group: mb.title, symbol: "folder.badge.plus") {
                         model.move(ids, to: f)
                     })
                 }
@@ -402,7 +402,7 @@ struct CommandPalette: View {
             if open {
                 let ids = model.current
                 out.append(Item(id: "tt:\(t.id)", title: String(localized: "Tag with \(t.name)"), group: String(localized: "Tags"), symbol: "tag.fill") {
-                    model.act([.tag(threadIds: Array(ids), tagId: t.id, add: true)], note: String(localized: "Tagged \(t.name)"))
+                    model.act([.tag(threadIds: model.conversations(ids), tagId: t.id, add: true)], note: String(localized: "Tagged \(t.name)"))
                 })
             }
         }

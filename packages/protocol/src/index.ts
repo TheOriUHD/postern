@@ -34,6 +34,7 @@ export type ErrorCode =
   | "forbidden"
   | "not_found"
   | "conflict"
+  | "already_sending" // 409: the draft is in the outbox (queued, sending or recently sent); details.item = the OutboxItem
   | "gone" // sync cursor expired → re-bootstrap
   | "too_large"
   | "rate_limited"
@@ -49,7 +50,15 @@ export type ErrorCode =
   | "internal";
 
 export interface ApiErrorBody {
-  error: { code: ErrorCode; message: string; details?: unknown };
+  error: {
+    code: ErrorCode;
+    message: string;
+    details?: unknown;
+    /** `message` is a sentence written for the person, in their language: show it as it is. */
+    userText?: boolean;
+    /** The technical cause (a server's own words), for a "Details" disclosure. Never a message. */
+    detail?: string;
+  };
 }
 
 /** Product name — change here (and in hub/internal/version) to rebrand. */
@@ -113,6 +122,9 @@ export type Capability =
   | "mailboxSets"
   /** Command "view.markAllRead": mark everything in a list read, the unified Inbox included. */
   | "viewMarkAllRead"
+  /** Command "command.restore": undo that puts every message a command moved back where it was.
+   *  A server without it is undone with inverse commands. */
+  | "commandRestore"
   /** GET /threads takes sort, order, filter and unit (message lists); thread.flag takes color and
    *  dueAt; the commands view.empty and message.archive / moveToInbox / move / spam exist. */
   | "listPower"
@@ -150,7 +162,9 @@ export type Capability =
   /** POST /mailboxes/{id}/shared (Microsoft shared or delegated mailboxes), Identity.delegation. */
   | "sharedMailboxes"
   /** GET /mailboxes/{id}/aliases (send-as addresses the provider knows). */
-  | "aliasDiscovery";
+  | "aliasDiscovery"
+  /** /signatures: one signature library per person, shared by their addresses. */
+  | "signatureLibrary";
 
 /** GET /api/v1/info — public. */
 export interface HubInfo {
@@ -1028,6 +1042,30 @@ export interface Signature {
   name: string;
   html: string;
 }
+/**
+ * One entry of a person's signature library (capability "signatureLibrary"). Addresses refer to
+ * it with Identity.signatureNewId / signatureReplyId, so editing it changes it everywhere.
+ *
+ * GET /api/v1/signatures → {signatures}; POST (SignatureInput) → LibrarySignature;
+ * PATCH /{id} → LibrarySignature; DELETE /{id} → 204 (the addresses that used it have none).
+ * At most 100 per person; html is sanitised like signatureHtml, pictures are signature uploads.
+ * Changes arrive as entity "signature", followed by "identity" for every address it changes.
+ *
+ * Identity.signatures stays the entries an address uses or used (what older apps list and edit:
+ * writing one edits the library entry of that id or adds one; leaving one out only unassigns it).
+ * Newer apps only write signatureNewId, signatureReplyId and signaturePlacement.
+ */
+export interface LibrarySignature extends Signature {
+  sortOrder: number;
+  updatedAt: ISODate;
+}
+export interface SignatureInput {
+  /** Client-generated id (offline-first creates): [a-z0-9_]{1,40}. */
+  id?: ID;
+  name: string;
+  html?: string;
+  sortOrder?: number;
+}
 /** GET /api/v1/identities → {identities}; POST → Identity; PATCH /{id} → Identity; DELETE /{id} → 204.
  *  Every mailbox always has at least one identity (created automatically).
  *  PATCH with `signatures` replaces the whole list; signatureNewId/signatureReplyId must name one
@@ -1237,7 +1275,9 @@ export interface SecurityWarning {
     /** The sender's domain looks made up (random letters and digits). */
     | "suspicious_domain"
     /** A link leads to an address that imitates a well-known company or hides where it goes. */
-    | "suspicious_link";
+    | "suspicious_link"
+    /** A file is a program whose name pretends to be a document. */
+    | "disguised_file";
   message: string;
 }
 
@@ -1398,6 +1438,9 @@ export interface MessageBody {
    *  attribute `data-quote` on exactly one element instead. Links carry `data-host` (the real
    *  host, punycode kept) and `data-mismatch` (the domain the link text shows, when it differs). */
   quoteLine?: number;
+  /** The message is encrypted and can't be read here: say so instead of showing an empty
+   *  message (its encrypted file, if any, is still listed and can be saved). */
+  encrypted?: "smime" | "pgp";
   /** PGP or S/MIME signature check; absent when the message is not signed. */
   signature?: MessageSignature;
   /** Companies behind the blocked trackers ("Mailchimp", "HubSpot"), unique, in order found.
@@ -1691,7 +1734,8 @@ export interface AttachmentPage {
  * entries), then performs the provider operation in the background. If the provider
  * permanently rejects it, the Hub reverts and emits the corrected state.
  * `id` is client-generated (UUID) and makes retries idempotent.
- * Clients implement undo by sending the inverse command.
+ * Clients implement undo of a command that moves mail with "command.restore" (capability
+ * "commandRestore"), else by sending the inverse command.
  */
 export type Command =
   | { id: string; type: "thread.markRead"; threadIds: ID[]; read: boolean }
@@ -1703,12 +1747,17 @@ export type Command =
    *  conversation's messages; safe: false brings it back (Undo). */
   | { id: string; type: "thread.markSafe"; threadIds: ID[]; safe: boolean }
   | { id: string; type: "thread.archive"; threadIds: ID[] }
-  | { id: string; type: "thread.moveToInbox"; threadIds: ID[] }
+  /** view: the list the command came from ("trash", "spam"). Without it, messages of a conversation
+   *  that are in Trash or Spam stay there as long as something else moves. */
+  | { id: string; type: "thread.moveToInbox"; threadIds: ID[]; view?: string }
   | { id: string; type: "thread.trash"; threadIds: ID[] }
   | { id: string; type: "thread.spam"; threadIds: ID[]; spam: boolean }
-  | { id: string; type: "thread.delete"; threadIds: ID[] } // permanent; only for threads in trash/spam
+  | { id: string; type: "thread.delete"; threadIds: ID[] } // permanent; only what is in trash/spam
+  /** Takes back the command with that id (kept 30 days): each message it moved, or marked read, is put
+   *  back as it was, unless it has been moved since. data: {restored: number}. */
+  | { id: string; type: "command.restore"; commandId: string }
   /** A folder of another mailbox: each message is copied there and the original goes to its trash (async). */
-  | { id: string; type: "thread.move"; threadIds: ID[]; folderId: ID }
+  | { id: string; type: "thread.move"; threadIds: ID[]; folderId: ID; view?: string }
   | { id: string; type: "thread.tag"; threadIds: ID[]; tagId: ID; add: boolean }
   | { id: string; type: "thread.snooze"; threadIds: ID[]; until: ISODate | null }
   | { id: string; type: "thread.pin"; threadIds: ID[]; pinned: boolean }
@@ -1900,6 +1949,12 @@ export interface OutboxItem {
   createdAt: ISODate;
   /** The conversation is archived once this is sent (SendRequest.archive). */
   archive?: boolean;
+  /**
+   * Only with status "failed": the provider never confirmed the send, so the message may have been
+   * delivered. Ask before sending it again. A "scheduled" item with `error` was tried and waits for
+   * its next try at `sendAt`.
+   */
+  maybeSent?: boolean;
 }
 
 /**
@@ -2865,6 +2920,8 @@ export interface Bootstrap {
   mailboxes: Mailbox[];
   folders: Folder[];
   identities: Identity[];
+  /** The signature library (older Hubs: missing). */
+  signatures?: LibrarySignature[];
   spaces: Space[];
   tags: Tag[];
   rules: Rule[];
@@ -2896,6 +2953,7 @@ export type EntityName =
   | "mailbox"
   | "folder"
   | "identity"
+  | "signature"
   | "space"
   | "tag"
   | "thread" // data ThreadSummary
@@ -2928,6 +2986,7 @@ export interface EntityPayloads {
   mailbox: Mailbox;
   folder: Folder;
   identity: Identity;
+  signature: LibrarySignature;
   space: Space;
   tag: Tag;
   thread: ThreadSummary;
@@ -3310,6 +3369,10 @@ export const ENDPOINTS: readonly EndpointSpec[] = [
   { method: "POST", path: "/api/v1/splits", access: "authed", owner: "mail" },
   { method: "PATCH", path: "/api/v1/splits/{id}", access: "authed", owner: "mail" },
   { method: "DELETE", path: "/api/v1/splits/{id}", access: "authed", owner: "mail" },
+  { method: "GET", path: "/api/v1/signatures", access: "authed", owner: "mail" },
+  { method: "POST", path: "/api/v1/signatures", access: "authed", owner: "mail" },
+  { method: "PATCH", path: "/api/v1/signatures/{id}", access: "authed", owner: "mail" },
+  { method: "DELETE", path: "/api/v1/signatures/{id}", access: "authed", owner: "mail" },
   { method: "GET", path: "/api/v1/templates", access: "authed", owner: "mail" },
   { method: "POST", path: "/api/v1/templates", access: "authed", owner: "mail" },
   { method: "PATCH", path: "/api/v1/templates/{id}", access: "authed", owner: "mail" },

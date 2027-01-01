@@ -431,11 +431,18 @@ production"): tokens of a client in "Testing" expire after 7 days ([Gmail](provi
 
 | Message | Cause and fix |
 |---|---|
-| "The server rejected the sign-in. Check the username and password. Gmail, iCloud, Yahoo and many others require an app-specific password when two-step verification is on." | Use an app password from your provider. See your provider's page under [Providers](providers.md). |
-| "Couldn't connect to imap.example.com: the connection timed out. Check the server name, port and security setting." | Wrong host or port, or a firewall blocks outgoing connections from the Hub. Test from the Hub machine: `nc -vz imap.example.com 993`. |
+| "The incoming mail server imap.example.com was not found. Check the spelling of the server name." | Typo in the server name, or your Hub has no working DNS. The same message exists for the outgoing server. |
+| "… refused the connection on port 993 …" / "… didn't answer on port 993 …" | Wrong port or security setting, or a firewall blocks outgoing connections from the Hub. Test from the Hub machine: `nc -vz imap.example.com 993`. |
+| "The certificate of the incoming mail server … isn't valid for this name / has expired / comes from an issuer that isn't trusted." | Use the server name your provider gives; an expired certificate has to be renewed by the provider. |
+| "… doesn't use TLS on port …" / "… doesn't offer STARTTLS on port …" | Switch between TLS and STARTTLS, or use the provider's port. |
+| "… is busy and didn't accept the sign-in. Wait a few minutes, then try again." | The provider limits sign-ins or has a short outage. |
+| "… rejected the sign-in …" | Wrong username or password, or your provider wants an app password. See your provider's page under [Providers](providers.md). |
+| "IMAP access is switched off for this mailbox …" | Switch IMAP on in your provider's settings. |
 | "This mailbox is already connected. Update its credentials instead." | It is there already. Use **Reconnect** in **Settings → Mailboxes**. |
 | "Gmail sign-in needs a Google OAuth client configured by the Hub admin (and an HTTPS address). You can use an app password with IMAP instead." | See [Gmail](providers/gmail.md). |
 | "Google sign-in isn't set up on this Hub. An administrator can add a Google OAuth client in Settings → Providers." | The admin has not added a Google client. Same for Microsoft. |
+
+The technical cause (the server's own words) is in the Hub's log, under "connection check failed".
 
 ### "Having trouble getting new mail. Trying again automatically."
 

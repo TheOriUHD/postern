@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	goimap "github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
@@ -17,6 +18,7 @@ func (a *Adapter) Apply(ctx context.Context, op provider.Operation) (provider.Op
 	ctx, cancel := withTimeout(ctx, defaultTimeout)
 	defer cancel()
 	res := provider.OperationResult{Moved: map[string]provider.MessageRef{}}
+	a.retrying = op.Retry
 	switch op.Kind {
 	case provider.OpAddLabel, provider.OpRemoveLabel:
 		return res, provider.ErrNotSupported
@@ -67,7 +69,7 @@ var errGone = fmt.Errorf("imap: %w", provider.ErrGone)
 
 // errFolderReset: the folder's UIDVALIDITY changed since the refs were
 // taken; the engine retries once the sync has re-mapped them.
-var errFolderReset = errors.New("imap: folder was reset; waiting for the re-sync")
+var errFolderReset = fmt.Errorf("imap: folder was reset: %w", provider.ErrNotYet)
 
 func (a *Adapter) applyFolder(ctx context.Context, op provider.Operation, folder string, refs []provider.MessageRef, res *provider.OperationResult) error {
 	return a.do(ctx, func(c *imapclient.Client) error {
@@ -282,13 +284,36 @@ func (a *Adapter) moveTo(c *imapclient.Client, from string, uids []goimap.UID, t
 			dstUIDs, _ = d.Nums()
 		}
 	} else {
-		cd, err := c.Copy(set, target).Wait()
-		if err != nil {
-			return mapError(err)
+		// COPY, then delete: a connection lost in between leaves both. A
+		// repeated attempt looks in the target first and copies only what
+		// isn't there yet.
+		var done map[goimap.UID]goimap.UID
+		if a.retrying {
+			var err error
+			if done, destUV, err = a.alreadyCopied(c, from, uids, target); err != nil {
+				return err
+			}
 		}
-		destUV = cd.UIDValidity
-		srcUIDs, _ = cd.SourceUIDs.Nums()
-		dstUIDs, _ = cd.DestUIDs.Nums()
+		var todo []goimap.UID
+		for _, u := range uids {
+			if _, ok := done[u]; !ok {
+				todo = append(todo, u)
+			}
+		}
+		if len(todo) > 0 {
+			cd, err := c.Copy(goimap.UIDSetNum(todo...), target).Wait()
+			if err != nil {
+				return mapError(err)
+			}
+			destUV = cd.UIDValidity
+			srcUIDs, _ = cd.SourceUIDs.Nums()
+			dstUIDs, _ = cd.DestUIDs.Nums()
+		}
+		if len(srcUIDs) == len(dstUIDs) {
+			for su, du := range done {
+				srcUIDs, dstUIDs = append(srcUIDs, su), append(dstUIDs, du)
+			}
+		}
 		if err := a.deleteUIDs(c, set); err != nil {
 			return err
 		}
@@ -376,4 +401,68 @@ func (a *Adapter) gmailArchive(c *imapclient.Client, folder string, uids []goima
 		return nil
 	}
 	return a.moveTo(c, "INBOX", inInbox, all.RemoteID, map[goimap.UID]provider.MessageRef{}, res)
+}
+
+// copyMark is what a copy of a message keeps from its original.
+type copyMark struct {
+	messageID string
+	size      int64
+	date      int64 // INTERNALDATE, unix seconds
+}
+
+func markOf(b *imapclient.FetchMessageBuffer) copyMark {
+	m := copyMark{size: b.RFC822Size, date: b.InternalDate.Unix()}
+	if b.Envelope != nil {
+		m.messageID = b.Envelope.MessageID
+	}
+	return m
+}
+
+// alreadyCopied finds which of uids (in the selected folder from) have a copy
+// in target: same Message-ID, size and internal date. It returns the pairs and
+// target's UIDVALIDITY, with from selected again.
+func (a *Adapter) alreadyCopied(c *imapclient.Client, from string, uids []goimap.UID, target string) (map[goimap.UID]goimap.UID, uint32, error) {
+	opts := &goimap.FetchOptions{UID: true, Envelope: true, RFC822Size: true, InternalDate: true}
+	src, err := c.Fetch(goimap.UIDSetNum(uids...), opts).Collect()
+	if err != nil {
+		return nil, 0, mapError(err)
+	}
+	sel, err := a.selectFolder(c, target, true)
+	if err != nil {
+		return nil, 0, err
+	}
+	found := map[goimap.UID]goimap.UID{}
+	used := map[goimap.UID]bool{}
+	for _, b := range src {
+		want := markOf(b)
+		crit := &goimap.SearchCriteria{}
+		if want.messageID != "" {
+			crit.Header = []goimap.SearchCriteriaHeaderField{{Key: "Message-ID", Value: want.messageID}}
+		} else {
+			day := b.InternalDate.UTC().Truncate(24 * time.Hour)
+			crit.Since, crit.Before = day.AddDate(0, 0, -1), day.AddDate(0, 0, 2)
+		}
+		data, err := c.UIDSearch(crit, a.searchOpts()).Wait()
+		if err != nil {
+			return nil, 0, mapError(err)
+		}
+		hits := data.AllUIDs()
+		if len(hits) == 0 {
+			continue
+		}
+		got, err := c.Fetch(goimap.UIDSetNum(hits...), opts).Collect()
+		if err != nil {
+			return nil, 0, mapError(err)
+		}
+		for _, h := range got {
+			if !used[h.UID] && markOf(h) == want {
+				found[b.UID], used[h.UID] = h.UID, true
+				break
+			}
+		}
+	}
+	if _, err := a.selectFolder(c, from, false); err != nil {
+		return nil, 0, err
+	}
+	return found, sel.UIDValidity, nil
 }

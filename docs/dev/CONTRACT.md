@@ -63,7 +63,7 @@ Cross-subsystem calls go only through `internal/core` interfaces
 calls `srv.Bootstrap(ctx, principal)` and merges the result with `cursor` and
 `serverTime`. Contributors (`srv.AddBootstrap(key, fn)` inside `Routes`):
 - platform: `hub`, `user`, `device`, `settings`
-- mail: `mailboxes`, `folders`, `identities`, `spaces`, `tags`, `rules`, `splits`,
+- mail: `mailboxes`, `folders`, `identities`, `signatures`, `spaces`, `tags`, `rules`, `splits`,
   `templates`, `drafts`, `outbox`
 
 ### Change log
@@ -72,7 +72,7 @@ Every mutation of client-visible state appends a change in the same
 transaction: `d.Changes.Upsert(tx, userID, entity, id, payload)` /
 `Delete(...)`. Payloads are exactly the protocol types. Entities and emitters:
 - platform: `user`, `device`, `settings` (id `account`), `deviceSettings` (id = device id)
-- mail: `mailbox`, `folder`, `identity`, `space`, `tag`, `thread`, `message`, `rule`, `split`,
+- mail: `mailbox`, `folder`, `identity`, `signature`, `space`, `tag`, `thread`, `message`, `rule`, `split`,
   `template`, `draft`, `outbox`, `contact`, `invalidate`
 - During a backfill or resync, historical messages are **not** announced one by
   one. The conversations that land in the first 200 rows of a list (inbox, each
@@ -129,6 +129,17 @@ the protocol mirrors in `packages/protocol` (owned elsewhere).
 - `ThreadSummary.sortKey` (ISO time): `max(lastMessageAt, bumpedAt)`, the key
   every thread list is ordered by (`pinned` first in the inbox). Clients merge a
   changed thread into a list by it.
+- Command `command.restore {commandId}` (capability `commandRestore`, mail/restore.go):
+  takes back an earlier command of the same engine. Each command that moves messages or
+  changes their read state journals folders and seen state before and after (`mail_undo`,
+  30 days); restore puts back the messages that are still where the command put them.
+  It may be queued behind the command it takes back.
+- `thread.moveToInbox` / `thread.move` leave messages that are in Trash or Spam there
+  (unless `view` says the command came from that list, or nothing else would move).
+- Provider queue (`mail_ops`): in order per message. An operation the server refuses
+  (`provider.RefusedError`) or that waits for its messages is passed by operations on other
+  messages; an outage holds the whole queue. A refused one is undone after about an hour.
+- Moves into another mailbox are rows in `mail_moves` (mail/crossmove.go).
 - `CommandBatchResult.cursor` (number): the user's change-feed position right
   after the batch. A client that has pulled up to it holds every change the
   batch caused.
@@ -156,6 +167,20 @@ the protocol mirrors in `packages/protocol` (owned elsewhere).
   last saved; a newer stored draft answers 409 `conflict` with
   `details.draft` and nothing is sent). Both optional. The Hub lists capability
   `sendWithDraft` in `/info`; the device engine ignores both fields and never lists it.
+- Saving a draft that is already in the outbox (queued, sending, failed or recently sent)
+  answers 409 `already_sending` with `details.item` (the `OutboxItem`): the composer closes as
+  sent instead of saving the text as a second draft. A send without an answer from the provider
+  stays `scheduled` with an `error` while the Hub looks for it in the Sent folder; where nothing can
+  prove it, it is `failed` with `maybeSent: true` and only the person's own send-now repeats it.
+- Signature library (capability `signatureLibrary`, mail-core `signature_library.go`): GET/POST
+  `/signatures`, PATCH/DELETE `/signatures/{id}` with `LibrarySignature {id, name, html,
+  sortOrder, updatedAt}`; at most 100 per person, html cleaned like signatureHtml, 1 MiB each.
+  Addresses refer to entries by `signatureNewId` / `signatureReplyId`; `Identity.signatures` is
+  the copy of the entries an address uses or used. A write of that list (older apps) edits or adds
+  entries and unassigns what it leaves out; it never deletes. A change to an entry is emitted as
+  `signature`, then `identity` for every address it changes. Signatures from before the library
+  are moved into it once per identity row (`mail_identities.signature_library`), on the Hub only;
+  a device engine mirrors the Hub's.
 - Rich text (docs/dev/COMPOSE-HTML.md): `Identity.composeFont` (a §4 key, "" = default) and
   `Identity.composeFontSize` (12, 18 or 24 px; 0 = normal) on GET/POST/PATCH
   `/identities`; anything else is 400 `invalid_request`. The Hub wraps the user's text in that
@@ -213,7 +238,7 @@ browser subscriptions, relay push to mobile devices (respecting
 `automation.OnNewMessages` after storing newly arrived mail, and routes the
 command types `thread.unsubscribe` and `invite.respond` to
 `automation.HandleCommand`. Bootstrap keys: mail-core → `mailboxes`, `folders`,
-`identities`, `spaces`, `tags`, `splits`; compose → `templates`, `drafts`,
+`identities`, `signatures`, `spaces`, `tags`, `splits`; compose → `templates`, `drafts`,
 `outbox`; automation → `rules`. `Counts.views` omits `drafts`/`scheduled`
 (clients count them from bootstrap/changes).
 

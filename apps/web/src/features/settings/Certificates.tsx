@@ -153,9 +153,15 @@ function AddCertificate({ onAdded }: { onAdded: () => void }) {
     <Section title={t("Add a certificate")}>
       <form onSubmit={(e) => void add(e)}>
         <Row label={t("Certificate file")} description={t("A file ending in .p12 or .pfx")} htmlFor="cert-file">
+          {/* The browser's own file button speaks the browser's language and looks like no other: ours stands in for it. */}
+          <button type="button" className="btn btn-sm" onClick={() => input.current?.click()}>
+            {t("Choose a file…")}
+          </button>
+          {file && <span className="cert-file-name">{file.name}</span>}
           <input
             ref={input}
             id="cert-file"
+            hidden
             type="file"
             accept=".p12,.pfx,application/x-pkcs12"
             onChange={(e) => {

@@ -22,6 +22,9 @@ namespace Postern.App.Views.Settings;
 /// served only to their owner, so the page shows them from <see cref="PictureHost"/>, loaded here
 /// through the API, and <see cref="GetHtmlAsync"/> gives them back as /api/v1/uploads/&lt;id&gt;.
 /// Click a picture to select it; Delete, Backspace or "Remove picture" take it out.
+///
+/// With <c>paper</c> the page is white with dark text in every theme, as a recipient sees it (black
+/// ink shows in dark mode); with <c>preview</c> it is a small read-only picture for a list.
 /// </summary>
 public sealed class HtmlEditor : UserControl
 {
@@ -34,19 +37,33 @@ public sealed class HtmlEditor : UserControl
     private readonly SettingsContext _ctx;
     private readonly string _placeholder;
     private readonly bool _pictures;
+    private readonly bool _paper;
+    private readonly bool _preview;
+    private bool _drawFirst;
+    private bool _insertFirst;
     private readonly List<Control> _pictureButtons = [];
     private readonly Button? _removePicture;
     private readonly ProgressRing _busy = new() { Width = 16, Height = 16, IsActive = false, Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 6, 0) };
     private string _html;
     private bool _ready;
 
-    public HtmlEditor(SettingsContext ctx, string html, string placeholder, double height = 200, string? id = null, bool pictures = false)
+    public HtmlEditor(SettingsContext ctx, string html, string placeholder, double height = 200, string? id = null, bool pictures = false,
+        bool paper = false, bool preview = false)
     {
         _ctx = ctx;
         _pictures = pictures;
+        _paper = paper || preview;
+        _preview = preview;
         _html = pictures ? SignaturePictures.ToDisplay(html, PictureHost) : html;
         _placeholder = placeholder;
         _web.Height = height;
+        if (preview)
+        {
+            _web.MinHeight = 0;
+            // A picture of it: clicks go to the card around it.
+            _web.IsHitTestVisible = false;
+            _web.IsTabStop = false;
+        }
         AutomationProperties.SetName(_web, placeholder);
         if (id is not null) AutomationProperties.SetAutomationId(_web, id);
 
@@ -85,13 +102,13 @@ public sealed class HtmlEditor : UserControl
             CornerRadius = new CornerRadius(4),
             Child = _web,
         };
-        Content = SettingsUi.VStack(4, bar, frame);
+        Content = preview ? frame : SettingsUi.VStack(4, bar, frame);
         _bar = bar;
         SizeChanged += (_, _) => FitBar();
         Loaded += async (_, _) => await InitAsync();
         ActualThemeChanged += (_, _) =>
         {
-            if (_ready) Exec($"setDark({(ActualTheme == ElementTheme.Dark ? "true" : "false")})", notify: false);
+            if (_ready && !_paper) Exec($"setDark({(ActualTheme == ElementTheme.Dark ? "true" : "false")})", notify: false);
         };
     }
 
@@ -156,6 +173,18 @@ public sealed class HtmlEditor : UserControl
         if (html is not null) InsertPicture(html);
     }
 
+    /// <summary>Opens "Draw signature" once the editor is there; the drawing goes above the text (the name stays below).</summary>
+    public void DrawFirst()
+    {
+        _drawFirst = true;
+        _insertFirst = true;
+        if (_ready)
+        {
+            _drawFirst = false;
+            _ = DrawAsync();
+        }
+    }
+
     private async Task UploadAsync(Func<Task<string>> upload)
     {
         SetUploading(true);
@@ -174,7 +203,12 @@ public sealed class HtmlEditor : UserControl
     }
 
     /// <summary>Puts the picture paragraph in after the paragraph with the caret (at the end when there is none).</summary>
-    private void InsertPicture(string html) => Exec($"insertPic({JsonSerializer.Serialize(SignaturePictures.ToDisplay(html, PictureHost))})");
+    private void InsertPicture(string html)
+    {
+        var fn = _insertFirst ? "insertFirst" : "insertPic";
+        _insertFirst = false;
+        Exec($"{fn}({JsonSerializer.Serialize(SignaturePictures.ToDisplay(html, PictureHost))})");
+    }
 
     private async void OnPictureRequested(CoreWebView2 sender, CoreWebView2WebResourceRequestedEventArgs e)
     {
@@ -275,13 +309,18 @@ public sealed class HtmlEditor : UserControl
                 else if (msg == "picSel:1" || msg == "picSel:0") { if (_removePicture is not null) _removePicture.Visibility = msg == "picSel:1" ? Visibility.Visible : Visibility.Collapsed; FitBar(); }
                 else if (msg.StartsWith("file:", StringComparison.Ordinal)) OnFile(msg[5..]);
             };
-            var dark = ActualTheme == ElementTheme.Dark;
+            var dark = !_paper && ActualTheme == ElementTheme.Dark;
             _web.DefaultBackgroundColor = dark ? Windows.UI.Color.FromArgb(255, 0x2b, 0x2b, 0x2b) : Microsoft.UI.Colors.White;
             var ready = new TaskCompletionSource();
             core.NavigationCompleted += (_, _) => ready.TrySetResult();
-            core.NavigateToString(Page(_html, _placeholder, dark, _pictures));
+            core.NavigateToString(Page(_html, _placeholder, dark, _pictures, _preview));
             await ready.Task;
             _ready = true;
+            if (_drawFirst)
+            {
+                _drawFirst = false;
+                await DrawAsync();
+            }
         }
         catch (Exception e)
         {
@@ -301,7 +340,7 @@ public sealed class HtmlEditor : UserControl
         return CoreWebView2Environment.CreateWithOptionsAsync(null, AppPaths.WebViewData, options).AsTask();
     }
 
-    private static string Page(string html, string placeholder, bool dark, bool pictures) => $$"""
+    private static string Page(string html, string placeholder, bool dark, bool pictures, bool preview) => $$"""
         <!doctype html><html><head><meta charset="utf-8">
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
         <style>
@@ -314,8 +353,11 @@ public sealed class HtmlEditor : UserControl
           img{max-width:100%;height:auto}
           img.pic-sel{outline:2px solid #2f5fe8;outline-offset:2px;border-radius:2px}
           p{margin:0 0 .4em}
+          body.preview{overflow:hidden;font-size:11px}
+          body.preview #ed{padding:6px 8px}
+          body.preview img{max-height:40px;width:auto}
         </style></head>
-        <body class="{{(dark ? "dark" : "")}}"><div id="ed" contenteditable="true" spellcheck="true" data-placeholder="{{System.Net.WebUtility.HtmlEncode(placeholder)}}"></div>
+        <body class="{{(dark ? "dark" : preview ? "preview" : "")}}"><div id="ed" contenteditable="{{(preview ? "false" : "true")}}" spellcheck="true" data-placeholder="{{System.Net.WebUtility.HtmlEncode(placeholder)}}"></div>
         <script>
           const ed = document.getElementById('ed');
           ed.innerHTML = {{JsonSerializer.Serialize(html)}};
@@ -334,6 +376,7 @@ public sealed class HtmlEditor : UserControl
             if (last && !last.nextSibling) ed.appendChild(document.createElement('p'));
             if (last) { const r = document.createRange(); r.setStartAfter(last); r.collapse(true); s.removeAllRanges(); s.addRange(r); sel = r.cloneRange(); }
             ed.focus(); }
+          function insertFirst(h){ ed.insertAdjacentHTML('afterbegin', h); }
           function removePic(){ if (!pic) return; const img = pic; selectPic(null); const p = img.parentNode; img.remove(); if (p && p !== ed && p.nodeName === 'P' && !p.textContent.trim() && !p.querySelector('img')) p.remove(); }
           function setDark(d){ document.body.classList.toggle('dark', d); }
           function restoreSel(){ ed.focus(); if (sel) { const s = getSelection(); s.removeAllRanges(); s.addRange(sel); } }

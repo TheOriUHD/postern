@@ -1,0 +1,10 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C16c unknown charset
+Date: Tue, 22 Dec 2026 08:20:00 +0100
+Message-ID: <c16c@corpus.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=x-unknown-9000
+Content-Transfer-Encoding: quoted-printable
+
+Gr=FC=DFe unbekannt

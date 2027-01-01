@@ -41,7 +41,7 @@ import { formatCount, plural, t } from "../../lib/i18n";
 import { openCompose } from "../compose/store";
 import { useQueueAttention } from "../settings/ruleQueueCount";
 import { AttachmentsNavItem, SavedSearchesSection } from "./SavedSearches";
-import { favoriteFolders, sidebarFolders } from "./folderModel";
+import { favoriteFolders, folderName, sidebarFolders } from "./folderModel";
 import { folderUi, FolderRow, MailboxRow, useDrop, useMailDrops, type Drop } from "./FolderMenu";
 import { folderShowsUnread, footerStatus, foldersByMailbox, outboxSummary, placeFitsSpace, viewCount, type NavCount } from "./sidebarModel";
 
@@ -207,7 +207,7 @@ const MailboxSection = memo(function MailboxSection({ mb, folders, inboxUnread, 
         <div className="mb-folders">
           {system.map((f) => (
             <FolderRow key={f.id} folder={f} drop={drops.folder(f)}>
-              <NavItem to={viewPath(`folder:${f.id}`)} icon={ROLE_ICON[f.role] ?? <FolderIcon />} iconColor={f.color || undefined} label={f.name} count={folderCount(f)} active={currentView === `folder:${f.id}`} onClick={onNavigate} notify={f.notify} />
+              <NavItem to={viewPath(`folder:${f.id}`)} icon={ROLE_ICON[f.role] ?? <FolderIcon />} iconColor={f.color || undefined} label={folderName(f)} count={folderCount(f)} active={currentView === `folder:${f.id}`} onClick={onNavigate} notify={f.notify} />
             </FolderRow>
           ))}
           {custom.map(({ folder: f, depth }) => (
@@ -358,7 +358,7 @@ export function Sidebar() {
       // Failed sends are listed under Scheduled: the entry shows whenever there is one.
       if (out.show) ordered.push({ id: "scheduled", label: t("Scheduled"), count: out.count });
     }
-    ordered.push({ id: v.id, label: t(v.label), count: viewCount(v.id, counts) });
+    ordered.push({ id: v.id, label: t(v.id === "archive" ? "Archive|folder" : v.label), count: viewCount(v.id, counts) });
   }
   const mailboxById = new Map(mailboxes.map((m) => [m.id, m]));
   const noFolders: readonly Folder[] = [];
@@ -404,7 +404,7 @@ export function Sidebar() {
             <div className="nav-heading">{t("Favorites")}</div>
             {favorites.map((f) => (
               <FolderRow key={f.id} folder={f} drop={drops.folder(f)}>
-                <NavItem to={viewPath(`folder:${f.id}`)} dotColor={mailboxById.get(f.mailboxId)?.color} label={f.role === "inbox" ? `${f.name} · ${mailboxById.get(f.mailboxId)?.email ?? ""}` : f.name} title={`${f.path} · ${mailboxById.get(f.mailboxId)?.email ?? ""}`} count={folderCount(f)} active={route.view === `folder:${f.id}`} onClick={closeDrawer} />
+                <NavItem to={viewPath(`folder:${f.id}`)} dotColor={mailboxById.get(f.mailboxId)?.color} label={f.role === "inbox" ? `${folderName(f)} · ${mailboxById.get(f.mailboxId)?.email ?? ""}` : folderName(f)} title={`${f.path} · ${mailboxById.get(f.mailboxId)?.email ?? ""}`} count={folderCount(f)} active={route.view === `folder:${f.id}`} onClick={closeDrawer} />
               </FolderRow>
             ))}
           </div>

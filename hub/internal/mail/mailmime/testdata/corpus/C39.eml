@@ -1,0 +1,14 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C39 html only newsletter
+Date: Tue, 22 Dec 2026 08:52:00 +0100
+Message-ID: <c39@corpus.example>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<html><head><title>T</title><style>p{color:red}</style></head><body><div st=
+yle=3D"display:none">Preheader teaser text &zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&n=
+bsp;</div><table><tr><td><img src=3D"https://cdn.example.net/logo.png" alt=
+=3D"ACME"></td></tr><tr><td><h1>Big Sale</h1><p>Body &amp; soul &euro;5 &lt=
+;cheap&gt;</p></td></tr></table></body></html>

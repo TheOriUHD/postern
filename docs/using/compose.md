@@ -68,9 +68,8 @@ To answer one earlier message of a conversation, use that message's own menu: **
 
 ## Identities and the From address
 
-An **identity** is an address you send from, with its own name, reply-to address and signature.
-Every mailbox has at least one identity, its own address. Add more in **Settings → Identities &
-signatures** with **Add an address** (for example an alias such as `info@example.com`). Your mail
+An **identity** is an address you send from, with its own name, reply-to address and signatures.
+Every mailbox has at least one identity, its own address. Add more in **Settings → Identities** with **Add an address** (for example an alias such as `info@example.com`). Your mail
 provider must accept mail sent from that address through this mailbox; if it does not, the send
 fails with the provider's error.
 
@@ -80,7 +79,7 @@ For each identity you can set:
 |---|---|
 | **Name** | The name people see next to the address. |
 | **Reply-to** | Optional. Replies to your messages go to this address instead. |
-| **Signature** | Added below new messages and replies from this address. |
+| **Signature for new mail** / **For replies and forwards** | Which of your [signatures](#signatures) goes under the text, or **None**. **In replies, put the signature** above or below the quoted text. |
 | **Make default** | The address used for the mailbox when nothing else decides. |
 
 The mailbox's own sender name is set in **Settings → Mailboxes → Sender name**.
@@ -99,10 +98,24 @@ you@example.com.** with a **Switch** button.
 
 ## Signatures
 
-Write a signature per identity in **Settings → Identities & signatures → Signature**, then click
-**Save signature**. Signatures can contain formatting, links and pictures copied from a web
-page. Pictures from your computer cannot go into a signature (**Pictures from your computer
-can't go into a signature or template. Copy a picture from a web page instead.**).
+You keep one list of signatures in **Settings → Signatures**, and each address picks from it. The
+same signature can serve several addresses; editing it changes it everywhere it is used.
+
+- **New signature** starts from **Name and closing line**, **Company** (name, role, company,
+  phone, website, legal line), **Handwritten** or **Empty**. All of it is ordinary text to change.
+- **Draw** opens a sheet of white paper to sign with a finger, a pen or the mouse; a photo or
+  scan of your signature works too. **Add picture** puts in a logo.
+- **Used by** in the editor lists every address with **New mail** and **Replies and forwards**,
+  and **Use for all addresses**.
+- The list shows each signature as recipients see it, with the addresses that use it. **Rename…**,
+  **Duplicate** and **Delete…** are in its menu. Deleting says which addresses used it; they have
+  no signature there afterwards, and **Undo** brings it back.
+
+You can also pick an address's signatures on its own page under **Settings → Identities**. There is
+room for 100 signatures. The list needs a Hub with this feature; with an older Hub each address
+keeps its own signatures under **Settings → Identities & signatures**. An older app on a newer Hub
+keeps working: it shows the signatures an address uses, and what it edits changes the same
+signature everywhere. What it removes is only taken off that address.
 
 In the composer the signature appears under your text, after a dash. Two buttons sit beside it:
 
@@ -110,7 +123,9 @@ In the composer the signature appears under your text, after a dash. Two buttons
 - **Leave the signature off this message**: removes it. **More options → Add my signature**
   brings it back.
 
-Switching the From address switches the signature too.
+The composer's signature menu lists all your signatures, the address's own first, and **No
+signature**. Switching the From address switches the signature too, unless you changed it for this
+message.
 
 ## Signing your mail
 
@@ -169,6 +184,8 @@ If the same draft was changed on another device meanwhile, Postern asks: **This 
 on another device. Which version do you want to keep?** Choose **Keep mine** or **Use the other
 version**.
 
+In the **Drafts** list, deleting a draft offers **Undo** for a few seconds before it is gone for good.
+
 **Discard draft** (under **More options**) deletes it; the notice offers **Undo** for a few
 seconds. A draft you close without writing anything is deleted by itself (**Empty draft
 deleted**).
@@ -194,8 +211,8 @@ list, `1. ` for a numbered list, `> ` for a quote, `## ` and `### ` for headings
 or `*italic*` around words.
 
 **Make plain text** turns a message into plain text; **More options → Make rich text** switches
-back. Each address can have its own font and size for new messages (**Settings → Identities &
-signatures → Font**).
+back. Each address can have its own font and size for new messages (**Settings → Identities →
+Font**).
 
 ## Before and after sending
 
@@ -207,7 +224,7 @@ signatures → Font**).
   they send it is up to them. Postern never sends a receipt by itself.
 - **Large files:** a Gmail or Microsoft mailbox can put a file that is too big to attach into your
   Google Drive or OneDrive and send a link instead (**Share as a link**), once you have allowed it.
-- **Other addresses:** **Find addresses…** in **Settings → Identities & signatures** looks up the
+- **Other addresses:** **Find addresses…** in **Settings → Identities** looks up the
   aliases your provider knows. Microsoft accounts can also add a shared mailbox in **Settings →
   Mailboxes**.
 

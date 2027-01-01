@@ -172,28 +172,34 @@ func (s *Service) SentMessagesAfter(ctx context.Context, userID string, cursor i
 	return out, next, nil
 }
 
-// SetSignatureIfEmpty implements mailapi.RuleCore.
+// SetSignatureIfEmpty implements mailapi.RuleCore: an address without a
+// signature for new mail gets a library entry with this content.
 func (s *Service) SetSignatureIfEmpty(ctx context.Context, userID, identityID, html string) (bool, error) {
 	html = cleanSignature(html)
 	if html == "" {
 		return false, nil
 	}
 	set := false
-	err := s.d.Store.Tx(ctx, func(tx *store.Tx) error {
-		res, err := tx.Exec(`UPDATE mail_identities SET signature_html = ? WHERE id = ? AND user_id = ? AND TRIM(signature_html) = ''`,
-			html, identityID, userID)
-		if err != nil {
-			return err
-		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return nil
-		}
+	err := s.writeLibrary(ctx, userID, func(tx *store.Tx, l *library) error {
 		is, err := scanIdentities(ctx, tx, `user_id = ? AND id = ?`, userID, identityID)
-		if err != nil || len(is) == 0 {
+		if err != nil || len(is) == 0 || strings.TrimSpace(is[0].SignatureHTML) != "" {
 			return err
 		}
+		i := is[0]
+		id := newSignatureID()
+		if err := l.add(id, "Signature", html, i.Email); err != nil {
+			return err
+		}
+		if strings.TrimSpace(i.SignatureReplyHTML) == "" {
+			i.SignatureReplyID = id
+		}
+		i.SignatureNewID = id
+		if err := s.saveLibrary(ctx, tx, userID, l, i.ID); err != nil {
+			return err
+		}
+		assignSignatures(&i, l)
 		set = true
-		return s.d.Changes.Upsert(tx, userID, entIdentity, is[0].ID, is[0])
+		return s.storeIdentitySignatures(tx, userID, i)
 	})
 	return set, err
 }

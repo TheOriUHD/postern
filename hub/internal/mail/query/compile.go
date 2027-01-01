@@ -10,6 +10,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"postern/hub/internal/textfold"
 )
 
 // Resolver looks up the user's named objects for operators that refer to
@@ -142,7 +144,7 @@ func ftsString(t Term) string {
 	if !hasToken(v) {
 		return ""
 	}
-	q := `"` + strings.ReplaceAll(v, `"`, `""`) + `"`
+	q := `"` + strings.ReplaceAll(textfold.Segment(v), `"`, `""`) + `"`
 	if !t.Quoted {
 		q += "*"
 	}
@@ -288,6 +290,13 @@ func (c *compiler) like(col, pattern string) string {
 	return col + " LIKE " + c.arg(pattern) + esc
 }
 
+// likeText is like for text people wrote: without regard to accents, however
+// they were composed (fold is registered by the store). The column is only
+// folded when it needs it, so an ASCII mailbox pays nothing.
+func (c *compiler) likeText(col, pattern string) string {
+	return "iif(length(CAST(" + col + " AS BLOB)) = length(" + col + "), " + col + ", fold(" + col + ")) LIKE " + c.arg(textfold.Fold(pattern)) + esc
+}
+
 // jsonFragments returns how v appears inside a JSON-encoded string (with and
 // without HTML escaping of <, > and &).
 func jsonFragments(v string) []string {
@@ -318,7 +327,7 @@ func (c *compiler) jsonLike(cols []string, v string) string {
 				// Addresses are JSON strings: the domain must end the value.
 				p = "%" + escapeLike(f) + `"%`
 			}
-			parts = append(parts, c.like(col, p))
+			parts = append(parts, c.likeText(col, p))
 		}
 	}
 	if len(parts) == 1 {
@@ -372,7 +381,7 @@ func (c *compiler) term(t Term) (string, error) {
 			return c.like("m.from_email", "%"+escapeLike(strings.ToLower(v))), nil
 		}
 		p := "%" + escapeLike(v) + "%"
-		return "(" + c.like("m.from_email", p) + " OR " + c.like("m.from_name", p) + ")", nil
+		return "(" + c.like("m.from_email", p) + " OR " + c.likeText("m.from_name", p) + ")", nil
 	case "to":
 		return c.jsonLike([]string{"m.to_json", "m.cc_json", "m.bcc_json"}, v), nil
 	case "cc":
@@ -380,7 +389,7 @@ func (c *compiler) term(t Term) (string, error) {
 	case "bcc":
 		return c.jsonLike([]string{"m.bcc_json"}, v), nil
 	case "subject":
-		return c.like("m.subject", "%"+escapeLike(v)+"%"), nil
+		return c.likeText("m.subject", "%"+escapeLike(v)+"%"), nil
 	case "body":
 		ft := ftsString(Term{Value: v, Quoted: t.Quoted})
 		if ft == "" {
@@ -389,7 +398,7 @@ func (c *compiler) term(t Term) (string, error) {
 		c.arg("body : " + ft)
 		return ftsClause, nil
 	case "filename":
-		return c.like("m.attachment_names", "%"+escapeLike(strings.ToLower(v))+"%"), nil
+		return c.likeText("m.attachment_names", "%"+escapeLike(strings.ToLower(v))+"%"), nil
 	case "list":
 		l := strings.ToLower(strings.TrimSpace(v))
 		l = strings.TrimSuffix(strings.TrimPrefix(l, "<"), ">")

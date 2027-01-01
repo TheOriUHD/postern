@@ -99,6 +99,7 @@ func (r *outboxRow) toAPI() mailapi.OutboxItem {
 		SentMessageID: r.SentMessageID,
 		CreatedAt:     r.CreatedAt,
 		Archive:       r.Archive,
+		MaybeSent:     r.Status == statusFailed && r.SubmitStartedAt != "",
 	}
 }
 
@@ -422,7 +423,7 @@ func (s *Service) sendNow(ctx context.Context, userID, id string) (*mailapi.Outb
 			attempts = 0
 		}
 		if _, err := tx.Exec(`UPDATE compose_outbox SET status = 'scheduled', send_at = ?, is_undo_window = 0, error = NULL,
-			submit_started_at = NULL, attempts = ?, updated_at = ? WHERE id = ?`, store.FormatTime(now), attempts, store.FormatTime(now), item.ID); err != nil {
+			submit_started_at = CASE status WHEN 'failed' THEN NULL ELSE submit_started_at END, attempts = ?, updated_at = ? WHERE id = ?`, store.FormatTime(now), attempts, store.FormatTime(now), item.ID); err != nil {
 			return err
 		}
 		item, err = s.loadOutbox(ctx, tx, userID, id)

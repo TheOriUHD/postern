@@ -16,6 +16,7 @@ import (
 	"net/textproto"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -24,6 +25,7 @@ import (
 	"time"
 
 	"postern/hub/internal/httpx"
+	"postern/hub/internal/i18n"
 	"postern/hub/internal/ids"
 	"postern/hub/internal/mail/attext"
 	"postern/hub/internal/mail/mailapi"
@@ -48,6 +50,8 @@ type storedContent struct {
 	// Signed: the source may carry a signature (checked when read); nil
 	// for content stored before this was recorded.
 	Signed *bool `json:"signed,omitempty"`
+	// Encrypted: "smime" or "pgp" when the content can't be read here.
+	Encrypted string `json:"encrypted,omitempty"`
 }
 
 func (s *Service) userBlobDir(userID string) string {
@@ -281,7 +285,7 @@ func (s *Service) storeBodyParts(ctx context.Context, userID, msgID string, raw 
 		text = mailmime.HTMLToText(parsed.HTML)
 	}
 	signed := looksSigned(raw)
-	content := storedContent{Text: text, HTML: parsed.HTML, ICS: parsed.ICS, Headers: parsed.Headers, Signed: &signed}
+	content := storedContent{Text: text, HTML: parsed.HTML, ICS: parsed.ICS, Headers: parsed.Headers, Signed: &signed, Encrypted: parsed.Encrypted}
 	cb, err := json.Marshal(content)
 	if err != nil {
 		return err
@@ -321,15 +325,26 @@ func (s *Service) storeBodyParts(ctx context.Context, userID, msgID string, raw 
 	hasLink := len(links) > 0 || strings.Contains(text, "http://") || strings.Contains(text, "https://")
 	warnings := withoutLinkWarnings(m.Warnings)
 	if !m.Outgoing {
-		warnings = append(warnings, localWarnings(s.userLang(ctx, userID), phish.CheckLinks(links))...)
+		found := phish.CheckLinks(links)
+		if w, ok := disguisedFile(parsed.Attachments); ok {
+			found = append(found, w)
+		}
+		warnings = append(warnings, localWarnings(s.userLang(ctx, userID), found)...)
 	}
 	snippet := m.Snippet
 	if snippet == "" {
 		snippet = mailmime.Snippet(text, 200)
 	}
+	if parsed.Encrypted != "" {
+		// The list says what it is, not the armour or nothing.
+		snippet = i18n.Translate(s.userLang(ctx, userID), "Encrypted message")
+	}
 	var names []string
 	hasAtt := m.HasAttachments && !parsed.Signed // a provider may count the signature as a file
 	for _, a := range parsed.Attachments {
+		if a.Calendar {
+			continue
+		}
 		if a.Filename != "" {
 			names = append(names, strings.ToLower(a.Filename))
 		}
@@ -488,6 +503,10 @@ func attachmentText(raw []byte, parts []mailmime.Part, omitted []provider.Omitte
 	return out
 }
 
+// notInvite leaves the invitation listed for forwarding (mailmime
+// Part.Calendar) out of lists of files.
+const notInvite = `NOT (a.filename = 'invite.ics' AND a.content_type = 'text/calendar' AND a.content_id = '')`
+
 // attKey identifies an attachment row as a client sees it.
 func attKey(part int, filename, contentType string, inline bool) string {
 	return fmt.Sprintf("%d\x00%s\x00%s\x00%t", part, filename, contentType, inline)
@@ -496,11 +515,21 @@ func attKey(part int, filename, contentType string, inline bool) string {
 func withoutLinkWarnings(in []mailapi.SecurityWarning) []mailapi.SecurityWarning {
 	out := make([]mailapi.SecurityWarning, 0, len(in))
 	for _, w := range in {
-		if !phish.IsLinkKind(w.Kind) {
+		if !phish.IsLinkKind(w.Kind) && w.Kind != phish.KindDisguisedFile {
 			out = append(out, w)
 		}
 	}
 	return out
+}
+
+// disguisedFile warns of a program whose name pretends to be a document.
+func disguisedFile(parts []mailmime.Part) (mailapi.SecurityWarning, bool) {
+	for _, a := range parts {
+		if a.Disguised {
+			return phish.DisguisedFile(a.Filename), true
+		}
+	}
+	return mailapi.SecurityWarning{}, false
 }
 
 var errBodyUnavailable = errors.New("message body unavailable")
@@ -1043,7 +1072,7 @@ func (s *Service) messageBodyFormat(ctx context.Context, userID, msgID, remote, 
 	if err != nil {
 		return nil, err
 	}
-	out := &MessageBody{MessageID: msgID, Text: content.Text, RemoteContent: "none"}
+	out := &MessageBody{MessageID: msgID, Text: content.Text, RemoteContent: "none", Encrypted: content.Encrypted}
 	if i := sanitize.QuoteLine(content.Text); i >= 0 {
 		out.QuoteLine = &i
 	}
@@ -1108,18 +1137,25 @@ func bodyErr(err error) error {
 	return &httpx.Error{Status: http.StatusBadGateway, Code: httpx.CodeProviderError, Message: "Couldn't download the message from the provider.", Err: err}
 }
 
+// safeFilename is a download's name: no invisible characters or separators,
+// at most 150 bytes with its ending kept.
 func safeFilename(name, fallback string) string {
 	name = strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f || r == '"' || r == '\\' || r == '/' {
+		if r == '"' || r == '\\' || r == '/' {
 			return '_'
 		}
 		return r
-	}, strings.TrimSpace(name))
+	}, name)
+	name = mailmime.CleanFilename(name)
 	if name == "" {
 		return fallback
 	}
 	if len(name) > 150 {
-		name = name[:150]
+		ext := path.Ext(name)
+		if len(ext) > 16 {
+			ext = ""
+		}
+		name = strings.ToValidUTF8(name[:150-len(ext)], "") + ext
 	}
 	return name
 }
@@ -1187,7 +1223,7 @@ func (s *Service) hMessageHeaders(w http.ResponseWriter, r *http.Request) error 
 	}
 	out := MessageHeaders{Origin: phish.MessageOrigin(h), Headers: make([]HeaderLine, 0, len(lines))}
 	for _, l := range lines {
-		out.Headers = append(out.Headers, HeaderLine{Name: l[0], Value: l[1]})
+		out.Headers = append(out.Headers, HeaderLine{Name: l[0], Value: mailmime.FixText(l[1])})
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
 	return httpx.OK(w, out)

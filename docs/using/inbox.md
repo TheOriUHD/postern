@@ -41,7 +41,9 @@ it shows or hides its folders, which start closed.
 
 A list sorted by date has headings such as **Today** and **Yesterday** (turn them off with
 **Settings → Appearance → Group by date**). **Settings → Appearance → Group messages into
-conversations** turns conversations off, so every message has a row of its own.
+conversations** turns conversations off, so every message has a row of its own. An action on an
+open message (its buttons, the keyboard, VoiceOver) then acts on that message, not on the whole
+conversation.
 
 In **Sent**, a conversation is ordered and dated by your own newest message, not by the replies
 that came after it, and opens at that message.
@@ -53,9 +55,11 @@ If you prefer one line per conversation in a table, like in a classic mail progr
 
 - Click a column's title to sort by it, and again to turn the order round. **From**, **Subject**,
   **Date** and **Size** can be sorted.
-- Drag a title to move the column, and drag its edge to change the width.
-- Right-click the titles to choose the columns: flag, attachment, from, subject, tags, date, mailbox
-  and size. **Reset columns** brings back the standard set.
+- Drag a title to move the column: it lifts, the others make room, and a tinted place shows where it
+  will go. Drag its edge to change the width.
+- The small circle at the left is the unread column.
+- Right-click the titles to choose the columns, on the iPad with the button at their right end: flag,
+  attachment, from, subject, tags, date, mailbox and size. **Reset columns** brings back the standard set.
 
 Where the message opens is up to you, with rows as well as with columns: beside the list, below it or
 in its place. Choose it under **Message position**: on the Mac in the **View** menu or the list's sort
@@ -63,10 +67,21 @@ menu, in the web and Windows apps in the list's sort menu, on the iPad (column l
 **Layout** in the list's menu. It is the same setting as **Settings → Appearance → Reading pane**.
 
 When the list gets narrow, **Mailbox**, then **Size** and **Tags** step aside so the subject stays
-readable. They come back with more room.
+readable. Narrower still, the paperclip and the flag stand behind the subject. All come back with more
+room. Beside a message the list stays a table: the divider between the two stops before either gets too
+small, and a double-click (double-tap) on it brings back the usual division. Where both don't fit, the
+message opens in the list's place.
 
 The columns you choose and their order apply to all your devices, the widths only to this one. Phones
-and narrow windows show the usual rows.
+show the usual rows.
+
+## What stays above a message
+
+**Settings → Appearance → Above the message** says what stays in view while you scroll: **Scrolls with
+the message** (the default), **Subject stays** (the subject and its mailbox labels) or **Subject and
+sender stay** (also who wrote it, when, to whom and the tracker line; in a conversation each message's
+header stays until the next one pushes it away). The choice is for this device only. On Windows subject
+and sender always stay.
 
 ## Unified folders
 
@@ -175,6 +190,9 @@ A conversation row shows the sender (and how many messages it holds), the subjec
 words, up to two tags and small icons: crown for a VIP sender, pin, muted, follow-up set,
 attachment, star. Snoozed conversations show the time they come back instead of the date.
 
+In the web app, a right click on a conversation (or the menu key, or `Shift+F10`) opens its actions.
+On a link, a picture or selected text you get the browser's own menu.
+
 You can color a conversation's whole row: open its context menu (right-click, or press and hold;
 in the web app the **More** menu), choose **Color** and pick one of seven colors. **No color** takes it off again. A
 [rule](../rules/steps.md#color) can do it for you, for example red for one customer and green for
@@ -245,12 +263,12 @@ on every selected conversation. Each is sent to the mailbox the messages live in
 |---|---|---|
 | **Archive** | toolbar, row (hover), `E` | Leaves the Inbox. Gmail removes the Inbox label; IMAP moves the messages to the Archive folder (created if the server has none); Microsoft and JMAP move them to the archive folder. |
 | **Move to Trash** | toolbar, row, `#` | Moves to the mailbox's Trash. |
-| **Delete forever** | toolbar in Trash and Spam | Deletes at the provider after you confirm. **They are removed from your mail provider too. This can't be undone.** |
+| **Delete forever** | toolbar in Trash and Spam | Deletes at the provider after you confirm; only what is in Trash or Spam, so a reply that arrived since stays. **They are removed from your mail provider too. This can't be undone.** |
 | **Move to Inbox** | toolbar in Trash and Spam | Moves back to the Inbox. |
 | **Report spam** / **Not spam** | **More actions**, `!` | Moves to Spam or back to the Inbox. |
 | **Mark as read** / **Mark as unread** | row, **More actions**, `Shift+I`, `Shift+U` | Sets or clears the read flag. |
 | **Star** / **Remove star** | toolbar, row, `S` | Sets or clears the flag (Gmail: Starred). |
-| **Move to folder** | toolbar, `V` | Opens a folder picker; type to filter. Moves within the same mailbox. |
+| **Move to folder** | toolbar, `V` | Opens a folder picker; type to filter. In Gmail the conversation gets the folder's label and leaves the Inbox; its other labels stay. A folder of another mailbox copies the mail there and puts the originals in Trash. |
 | **Tag** | toolbar, `L` | Opens the tag picker; see [Tags](tags.md). |
 | **Snooze** | toolbar, row, `H` | See [Snooze](later.md#snooze). |
 
@@ -285,6 +303,16 @@ Most actions show a short notice with **Undo**. You can also press `Z` (or `⌘Z
 undo the last action, up to 60 seconds after it, and up to 20 steps back. On iPhone and iPad,
 **Undo** in the notice undoes that one action; there is no list of earlier steps.
 
+Undo puts every message back where it was, your own replies included. A message you or another
+device moved in the meantime stays where it is now.
+
+Messages of a conversation that are already in Trash or Spam stay there when you archive, move or
+snooze the rest of it.
+
+If your mail server refuses a change, Postern keeps trying for about an hour, then takes the change
+back and tells you. Changes to other messages are not held up. A move to another mailbox that fails
+(for example because that mailbox is full) leaves the mail where it was, and you get one notice.
+
 ### Pin, mute and VIP
 
 These are Postern features. They are kept on your Hub and synced to your devices, not stored at
@@ -305,7 +333,7 @@ the provider, so other mail programs do not see them.
 | Click the checkbox at the left of a row (it appears on hover), or press `X` | Selects that conversation. |
 | Shift-click a checkbox | Selects the range from the last one you clicked. |
 | The select menu above the list (the box with an arrow) | **Select** the first **10**, **25**, **50** or **100**, **Select visible** (the rows on screen) or **Select all**, which loads the rest of the list first. |
-| `⌘A` / `Ctrl+A` | Selects every loaded conversation. |
+| `⌘A` / `Ctrl+A` | Selects every loaded conversation. If the list has more, the web app offers **Select all 61 in Inbox** under the selection bar. |
 | **All 50** in the selection bar | Selects every conversation loaded so far. |
 | The **X** at the right of the selection bar, or `Esc` | Clears the selection. |
 
@@ -316,6 +344,9 @@ The selection bar offers **Archive** (or **Move to Inbox** in Trash and Spam), *
 (or **Delete forever**), **Mark as read** / **Mark as unread**, **Snooze**, and under **More
 actions**: **Star**, **Move to folder…**, **Tag…** and **Report spam** (or **Not spam**).
 Keyboard shortcuts act on the whole selection.
+
+A mark goes with its row: when you switch tabs, filter or search, or mail is moved on another
+device, rows that are no longer listed lose their mark, so an action only reaches mail you can see.
 
 ## Unsubscribe
 

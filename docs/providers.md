@@ -280,7 +280,7 @@ store it themselves, and for IMAP the Hub saves a copy there.
 ## Identities and aliases
 
 Every mailbox has at least one identity: its own address with your sender name. In
-**Settings → Identities & signatures** you can, per mailbox:
+**Settings → Identities** you can, per mailbox:
 
 - **Add an address** (an alias), with its own name,
 - set a **Reply-to** address and a **Signature** for each address,

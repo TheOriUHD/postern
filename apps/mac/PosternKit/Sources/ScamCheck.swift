@@ -114,10 +114,9 @@ public enum ListColumn: String, Codable, Sendable, Hashable, CaseIterable, Ident
 
 /// The rules of the column table, shared by the Mac and the iPad.
 public enum ColumnLayout {
-    /// Under this width the list shows rows, whatever the setting says.
-    public static let tableMinWidth: Double = 420
-    /// Under this width the iPad shows rows.
-    public static let fullMinWidth: Double = 560
+    /// The narrowest a table gets. Beside the message the list is never made narrower than this, so
+    /// a table stays a table; only a window too small for it shows rows.
+    public static let tableMinWidth: Double = 380
 
     public static func usesTable(_ layout: ListLayout, width: Double) -> Bool {
         layout == .columns && width >= tableMinWidth
@@ -148,8 +147,15 @@ public enum ColumnLayout {
         case .mailbox: 760
         case .size: 700
         case .tags: 640
+        case .attachment: 480
+        case .flag: 440
         default: 0
         }
+    }
+
+    /// Flag and paperclip of a list too narrow for their columns: they stand behind the subject.
+    public static func besideSubject(_ columns: [ListColumn], width: Double) -> Set<ListColumn> {
+        Set(columns).intersection([.flag, .attachment]).subtracting(shown(columns, width: width))
     }
 
     /// Switches a column on or off. A column switched on goes after its usual neighbour.

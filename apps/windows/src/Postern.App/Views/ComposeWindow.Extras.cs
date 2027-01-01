@@ -229,6 +229,7 @@ public sealed partial class ComposeWindow
             ["at"] = 0,
             ["onServer"] = _draftId is not null,
             ["base"] = _base,
+            ["handed"] = _handed,
             ["threadId"] = _threadId,
             ["fields"] = fields,
             ["body"] = body,
@@ -259,6 +260,7 @@ public sealed partial class ComposeWindow
         _localId = id;
         _draftId = onServer ? id : null;
         _base = (string?)c["base"];
+        _handed = (string?)c["handed"];
         _threadId ??= (string?)c["threadId"];
         _replyMode = (string?)f["replyMode"];
         _identityId = (string?)f["identityId"] ?? DefaultIdentity()?.Id;

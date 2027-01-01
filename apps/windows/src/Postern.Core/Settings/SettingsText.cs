@@ -46,8 +46,10 @@ public static partial class SettingsText
             }
             var status = (int?)a.Status ?? 0;
             if (status == 429) return Loc.Get("Err_RateLimited");
+            if ((a.UserText || a.Code == "not_found") && Shown(a) is { } words) return words;
+            if (a.Code.StartsWith("http_", StringComparison.Ordinal) && status >= 500) return Loc.Get("Err_HubNotAnswering");
             if (status >= 500 || a.Code == "internal") return Loc.Get("Err_HubInternal");
-            return Readable(a.Message) ?? generic;
+            return Shown(a) ?? generic;
         }
         if (e is TaskCanceledException or OperationCanceledException) return Loc.Get("Err_Timeout");
         if (e is HttpRequestException) return Loc.Get("Err_Network");
@@ -59,17 +61,54 @@ public static partial class SettingsText
         return generic;
     }
 
-    [GeneratedRegex(@"failed to fetch|load failed|networkerror|request failed|^http \d|^\w*error\b|^typeerror|unexpected token|is not a function|undefined|null\b|[{}<>]|\b[45]\d\d\b|^\w+_\w+$|i/o timeout|econn|dial tcp|^imap:|^smtp:", RegexOptions.IgnoreCase)]
-    private static partial Regex Technical();
+    // The exact marks of text written by a transport, a protocol or a script, never by us. The same
+    // list as in packages/core api.ts and SettingsErrors.swift, tested with
+    // packages/protocol/testdata/error-text-cases.json.
+    private static readonly string[] TechnicalMarks =
+    [
+        "imap:", "smtp:", "smtp error ", "dial tcp", "dial udp", "read tcp ", "write tcp ", "x509:", "tls:",
+        "i/o timeout", "no such host", "context deadline exceeded", "connection reset by peer", "econnrefused", "econnreset",
+        "sql:", "json:", "get \"http", "post \"http", "failed to fetch", "load failed", "networkerror", "network request failed",
+        "request failed (", "unexpected token", "is not a function", "cannot read properties", "[object ",
+    ];
+
+    private static readonly string[] TechnicalStarts = ["http ", "typeerror", "referenceerror", "syntaxerror", "rangeerror", "error:", "{", "<"];
+
+    // Codes whose message every Hub, old ones too, wrote by hand.
+    private static readonly HashSet<string> HandWritten = new(StringComparer.Ordinal)
+    {
+        "invalid_request", "unauthorized", "forbidden", "not_found", "conflict", "gone", "too_large", "rate_limited", "totp_required",
+        "setup_required", "auth_failed", "not_configured", "reauth_required", "plan_limit", "read_only", "locked",
+    };
+
+    /// <summary>Whether a message is plainly not a sentence for a person.</summary>
+    public static bool IsTechnical(string message)
+    {
+        var m = message.Trim().ToLowerInvariant();
+        if (TechnicalStarts.Any(x => m.StartsWith(x, StringComparison.Ordinal)) || TechnicalMarks.Any(x => m.Contains(x, StringComparison.Ordinal))) return true;
+        return m.Contains('_') && !m.Contains(' '); // a bare code: "invalid_request"
+    }
+
+    private static string Sentence(string message)
+    {
+        var m = message.Trim();
+        var s = char.ToUpperInvariant(m[0]) + m[1..];
+        return s.EndsWith('.') || s.EndsWith('!') || s.EndsWith('?') || s.EndsWith('…') ? s : s + ".";
+    }
 
     /// <summary>A message fit to show as is: a sentence, not a stack trace or status code. Otherwise null.</summary>
     public static string? Readable(string? message)
     {
         var m = (message ?? "").Trim();
-        if (m.Length == 0 || m.Length > 220 || Technical().IsMatch(m)) return null;
-        var s = char.ToUpperInvariant(m[0]) + m[1..];
-        return s.EndsWith('.') || s.EndsWith('!') || s.EndsWith('?') || s.EndsWith('…') ? s : s + ".";
+        return m.Length == 0 || IsTechnical(m) ? null : Sentence(m);
     }
+
+    /// <summary>The words of an error answer that may be shown, or null when the app has to use its own.</summary>
+    public static string? Shown(PosternApiException e) =>
+        // A route this Hub doesn't have: it is older than the app.
+        e.Code == "not_found" && e.Message.TrimEnd('.') is "Endpoint not found" or "Adresse nicht gefunden" ? Loc.Get("Err_HubTooOld")
+        : e.UserText && e.Message.Trim().Length > 0 ? Sentence(e.Message)
+        : HandWritten.Contains(e.Code) ? Readable(e.Message) : null;
 
     /// <summary>A Hub validation error "conditions.0.value: must not be empty" as (path, message); null otherwise.</summary>
     public static (string Path, string Message)? ParseFieldError(Exception e)
@@ -92,7 +131,7 @@ public static partial class SettingsText
             if (a.Status == HttpStatusCode.BadGateway) return (Loc.Get("Undo_ProviderRefused"), false);
             if (a.Status == HttpStatusCode.NotFound) return (Loc.Get("Undo_NotFound"), true);
             if (IsNotImplemented(a)) return (Loc.Get("Undo_NotImplemented"), true);
-            if ((int?)a.Status < 500 && Readable(a.Message) is { } r) return (r, false);
+            if ((int?)a.Status < 500 && Shown(a) is { } r) return (r, false);
         }
         return (Loc.Get("Undo_Failed"), false);
     }

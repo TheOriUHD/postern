@@ -281,6 +281,12 @@
                         <FontIcon Glyph="&#xE91C;" FontSize="11" Margin="6,0,0,0" Visibility="{x:Bind NotifyIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" x:Uid="MailPage_IconNotifyReplies" />
                         <FontIcon Glyph="&#xEA8F;" FontSize="11" Margin="6,0,0,0" Visibility="{x:Bind FollowUpIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" x:Uid="MailPage_IconFollowUp" />
                         <TextBlock Text="{x:Bind DueText}" Margin="6,0,0,0" Visibility="{x:Bind DueVisibility}" Foreground="{x:Bind DueBrush}" FontSize="11" VerticalAlignment="Center" />
+                        <Grid local:ColumnsPanel.Beside="flag" Visibility="Collapsed">
+                            <FontIcon Glyph="&#xE735;" FontSize="12" Margin="6,0,0,0" Visibility="{x:Bind FlagIcon}" Foreground="{x:Bind FlagBrush}" />
+                        </Grid>
+                        <Grid local:ColumnsPanel.Beside="attachment" Visibility="Collapsed">
+                            <FontIcon Glyph="&#xE723;" FontSize="12" Margin="6,0,0,0" Visibility="{x:Bind AttachmentIcon}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </Grid>
                     </local:ShrinkPanel>
                 </Grid>
                 <ItemsControl local:ColumnsPanel.Column="tags" ItemsSource="{x:Bind TagChips}" Margin="6,0" VerticalAlignment="Center" IsTabStop="False">
@@ -828,6 +834,9 @@
         </Grid>
 
         <!-- Reading pane -->
+        <!-- Between list and message: drag to divide, double-click for the usual division (MailPage.Divider.cs). -->
+        <local:PaneGrip x:Name="PaneDivider" Grid.Row="1" Grid.Column="2" Width="10" HorizontalAlignment="Left" Margin="-5,0,0,8" Canvas.ZIndex="3"
+                        AutomationProperties.AutomationId="PaneDivider" />
         <Grid x:Name="ReaderPane" Grid.Row="1" Grid.Column="2" Margin="4,0,8,8" CornerRadius="8"
               Background="{ThemeResource LayerFillColorDefaultBrush}" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1">
             <Grid x:Name="Reader" Visibility="Collapsed">
@@ -875,7 +884,7 @@
                          (MailPage.Adaptive.cs), so the message keeps room. -->
                     <ScrollViewer x:Name="ReaderHead" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel Spacing="4">
-                        <TextBlock x:Name="ReaderSubject" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" IsTextSelectionEnabled="True" AutomationProperties.AutomationId="ReaderSubject" />
+                        <TextBlock x:Name="ReaderSubject" Style="{StaticResource SubtitleTextBlockStyle}" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" Tapped="OnSubjectTapped" IsTextTrimmedChanged="OnSubjectTrimmedChanged" IsTextSelectionEnabled="True" AutomationProperties.AutomationId="ReaderSubject" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <Border x:Name="ReaderMailboxChip" CornerRadius="10" Padding="8,2">
                                 <TextBlock x:Name="ReaderMailbox" Style="{StaticResource CaptionTextBlockStyle}" Foreground="White" />
@@ -1000,6 +1009,8 @@
                                     <compose:WrapPanel x:Name="RiskButtons" HorizontalSpacing="8" VerticalSpacing="6" Margin="0,6,0,0" StretchLast="False">
                                         <Button x:Name="RiskSpam" x:Uid="MailRisk_MoveToSpam" Click="OnRiskSpam" AutomationProperties.AutomationId="RiskMoveToSpam" />
                                         <Button x:Name="RiskSafe" x:Uid="MailRisk_ThisIsSafe" Click="OnRiskSafe" AutomationProperties.AutomationId="RiskSafe" />
+                                        <!-- A low reading pane shows the box without its reasons; this brings them. -->
+                                        <Button x:Name="RiskWhy" x:Uid="MailRisk_Why" Click="OnRiskWhy" Visibility="Collapsed" AutomationProperties.AutomationId="RiskWhy" />
                                     </compose:WrapPanel>
                                 </StackPanel>
                             </Grid>

@@ -1,0 +1,26 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C43b related unreferenced image
+Date: Tue, 22 Dec 2026 09:00:00 +0100
+Message-ID: <c43b@corpus.example>
+MIME-Version: 1.0
+Content-Type: multipart/related; boundary="=_related_76304879"
+
+--=_related_76304879
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<p>No reference here</p>
+--=_related_76304879
+Content-Type: image/png
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="important-scan.png"
+Content-ID: <scan@x>
+
+iVBORw0KGgoAAAANSUhEUgAAAMgAAABQCAIAAADTD63nAAAA6UlEQVR4nO3SUQkAIBTAQOO8/imM
+ZQmHIAcXYB9bewauW88L+JKxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuE
+sUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFI
+GIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiL
+hLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi8QBZsFf/bUJKXEAAAAASUVO
+RK5CYII=
+--=_related_76304879--

@@ -174,7 +174,8 @@ func cloudLinkError(err error) error {
 	case provider.IsAuthError(err):
 		return &httpx.Error{Status: http.StatusUnprocessableEntity, Code: httpx.CodeAuthFailed, Err: err, Message: "Sign in to the mailbox again."}
 	}
-	return &httpx.Error{Status: http.StatusBadGateway, Code: httpx.CodeProviderError, Err: err, Message: "Couldn't upload the file: " + truncate(err.Error(), 160)}
+	return (&httpx.Error{Status: http.StatusBadGateway, Code: httpx.CodeProviderError,
+		Message: "The file wasn't uploaded: the cloud storage didn't answer. Try again in a moment."}).WithDetail(err)
 }
 
 type countingReader struct {

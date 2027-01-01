@@ -1,0 +1,11 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C14 utf-16 body
+Date: Tue, 22 Dec 2026 08:15:00 +0100
+Message-ID: <c14@corpus.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-16
+Content-Transfer-Encoding: base64
+
+//5TAGkAeAB0AGUAZQBuACAAYgBpAHQAIABiAG8AZAB5ACAAdwBpAHQAaAAgAFUAbQBsAGEAdQB0
+AGUAbgAgAOQA9gD8AAoA

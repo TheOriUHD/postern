@@ -31,7 +31,10 @@ var headerFields = []string{
 	"Authentication-Results", "Auto-Submitted", "Precedence", "X-Auto-Response-Suppress", "X-Postern-Id",
 }
 
-var headerSection = &goimap.FetchItemBodySection{Specifier: goimap.PartSpecifierHeader, HeaderFields: headerFields, Peek: true}
+// headerSection also asks for the sender and subject: the server's ENVELOPE
+// loses them when a header has raw 8-bit characters.
+var headerSection = &goimap.FetchItemBodySection{Specifier: goimap.PartSpecifierHeader, Peek: true,
+	HeaderFields: append([]string{"From", "Subject"}, headerFields...)}
 
 const (
 	previewBytes = 2048
@@ -83,7 +86,7 @@ func parseRemoteID(id string) (uint32, goimap.UID, error) {
 }
 
 func toAddress(a goimap.Address) provider.Address {
-	return provider.Address{Name: strings.TrimSpace(a.Name), Email: a.Addr()}
+	return provider.Address{Name: strings.TrimSpace(mailmime.FixText(a.Name)), Email: a.Addr()}
 }
 
 func toAddresses(l []goimap.Address) []provider.Address {
@@ -190,7 +193,7 @@ func (a *Adapter) toMessage(folder string, uv uint32, b *imapclient.FetchMessage
 		if len(m.ReplyTo) == 1 && m.From != nil && strings.EqualFold(m.ReplyTo[0].Email, m.From.Email) {
 			m.ReplyTo = nil
 		}
-		m.Subject = env.Subject
+		m.Subject = mailmime.FixText(env.Subject)
 		m.Date = env.Date
 		m.MessageID = env.MessageID
 		if len(env.InReplyTo) > 0 {
@@ -205,6 +208,7 @@ func (a *Adapter) toMessage(folder string, uv uint32, b *imapclient.FetchMessage
 	}
 	if len(raw) > 0 {
 		h := parseHeader(raw)
+		repairEnvelope(&m, h)
 		for _, k := range headerFields {
 			if v := h.Values(k); len(v) > 0 {
 				m.Headers[textproto.CanonicalMIMEHeaderKey(k)] = v
@@ -231,6 +235,23 @@ func (a *Adapter) toMessage(folder string, uv uint32, b *imapclient.FetchMessage
 	return m
 }
 
+// repairEnvelope takes the subject and sender from the header lines where the
+// ENVELOPE has none or broke their characters.
+func repairEnvelope(m *provider.Message, h textproto.MIMEHeader) {
+	if m.Subject == "" || strings.ContainsRune(m.Subject, utf8.RuneError) {
+		if v := h.Get("Subject"); v != "" {
+			m.Subject = mailmime.DecodeHeader(v)
+		}
+	}
+	if m.From == nil || m.From.Email == "" || strings.ContainsRune(m.From.Name, utf8.RuneError) {
+		if v := h.Get("From"); v != "" {
+			if l := headerAddresses(textproto.MIMEHeader{"From": {mailmime.FixText(v)}}, "From"); len(l) > 0 {
+				m.From = &l[0]
+			}
+		}
+	}
+}
+
 // envelopeFromHeader fills what toMessage otherwise takes from ENVELOPE and
 // BODYSTRUCTURE.
 func envelopeFromHeader(m *provider.Message, h textproto.MIMEHeader) {
@@ -246,7 +267,7 @@ func envelopeFromHeader(m *provider.Message, h textproto.MIMEHeader) {
 	if len(m.ReplyTo) == 1 && m.From != nil && strings.EqualFold(m.ReplyTo[0].Email, m.From.Email) {
 		m.ReplyTo = nil
 	}
-	m.Subject = decodeHeaderWords(h.Get("Subject"))
+	m.Subject = mailmime.DecodeHeader(h.Get("Subject"))
 	if d, err := mail.ParseDate(h.Get("Date")); err == nil {
 		m.Date = d
 	}
@@ -266,7 +287,7 @@ var looseAddress = regexp.MustCompile(`[^\s<>"(),;:]+@[^\s<>"(),;:]+`)
 // headerAddresses reads an address header; one that isn't valid still yields
 // the addresses in it.
 func headerAddresses(h textproto.MIMEHeader, field string) []provider.Address {
-	v := strings.Join(h.Values(field), ", ")
+	v := mailmime.FixText(strings.Join(h.Values(field), ", ")) // raw 8-bit bytes
 	if strings.TrimSpace(v) == "" {
 		return nil
 	}
@@ -274,7 +295,7 @@ func headerAddresses(h textproto.MIMEHeader, field string) []provider.Address {
 	if l, err := p.ParseList(v); err == nil {
 		out := make([]provider.Address, 0, len(l))
 		for _, a := range l {
-			out = append(out, provider.Address{Name: strings.TrimSpace(a.Name), Email: a.Address})
+			out = append(out, provider.Address{Name: strings.TrimSpace(mailmime.FixText(a.Name)), Email: a.Address})
 		}
 		return out
 	}
@@ -428,18 +449,23 @@ func decodePreview(p *previewPart, raw []byte) string {
 	default:
 		body = raw
 	}
-	if cs := strings.ToLower(p.charset); cs != "" && cs != "utf-8" && cs != "us-ascii" {
-		if r, err := charset.Reader(cs, bytes.NewReader(body)); err == nil {
-			if b, err := io.ReadAll(r); err == nil || len(b) > 0 {
-				body = b
+	// The cut may have split a multi-byte character at the end.
+	if cs := strings.ToLower(p.charset); cs == "" || cs == "utf-8" {
+		for i := len(body) - 1; i >= 0 && i >= len(body)-3; i-- {
+			if utf8.RuneStart(body[i]) {
+				if !utf8.FullRune(body[i:]) {
+					body = body[:i]
+				}
+				break
 			}
 		}
 	}
-	s := string(body)
-	if !utf8.ValidString(s) {
-		s = strings.ToValidUTF8(s, "")
-		// The cut may have split a multi-byte rune at the end.
+	mediaType := "text/plain"
+	if p.html {
+		mediaType = "text/html"
 	}
+	// The same reading of charsets as the message itself gets later.
+	s := mailmime.DecodeText(body, p.charset, mediaType)
 	if p.html {
 		s = reStyle.ReplaceAllString(s, " ")
 		s = reTag.ReplaceAllString(s, " ")

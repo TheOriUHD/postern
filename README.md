@@ -137,6 +137,7 @@ More in [docs/rules.md](docs/rules.md).
 
 - One Hub account holds all your mailboxes. A new device is ready in seconds.
 - Mailboxes, identities, signatures, rules, tags, templates, drafts and settings sync everywhere.
+- One list of signatures, drawn by hand or typed, shared by as many of your addresses as you like.
 - Add a phone by scanning a QR code on a device that is already signed in.
 - Passkeys, password with TOTP, or single sign-on (OIDC: Authelia, Authentik, Keycloak and others).
 - A Hub can hold several users (family, small team) with separate data and keys.

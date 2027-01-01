@@ -1,0 +1,28 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C35 anchors and mailto tel
+Date: Tue, 22 Dec 2026 08:47:00 +0100
+Message-ID: <c35@corpus.example>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<a href=3D"#sec2">Jump to section 2</a> | <a href=3D"#named">named</a> | <a=
+ href=3D"mailto:bob@example.com?subject=3DHello%20there&body=3DHi">mail Bob=
+</a> | <a href=3D"tel:+49%20221%201234">call</a> | <a href=3D"sms:+4912345"=
+>sms</a> | <a href=3D"webcal://example.com/c.ics">webcal</a> | <a href=3D"f=
+tp://example.com/f">ftp</a> | <a href=3D"/relative/path">relative</a> | <a =
+href=3D"www.example.com">bare www</a> | <a href=3D"HTTPS://EXAMPLE.COM/Up">=
+upper</a> | <a href=3D" https://example.com/space ">spaced</a><p>filler</p>=
+<p>filler</p><p>filler</p><p>filler</p><p>filler</p><p>filler</p><p>filler<=
+/p><p>filler</p><p>filler</p><p>filler</p><p>filler</p><p>filler</p><p>fill=
+er</p><p>filler</p><p>filler</p><p>filler</p><p>filler</p><p>filler</p><p>f=
+iller</p><p>filler</p><p>filler</p><p>filler</p><p>filler</p><p>filler</p><=
+p>filler</p><p>filler</p><p>filler</p><p>filler</p><p>filler</p><p>filler</=
+p><p>filler</p><p>filler</p><p>filler</p><p>filler</p><p>filler</p><p>fille=
+r</p><p>filler</p><p>filler</p><p>filler</p><p>filler</p><p>filler</p><p>fi=
+ller</p><p>filler</p><p>filler</p><p>filler</p><p>filler</p><p>filler</p><p=
+>filler</p><p>filler</p><p>filler</p><p>filler</p><p>filler</p><p>filler</p=
+><p>filler</p><p>filler</p><p>filler</p><p>filler</p><p>filler</p><p>filler=
+</p><p>filler</p><h2 id=3D"sec2">Section 2</h2><a name=3D"named">Named anch=
+or target</a>

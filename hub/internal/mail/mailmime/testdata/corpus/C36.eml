@@ -1,0 +1,22 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C36 link spoofing
+Date: Tue, 22 Dec 2026 08:49:00 +0100
+Message-ID: <c36@corpus.example>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<a href=3D"https://evil.example.net/login">https://www.paypal.com/signin</a=
+><br><a href=3D"https://xn--pypal-4ve.com/">paypal.com</a><br><a href=3D"ht=
+tps://user:pw@evil.example.net/">bank.example.com</a><br><a href=3D"javascr=
+ipt:alert(1)">js</a> <a href=3D"data:text/html,<script>alert(1)</script>">d=
+ata</a> <a href=3D"&#106;avascript:alert(2)">ent</a><script>window.pwned=3D=
+1</script><img src=3Dx onerror=3D"window.pwned=3D2"><svg onload=3D"window.p=
+wned=3D3"><a xlink:href=3D"javascript:alert(3)"><text>svgtext</text></a></s=
+vg><iframe src=3D"https://evil.example.net"></iframe><meta http-equiv=3D"re=
+fresh" content=3D"0;url=3Dhttps://evil.example.net"><base href=3D"https://e=
+vil.example.net/"><a href=3D"page.html">rel after base</a><link rel=3D"styl=
+esheet" href=3D"https://tracker.example.net/s.css"><style>@import url(https=
+://tracker.example.net/i.css);</style><object data=3D"https://tracker.examp=
+le.net/o"></object>

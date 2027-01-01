@@ -1,6 +1,7 @@
 package compose
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"errors"
@@ -10,13 +11,17 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+
+	xhtml "golang.org/x/net/html"
 
 	"postern/hub/internal/httpx"
 	"postern/hub/internal/ids"
 	"postern/hub/internal/mail/compose/mimebuild"
 	"postern/hub/internal/mail/mailapi"
+	"postern/hub/internal/mail/sanitize"
 	"postern/hub/internal/provider"
 	"postern/hub/internal/store"
 )
@@ -135,6 +140,7 @@ func (s *Service) prepareSend(ctx context.Context, item *outboxRow) (*sendJob, e
 		if res.err != nil {
 			return nil, res.err
 		}
+		htmlBody = restoreForwardImages(htmlBody)
 		m.HTML = htmlBody
 	}
 	m.Inline = res.inline
@@ -444,6 +450,40 @@ func (r *imageResolver) resolve(v string) (string, bool) {
 		return orig, true
 	}
 	return v, false
+}
+
+// restoreForwardImages runs after local files are resolved, since a remote
+// URL can itself contain a path like /api/v1/attachments/att_logo.
+func restoreForwardImages(h string) string {
+	if !strings.Contains(h, sanitize.ForwardImageAttr) {
+		return h
+	}
+	z := xhtml.NewTokenizer(strings.NewReader(h))
+	var b strings.Builder
+	b.Grow(len(h))
+	for {
+		tt := z.Next()
+		if tt == xhtml.ErrorToken {
+			return b.String()
+		}
+		if (tt != xhtml.StartTagToken && tt != xhtml.SelfClosingTagToken) || !bytes.Contains(z.Raw(), []byte(sanitize.ForwardImageAttr)) {
+			b.Write(z.Raw())
+			continue
+		}
+		raw := string(z.Raw())
+		tok := z.Token()
+		i := attrIndex(tok.Attr, sanitize.ForwardImageAttr)
+		if tok.Data != "img" || i < 0 {
+			b.WriteString(raw)
+			continue
+		}
+		u, err := url.Parse(tok.Attr[i].Val)
+		tok.Attr = slices.DeleteFunc(tok.Attr, func(a xhtml.Attribute) bool { return a.Key == sanitize.ForwardImageAttr })
+		if err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" && attrIndex(tok.Attr, "src") < 0 {
+			tok.Attr = append(tok.Attr, xhtml.Attribute{Key: "src", Val: u.String()})
+		}
+		b.WriteString(tok.String())
+	}
 }
 
 func (r *imageResolver) addUpload(u mailapi.Upload, cid string) error {

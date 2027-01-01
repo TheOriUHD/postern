@@ -52,8 +52,17 @@ struct PosternApp: App {
                     await SessionStarter.start(session)
                 }
                 .onChange(of: scenePhase) { _, phase in
-                    AppLock.shared.phase(phase)
-                    if phase == .background { SystemBridge.wentToBackground() }
+                    if phase == .background {
+                        SystemBridge.wentToBackground()
+                        // Drafts waiting out their Undo are deleted before iOS stops the app.
+                        if let store = session.store, store.hasDraftDeletions {
+                            let task = UIApplication.shared.beginBackgroundTask()
+                            Task {
+                                await store.flushDraftDeletions()
+                                UIApplication.shared.endBackgroundTask(task)
+                            }
+                        }
+                    }
                     // Back in front: bring in what arrived meanwhile.
                     guard phase == .active else { return }
                     SystemBridge.becameActive()
@@ -136,11 +145,13 @@ struct RootView: View {
 
     @ViewBuilder private var screen: some View {
         switch session.phase {
+        case .signedOut where UserDefaults.standard.bool(forKey: "inDemo") && !session.hasSavedSession:
+            // The demo is starting again: no flash of the welcome screen first.
+            Color.clear
         case .signedOut:
             WelcomeView(pairing: $pendingPairing)
                 .onAppear {
                     SystemBridge.detach(signedOut: true)
-                    UserDefaults.standard.set(false, forKey: "inDemo")
                     PushCenter.shared.forget()
                     FocusMailboxes.forget()
                     WatchConnection.shared.signedOut()

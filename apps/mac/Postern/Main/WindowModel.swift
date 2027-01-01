@@ -239,6 +239,10 @@ final class WindowModel {
         detailTask?.cancel()
         detail?.close()
         markReadTask?.cancel()
+        if let r = inlineReply {
+            inlineReply = nil
+            Task { await r.closeAndKeep() }
+        }
     }
 
     // MARK: Query
@@ -661,7 +665,9 @@ final class WindowModel {
         let before = selection
         let ids = list.threads.map(\.rowKey)
         let firstIndex = ids.firstIndex { before.contains($0) } ?? 0
-        let inverse = undoable ? store.inverse(for: commands) : nil
+        let commandIds = APIClient.commandIds(commands.count)
+        let inverse = undoable ? store.inverse(for: commands, ids: commandIds) : nil
+        let from = store.discardedRole(ofView: view)
         // A keyboard archive must also skip the list's implicit animation on changed row keys.
         var transaction = Transaction(animation: animated ? Motion.movement(.snappy(duration: 0.25)) : nil)
         transaction.disablesAnimations = !animated
@@ -683,7 +689,7 @@ final class WindowModel {
         let refetch = commands.contains { !$0.isThreadCommand } && messageMode
         Task {
             do {
-                let result = try await store.run(commands)
+                let result = try await store.run(commands, ids: commandIds, view: from)
                 onResult?(result)
             } catch {
                 ToastCenter.shared.show(String(localized: "Couldn't change the conversation: \(error.localizedDescription)"))
@@ -968,7 +974,7 @@ final class WindowModel {
             do {
                 let saved = try await store.api.updateFolder(f.id, notify: on)
                 folderNotify[f.id] = saved.notify
-                ToastCenter.shared.show(on ? String(localized: "New mail in \(f.name) notifies you") : String(localized: "No notifications for \(f.name)"))
+                ToastCenter.shared.show(on ? String(localized: "New mail in \(f.title) notifies you") : String(localized: "No notifications for \(f.title)"))
             } catch {
                 folderNotify[f.id] = nil
                 ToastCenter.shared.show(String(localized: "Couldn't change the folder: \(error.localizedDescription)"))
@@ -991,7 +997,7 @@ final class WindowModel {
 
     func reportPhishing(_ ids: Set<ID>) {
         guard !ids.isEmpty else { return }
-        act([.reportPhishing(threadIds: Array(ids))], label: String(localized: "Report Phishing"), note: String(localized: "Reported as phishing"))
+        act([.reportPhishing(threadIds: threadIds(ids))], label: String(localized: "Report Phishing"), note: String(localized: "Reported as phishing"))
     }
 
     func snooze(_ keys: Set<ID>, until: Date?) {
@@ -1033,7 +1039,7 @@ final class WindowModel {
             case .spam: cmd = .messageSpam(messageIds: m, spam: true)
             default: cmd = .messageMove(messageIds: m, folderId: folder.id)
             }
-            act([cmd], label: String(localized: "Move"), undoable: false, note: String(localized: "Moved to \(folder.name)"))
+            act([cmd], label: String(localized: "Move"), undoable: false, note: String(localized: "Moved to \(folder.title)"))
             return
         }
         let ids = threadIds(keys)
@@ -1042,9 +1048,9 @@ final class WindowModel {
             // Another mailbox: the Hub copies the mail there and puts the originals in the trash. No undo for that.
             act([cmd], label: nil, undoable: false)
             let mailbox = store.mailbox(folder.mailboxId)?.title ?? ""
-            ToastCenter.shared.show(String(localized: "Moving to \(folder.name) in \(mailbox). The originals go to the trash."))
+            ToastCenter.shared.show(String(localized: "Moving to \(folder.title) in \(mailbox). The originals go to the trash."))
         } else {
-            act([cmd], label: String(localized: "Move"), note: String(localized: "Moved to \(folder.name)"))
+            act([cmd], label: String(localized: "Move"), note: String(localized: "Moved to \(folder.title)"))
         }
     }
 
@@ -1335,7 +1341,14 @@ final class WindowModel {
     func popOutInlineReply() {
         guard let r = inlineReply else { return }
         inlineReply = nil
-        compose(.init(kind: .draft(id: r.draftId)))
+        if r.isSafeOnHub {
+            r.handOver()
+            compose(.init(kind: .draft(id: r.draftId)))
+        } else {
+            // Not saved, or files still uploading: the same composer moves into the window.
+            ComposeModel.parked[r.copyKey] = r
+            compose(.init(kind: .resume(key: r.copyKey)))
+        }
     }
 
     func go(to item: SidebarItem) {

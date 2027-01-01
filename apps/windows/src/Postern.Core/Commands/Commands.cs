@@ -44,6 +44,28 @@ public sealed record MailCommand
     public DateTimeOffset? Start { get; init; }
     public DateTimeOffset? End { get; init; }
 
+    /// <summary>command.restore: the command to take back.</summary>
+    public string? CommandId { get; init; }
+    /// <summary>command.restore: the conversations as they were, shown while it is on its way (never sent).</summary>
+    public IReadOnlyDictionary<string, ThreadSummary>? Before { get; init; }
+
+    /// <summary>Takes a command back (capability "commandRestore"); <paramref name="read"/>: it changed the read state.</summary>
+    public static MailCommand Restore(string commandId, IReadOnlyList<ThreadSummary> before, bool read = false) => new()
+    {
+        Type = "command.restore", CommandId = commandId, Value = read,
+        ThreadIds = before.Select(t => t.Id).ToList(), Before = before.ToDictionary(t => t.Id),
+    };
+
+    /// <summary>Commands the Hub can take back exactly.</summary>
+    public bool IsRestorable => Type switch
+    {
+        "thread.archive" or "thread.moveToInbox" or "thread.trash" or "thread.spam" or "thread.reportPhishing" or "thread.move"
+            or "thread.markRead" or "message.archive" or "message.moveToInbox" or "message.trash" or "message.spam"
+            or "message.move" or "message.markRead" => true,
+        "thread.mute" => Value == true, // muting archives
+        _ => false,
+    };
+
     public static string NewId() => "cmd_" + Guid.NewGuid().ToString("N");
 
     public static MailCommand MarkRead(IReadOnlyList<string> t, bool read) => new() { Type = "thread.markRead", ThreadIds = t, Value = read };
@@ -148,9 +170,18 @@ public sealed record MailCommand
                 break;
             case "thread.color": o["threadIds"] = Arr(ThreadIds); o["color"] = Color; break;
             case "thread.markSafe": o["threadIds"] = Arr(ThreadIds); o["safe"] = Value ?? true; break;
-            case "thread.archive" or "thread.moveToInbox" or "thread.trash" or "thread.delete": o["threadIds"] = Arr(ThreadIds); break;
+            case "thread.archive" or "thread.trash" or "thread.delete": o["threadIds"] = Arr(ThreadIds); break;
+            case "thread.moveToInbox":
+                o["threadIds"] = Arr(ThreadIds);
+                if (View is not null) o["view"] = View;
+                break;
             case "thread.spam": o["threadIds"] = Arr(ThreadIds); o["spam"] = Value ?? true; break;
-            case "thread.move": o["threadIds"] = Arr(ThreadIds); o["folderId"] = FolderId; break;
+            case "thread.move":
+                o["threadIds"] = Arr(ThreadIds);
+                o["folderId"] = FolderId;
+                if (View is not null) o["view"] = View;
+                break;
+            case "command.restore": o["commandId"] = CommandId; break;
             case "thread.tag": o["threadIds"] = Arr(ThreadIds); o["tagId"] = TagId; o["add"] = Value ?? true; break;
             case "thread.snooze": o["threadIds"] = Arr(ThreadIds); o["until"] = Date(When); break;
             case "thread.pin": o["threadIds"] = Arr(ThreadIds); o["pinned"] = Value ?? true; break;
@@ -206,6 +237,8 @@ public interface ICommandContext
     Message? Message(string id);
     Folder? Folder(string id);
     IEnumerable<Folder> Folders { get; }
+    /// <summary>The Hub takes commands back itself (capability "commandRestore").</summary>
+    bool CanRestore => false;
 }
 
 /// <summary>Optimistic application and inverses, ported from packages/core/src/outbox.ts (overlayFor, inverseOf).</summary>
@@ -227,6 +260,9 @@ public static class CommandLogic
         if (!cmd.ThreadIds.Contains(t.Id)) return t;
         return cmd.Type switch
         {
+            "command.restore" => cmd.Before?.GetValueOrDefault(t.Id) is { } was
+                ? t with { InInbox = was.InInbox, FolderIds = was.FolderIds, Pinned = was.Pinned, Screened = was.Screened, UnreadCount = cmd.Value == true ? was.UnreadCount : t.UnreadCount }
+                : t,
             "thread.markRead" => t with { UnreadCount = cmd.Value == true ? 0 : Math.Max(1, t.UnreadCount) },
             "thread.flag" => cmd.Value != true
                 ? t with { Flagged = false, FlagColor = null, FlagDueAt = null }
@@ -261,6 +297,12 @@ public static class CommandLogic
     {
         List<ThreadSummary> Threads() => cmd.ThreadIds.Select(c.Thread).Where(t => t is not null).Select(t => t!).ToList();
         static List<string> Ids(IEnumerable<ThreadSummary> ts) => ts.Select(t => t.Id).ToList();
+        if (c.CanRestore && cmd.IsRestorable)
+        {
+            var restore = MailCommand.Restore(cmd.Id, Threads(), cmd.Type is "thread.markRead" or "message.markRead");
+            // The inverses run newest first (CommandRunner reverses them): the unmute comes first.
+            return cmd.Type == "thread.mute" ? [restore, MailCommand.Mute(cmd.ThreadIds, false)] : [restore];
+        }
         static List<MailCommand> NonEmpty(params MailCommand[] xs) => xs.Where(x => x.ThreadIds.Count > 0).ToList();
         List<MailCommand> RestoreLocation(List<ThreadSummary> ts, params string[] ignore)
         {

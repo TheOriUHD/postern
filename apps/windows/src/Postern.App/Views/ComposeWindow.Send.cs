@@ -26,6 +26,8 @@ public sealed partial class ComposeWindow
     private readonly List<(string Key, string Name)> _uploading = [];
     private readonly List<Task<bool>> _uploadTasks = [];
     private bool _sending;
+    /// <summary>Pasted pictures that could not be uploaded (and left the text).</summary>
+    private int _pictureFailures;
     private (DateTime At, string Label)? _followUp;
 
     // ───────────────────────────────────────── attachments ──
@@ -166,6 +168,7 @@ public sealed partial class ComposeWindow
             if (replaces is not null)
             {
                 // The picture can't be sent: it leaves the text instead of going out broken.
+                _pictureFailures++;
                 _editor.ReplaceImage(replaces, null);
                 Touch("body");
                 return true;
@@ -302,8 +305,9 @@ public sealed partial class ComposeWindow
             {
                 // Files still uploading: send as soon as they are all there.
                 SetSending(true, Loc.Get("Compose_SendsWhenUploaded"));
+                var pictures = _pictureFailures;
                 var results = await Task.WhenAll(_uploadTasks.ToArray());
-                if (results.Any(ok => !ok))
+                if (results.Any(ok => !ok) || pictures != _pictureFailures)
                 {
                     SetSending(false);
                     ShowInfo(Loc.Get("Compose_NotSentFile"));
@@ -367,13 +371,24 @@ public sealed partial class ComposeWindow
         try
         {
             var id = await SaveAsync(force: _conflict is not null, must: true) ?? throw Unexpected();
+            _handed ??= _lastPayload;
             var req = new JsonObject();
             if (sendAt is { } t) req["sendAt"] = new DateTimeOffset(t).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
             else req["undoSeconds"] = undo;
             if (_followUp is { } f) req["followUpAt"] = new DateTimeOffset(f.At).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffZ", CultureInfo.InvariantCulture);
             if (_base is not null) req["baseUpdatedAt"] = _base;
             if (archive) req["archive"] = true;
-            var item = await Api.SendJsonAsync(HttpMethod.Post, "/api/v1/drafts/" + Uri.EscapeDataString(id) + "/send", req);
+            JsonNode? item;
+            try
+            {
+                item = await Api.SendJsonAsync(HttpMethod.Post, "/api/v1/drafts/" + Uri.EscapeDataString(id) + "/send", req);
+            }
+            catch (PosternApiException)
+            {
+                // The answer may have been lost with the message queued.
+                if (await QueuedAsync(id) is not { } queued) throw;
+                item = queued;
+            }
             outboxId = (string?)item?["id"];
             Log.Info($"compose: sent draft {id} as {outboxId} ({(string?)item?["status"]})");
             DropLocal();
@@ -394,9 +409,30 @@ public sealed partial class ComposeWindow
                 Notify(_session, new ComposeNotice(Loc.Get("Compose_NotSentOpenAgain")));
                 return;
             }
+            // Without an answer: saved again until the Hub answers, which closes this if the
+            // message is in its outbox.
+            if (e is PosternApiException { Status: null })
+            {
+                _lastPayload = null;
+                ScheduleSave(5000);
+            }
             var why = _conflict is not null ? Loc.Get("Compose_SendConflict") : SettingsText.ErrorText(e);
             ShowInfo(Loc.Format("Compose_SendFailedStillHere", why), InfoBarSeverity.Error, Loc.Get("Compose_NotSentTitle"), Loc.Get("Compose_SendAgain"), () => _ = SendAsync(sendAt, archive));
             Notify(_session, new ComposeNotice(subject.Length > 0 ? Loc.Format("Compose_SendFailedSubject", subject) : Loc.Get("Compose_SendFailedNoSubject"), Error: true));
+        }
+    }
+
+    /// <summary>The draft in the outbox and on its way; null also when the Hub can't be asked.</summary>
+    private async Task<JsonObject?> QueuedAsync(string draftId)
+    {
+        try
+        {
+            var item = SendRecovery.Item(await Api.GetJsonAsync("/api/v1/outbox"), draftId);
+            return (string?)item?["status"] == "failed" ? null : item;
+        }
+        catch (PosternApiException)
+        {
+            return null;
         }
     }
 

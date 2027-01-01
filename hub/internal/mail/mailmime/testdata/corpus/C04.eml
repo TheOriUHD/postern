@@ -1,0 +1,54 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C04 Apple Mail alternating text and pictures
+Date: Tue, 22 Dec 2026 08:04:00 +0100
+Message-ID: <c04@corpus.example>
+MIME-Version: 1.0
+X-Mailer: Apple Mail (2.3826)
+Content-Type: multipart/mixed; boundary="=_mixed_69839503"
+
+--=_mixed_69839503
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Look at the first photo:
+
+
+--=_mixed_69839503
+Content-Type: image/png
+Content-Transfer-Encoding: base64
+Content-Disposition: inline; filename="IMG_0001.png"
+
+iVBORw0KGgoAAAANSUhEUgAAAMgAAABQCAIAAADTD63nAAAA6UlEQVR4nO3SUQkAIBTAQOO8/imM
+ZQmHIAcXYB9bewauW88L+JKxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuE
+sUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFI
+GIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiL
+hLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi8QBZsFf/bUJKXEAAAAASUVO
+RK5CYII=
+--=_mixed_69839503
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+
+and here the second one:
+
+
+--=_mixed_69839503
+Content-Type: image/png
+Content-Transfer-Encoding: base64
+Content-Disposition: inline; filename="IMG_0002.png"
+
+iVBORw0KGgoAAAANSUhEUgAAAMgAAABQCAIAAADTD63nAAAA6UlEQVR4nO3SQQkAIADAQOMYwv4Y
+yxIOQQ4uwB4bc224bjwv4EvGImEsEsYiYSwSxiJhLBLGImEsEsYiYSwSxiJhLBLGImEsEsYiYSwS
+xiJhLBLGImEsEsYiYSwSxiJhLBLGImEsEsYiYSwSxiJhLBLGImEsEsYiYSwSxiJhLBLGImEsEsYi
+YSwSxiJhLBLGImEsEsYiYSwSxiJhLBLGImEsEsYiYSwSxiJhLBLGImEsEsYiYSwSxiJhLBLGImEs
+EsYiYSwSxiJhLBLGImEsEsYiYSwSxiJhLBLGImEsEsYiYSwSxiJhLBIH8Z5CSNtZrkYAAAAASUVO
+RK5CYII=
+--=_mixed_69839503
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+
+Best, Anna
+
+--=_mixed_69839503--

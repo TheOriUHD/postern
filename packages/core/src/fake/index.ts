@@ -46,6 +46,8 @@ import {
   type ImportFormat,
   type ImportJob,
   type Identity,
+  type LibrarySignature,
+  type SignatureInput,
   type Invite,
   type Mailbox,
   type MessageReaction,
@@ -138,7 +140,7 @@ export interface FakeHubOptions {
 /** Hub-only routes (DIRECT-MODE.md §11): a device engine answers 503 provider_error while its Hub is away. */
 const HUB_ONLY = [/^\/account(\/|$)/, /^\/devices(\/|$)/, /^\/admin\//, /^\/pairing(\/|$)/, /^\/auth\/(app-code|invites|register|logout)/, /^\/mailboxes\/oauth\/start$/, /^\/mailboxes\/discover$/, /^\/vault\//, /^\/ai\//, /^\/smime(\/|$)/];
 /** Control-plane writes a device engine applies locally and queues for the Hub while it's away. */
-const WRITE_BEHIND = [/^\/settings$/, /^\/identities/, /^\/spaces/, /^\/tags/, /^\/splits/, /^\/rules(\/(?!(test|activity|settings|captured|queue|import)$)[^/]+)?$/, /^\/templates/, /^\/drafts/, /^\/outbox/, /^\/uploads/, /^\/marks$/, /^\/senders$/, /^\/folders/, /^\/mailboxes(\/(?!check$)[^/]+(\/credentials)?)?$/];
+const WRITE_BEHIND = [/^\/settings$/, /^\/identities/, /^\/signatures/, /^\/spaces/, /^\/tags/, /^\/splits/, /^\/rules(\/(?!(test|activity|settings|captured|queue|import)$)[^/]+)?$/, /^\/templates/, /^\/drafts/, /^\/outbox/, /^\/uploads/, /^\/marks$/, /^\/senders$/, /^\/folders/, /^\/mailboxes(\/(?!check$)[^/]+(\/credentials)?)?$/];
 /** Commands whose state the Hub owns (written through as marks / senders). */
 /** The demo has no List-Id: a subscription is its sender, as on the Hub for lists without one. */
 const subscriptionKey = (m: Message) => "from:" + m.from.email.toLowerCase();
@@ -194,6 +196,7 @@ export class FakeHub {
   mailboxes = new Map<ID, Mailbox>();
   folders = new Map<ID, Folder>();
   identities = new Map<ID, Identity>();
+  signatures = new Map<ID, LibrarySignature>();
   spaces = new Map<ID, Space>();
   tags = new Map<ID, Tag>();
   rules = new Map<ID, Rule>();
@@ -347,6 +350,7 @@ export class FakeHub {
         "providerContacts",
         "sharedMailboxes",
         "aliasDiscovery",
+        "signatureLibrary",
       ],
       setupRequired: start === "setup",
       maxUploadBytes: 25 * 1024 * 1024,
@@ -402,6 +406,7 @@ export class FakeHub {
     for (const m of d.mailboxes) this.mailboxes.set(m.id, m);
     for (const f of d.folders) this.folders.set(f.id, f);
     for (const i of d.identities) this.identities.set(i.id, i);
+    for (const s of d.signatures) this.signatures.set(s.id, s);
     for (const s of d.spaces) this.spaces.set(s.id, s);
     for (const t of d.tags) this.tags.set(t.id, t);
     for (const c of d.contacts) this.contacts.set(c.id, c);
@@ -2294,6 +2299,7 @@ export class FakeHub {
       mailboxes: [...this.mailboxes.values()],
       folders: [...this.folders.values()],
       identities: [...this.identities.values()],
+      signatures: this.library(),
       spaces: [...this.spaces.values()],
       tags: [...this.tags.values()],
       rules: [...this.rules.values()],
@@ -2434,6 +2440,60 @@ export class FakeHub {
 
   // ───────────────────────────── crud helper ──
 
+  private library(): LibrarySignature[] {
+    return [...this.signatures.values()].sort((a, b) => a.sortOrder - b.sortOrder);
+  }
+
+  private saveSignature(sg: LibrarySignature): void {
+    this.signatures.set(sg.id, sg);
+    this.emit("signature", "upsert", sg.id, sg);
+  }
+
+  /** The addresses that hold one of `ids`, brought up to date (signature_library.go). */
+  private refreshSignatures(ids: ReadonlySet<ID>, skip?: ID): void {
+    for (const cur of [...this.identities.values()]) {
+      if (cur.id === skip || !cur.signatures?.some((s) => ids.has(s.id))) continue;
+      const next = this.withSignatures(cur, cur.signatures.map((s) => s.id), cur.signatureNewId ?? "", cur.signatureReplyId ?? "");
+      this.identities.set(next.id, next);
+      this.emit("identity", "upsert", next.id, next);
+    }
+  }
+
+  private withSignatures(i: Identity, held: string[], newId: string, replyId: string): Identity {
+    const ids = [...new Set([...held, newId, replyId])].filter((id) => this.signatures.has(id));
+    const signatures = ids.map((id) => this.signatures.get(id)!).map(({ id, name, html }) => ({ id, name, html }));
+    const pick = (id: string) => (ids.includes(id) ? id : "");
+    const html = (id: string) => this.signatures.get(id)?.html ?? "";
+    return { ...i, signatures, signatureNewId: pick(newId), signatureReplyId: pick(replyId), signatureHtml: html(pick(newId)), signatureReplyHtml: html(pick(replyId)) };
+  }
+
+  private signatureRoute(method: string, id: ID | undefined, b: Partial<SignatureInput>): Resp {
+    if (method === "GET" && !id) return { status: 200, body: { signatures: this.library() } };
+    const name = (v: string | undefined) => v?.trim().slice(0, 60) || "Signature";
+    if (method === "POST" && !id) {
+      const prev = b.id ? this.signatures.get(b.id) : undefined;
+      if (prev) return { status: 200, body: prev };
+      if (this.signatures.size >= 100) throw new HttpError(400, "invalid_request", "You can have at most 100 signatures");
+      const sg: LibrarySignature = { id: b.id ?? this.nid("sig"), name: name(b.name), html: b.html ?? "", sortOrder: b.sortOrder ?? Math.max(-1, ...this.library().map((s) => s.sortOrder)) + 1, updatedAt: iso(this.now()) };
+      this.saveSignature(sg);
+      return { status: 200, body: sg };
+    }
+    const cur = id ? this.signatures.get(id) : undefined;
+    if (method === "DELETE" && id) {
+      if (cur) {
+        this.signatures.delete(id);
+        this.emit("signature", "delete", id);
+        this.refreshSignatures(new Set([id]));
+      }
+      return { status: 204 };
+    }
+    if (method !== "PATCH" || !cur) throw new HttpError(404, "not_found", "Signature not found");
+    const next: LibrarySignature = { ...cur, ...(b.name !== undefined ? { name: name(b.name) } : {}), ...(b.html !== undefined ? { html: b.html } : {}), ...(b.sortOrder !== undefined ? { sortOrder: b.sortOrder } : {}), updatedAt: iso(this.now()) };
+    this.saveSignature(next);
+    this.refreshSignatures(new Set([next.id]));
+    return { status: 200, body: next };
+  }
+
   /** PATCH /identities/{id} as the Hub does it (org.go identityInput.apply): signatures and which one is for what. */
   private patchIdentity(id: ID, b: Partial<Identity>): Resp {
     const cur = this.identities.get(id);
@@ -2443,38 +2503,51 @@ export class FakeHub {
     if (b.replyTo !== undefined) next.replyTo = b.replyTo || undefined;
     if (b.isDefault !== undefined) next.isDefault = b.isDefault;
     if (b.sortOrder !== undefined) next.sortOrder = b.sortOrder;
-    let list = cur.signatures ?? [{ id: "sig_main", name: "Signature", html: cur.signatureHtml }];
+    let held = (cur.signatures ?? []).map((s) => s.id);
+    let newId = cur.signatureNewId ?? "";
+    let replyId = cur.signatureReplyId ?? "";
+    const changed = new Set<ID>();
+    const write = (id: string, sg: { name: string; html: string }) => {
+      const prev = this.signatures.get(id);
+      if (prev && prev.name === sg.name && prev.html === sg.html) return;
+      this.saveSignature({ id, ...sg, sortOrder: prev?.sortOrder ?? this.signatures.size, updatedAt: iso(this.now()) });
+      changed.add(id);
+    };
     if (b.signatures) {
       if (b.signatures.length > 20) throw new HttpError(400, "invalid_request", "An address can have at most 20 signatures");
       const seen = new Set<string>();
-      list = b.signatures.map((sg, n) => {
+      held = b.signatures.map((sg, n) => {
         if (!/^[a-z0-9_]{1,40}$/.test(sg.id) || seen.has(sg.id)) throw new HttpError(400, "invalid_request", `Invalid or repeated signature id "${sg.id}"`);
         seen.add(sg.id);
-        return { id: sg.id, name: sg.name.trim().slice(0, 60) || `Signature ${n + 1}`, html: sg.html };
+        write(sg.id, { name: sg.name.trim().slice(0, 60) || `Signature ${n + 1}`, html: sg.html });
+        return sg.id;
       });
     } else if (b.signatureHtml !== undefined) {
       // An older client edits the new-mail signature.
-      const newId = cur.signatureNewId || list[0]?.id;
-      if (newId && list.some((x) => x.id === newId)) list = list.map((x) => (x.id === newId ? { ...x, html: b.signatureHtml! } : x));
-      else list = [...list, { id: `sig_${this.nid("s").replace(/[^a-z0-9]/g, "")}`, name: "Signature", html: b.signatureHtml }];
+      const prev = this.signatures.get(newId);
+      if (!b.signatureHtml) newId = "";
+      else if (prev) write(newId, { name: prev.name, html: b.signatureHtml });
+      else {
+        newId = `sig_${this.nid("s").replace(/[^a-z0-9]/g, "")}`;
+        write(newId, { name: "Signature", html: b.signatureHtml });
+        replyId ||= newId;
+        held.push(newId);
+      }
     }
-    const pick = (v: string | undefined, fallback: string | undefined) => {
-      const id = v ?? fallback ?? "";
-      if (id && !list.some((x) => x.id === id)) throw new HttpError(400, "invalid_request", "That signature doesn't exist");
-      return id;
-    };
-    next.signatures = list;
-    next.signatureNewId = pick(b.signatureNewId, cur.signatureNewId ?? (cur.signatures ? "" : list[0]?.id));
-    next.signatureReplyId = pick(b.signatureReplyId, cur.signatureReplyId ?? (cur.signatures ? "" : list[0]?.id));
+    newId = b.signatureNewId ?? newId;
+    replyId = b.signatureReplyId ?? replyId;
+    for (const ref of [newId, replyId]) {
+      if (ref && !(b.signatures ? held.includes(ref) : this.signatures.has(ref))) throw new HttpError(400, "invalid_request", "That signature doesn't exist");
+    }
     if (b.signaturePlacement !== undefined) {
       if (b.signaturePlacement !== "above" && b.signaturePlacement !== "below") throw new HttpError(400, "invalid_request", "signaturePlacement must be above or below");
       next.signaturePlacement = b.signaturePlacement;
     }
-    next.signatureHtml = list.find((x) => x.id === next.signatureNewId)?.html ?? "";
-    next.signatureReplyHtml = list.find((x) => x.id === next.signatureReplyId)?.html ?? "";
-    this.identities.set(id, next);
-    this.emit("identity", "upsert", id, next);
-    return { status: 200, body: next };
+    const out = this.withSignatures(next, held, newId, replyId);
+    this.identities.set(id, out);
+    this.emit("identity", "upsert", id, out);
+    this.refreshSignatures(changed, id);
+    return { status: 200, body: out };
   }
 
   // ───────────────────────────── rules: run and import ──
@@ -3104,7 +3177,7 @@ export class FakeHub {
     }
     if (path === "/account/security-events" && method === "GET") return ok({ events: this.securityEvents.slice(0, Number(q.get("limit") ?? 100)) });
     if (path === "/account/export" && method === "GET") {
-      const data = { user, settings: this.settings, mailboxes: [...this.mailboxes.values()], identities: [...this.identities.values()], rules: [...this.rules.values()], templates: [...this.templates.values()] };
+      const data = { user, settings: this.settings, mailboxes: [...this.mailboxes.values()], identities: [...this.identities.values()], signatures: this.library(), rules: [...this.rules.values()], templates: [...this.templates.values()] };
       return { status: 200, body: JSON.stringify(data, null, 2), contentType: "application/json" };
     }
 
@@ -3352,6 +3425,7 @@ export class FakeHub {
     }
     if (seg[0] === "identities" && method === "PATCH" && seg[1]) return this.patchIdentity(seg[1], (B ?? {}) as Partial<Identity>);
     if (seg[0] === "identities") return this.crud(this.identities, "identity", method, seg[1], B, "idn", "identities");
+    if (seg[0] === "signatures") return this.signatureRoute(method, seg[1], (B ?? {}) as Partial<SignatureInput>);
     if (seg[0] === "smime") {
       if (!seg[1] && method === "GET") return ok({ certificates: [...this.certificates.values()].map((c) => this.certificateNow(c)) });
       if (!seg[1] && method === "POST") return ok({ certificate: this.addCertificate(String(B.data ?? ""), String(B.password ?? "")) });

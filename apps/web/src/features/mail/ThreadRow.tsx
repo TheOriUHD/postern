@@ -35,6 +35,8 @@ export interface RowContext {
   showAvatars: boolean;
   /** The list is a table: these columns, in order. Null: rows. */
   columns: readonly ListColumn[] | null;
+  /** Flag and paperclip without a column of their own in a narrow table: they follow the subject. */
+  behind: readonly ListColumn[];
   /** Names for the mailbox column. */
   mailboxNames: ReadonlyMap<ID, string>;
   /** The list is sorted by size: rows show the size where the date would be. */
@@ -65,7 +67,7 @@ function Spine({ ids, colors }: { ids: readonly ID[]; colors: ReadonlyMap<ID, st
 function participantsLabel(t0: ThreadSummary, me: readonly string[]): string {
   const opts = { me: me as string[], meLabel: t("me") };
   const ps = t0.participants;
-  if (ps.length <= 1) return firstName(ps[0] ?? t0.lastFrom, opts) || (ps[0] ?? t0.lastFrom).email;
+  if (ps.length <= 1) return firstName(ps[0] ?? t0.lastFrom, opts) || (ps[0] ?? t0.lastFrom).email || t("Unknown sender");
   if (ps.length === 2) return ps.map((p) => firstName(p, opts)).join(", ");
   return `${firstName(ps[0], opts)} … ${ps
     .slice(-2)
@@ -76,9 +78,9 @@ function participantsLabel(t0: ThreadSummary, me: readonly string[]): string {
 export function senderLabel(th: ThreadSummary, me: readonly string[]): string {
   if (th.participants.length <= 1) {
     const p = th.participants[0] ?? th.lastFrom;
-    if (!p) return "";
+    if (!p) return t("Unknown sender");
     if (me.includes(p.email.toLowerCase())) return t("me");
-    return p.name?.trim() || p.email;
+    return p.name?.trim() || p.email || t("Unknown sender");
   }
   return participantsLabel(th, me);
 }
@@ -465,6 +467,8 @@ export const ThreadRow = memo(function ThreadRow({ id, active, rowindex, posinse
               {th.muted && <BellOff className="row-icon" aria-hidden />}
               {th.notifyReplies && !th.muted && <Bell className="row-icon" role="img" aria-label={t("Notifies about replies")} />}
               {th.followUpAt && <BellRing className="row-icon" aria-hidden />}
+              {ctx.behind.includes("attachment") && th.hasAttachments && <Paperclip className="row-icon" aria-hidden />}
+              {ctx.behind.includes("flag") && flagIcon}
             </>
           );
         case "tags":

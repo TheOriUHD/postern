@@ -82,13 +82,19 @@ struct AddressSettingsList: View {
                             if !i.name.isEmpty {
                                 Text(i.email).font(.footnote).foregroundStyle(Ink.quiet)
                             }
-                            Text(summary(i)).font(.footnote).foregroundStyle(Ink.quiet)
+                            if !model.store.has(MailCapability.signatureLibrary) {
+                                Text(summary(i)).font(.footnote).foregroundStyle(Ink.quiet)
+                            }
                         }
                     }
                 }
             } footer: {
                 if !model.identities.isEmpty {
-                    Text("The addresses you send from, each with its own name and signatures.")
+                    if model.store.has(MailCapability.signatureLibrary) {
+                        Text("The addresses you send from, each with its own name.")
+                    } else {
+                        Text("The addresses you send from, each with its own name and signatures.")
+                    }
                 }
             }
         }
@@ -99,8 +105,13 @@ struct AddressSettingsList: View {
                 ContentUnavailableView("No Addresses", systemImage: "at", description: Text("Add a mailbox to send mail from its address."))
             }
         }
-        .navigationTitle("Addresses & Signatures")
+        .navigationTitle(model.store.has(MailCapability.signatureLibrary) ? Text("Addresses") : Text("Addresses & Signatures"))
         .task { if !model.loaded { await model.load() } }
+        #if DEBUG
+        .navigationDestination(isPresented: Binding(get: { DevShots.signaturesTarget == "address" && !model.identities.isEmpty }, set: { _ in })) {
+            if let first = model.identities.first { IdentitySettingsPage(model: model, identity: first) }
+        }
+        #endif
         .refreshable { await model.load() }
     }
 
@@ -125,6 +136,7 @@ private struct IdentitySettingsPage: View {
     @State private var editing: String?
     @State private var confirmDiscard = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.closeSheet) private var closeSheet
 
     init(model: AddressSettingsModel, identity: SettingsIdentity) {
         self.model = model
@@ -176,6 +188,13 @@ private struct IdentitySettingsPage: View {
             } footer: {
                 Text("Replies go to the reply-to address when there is one.")
             }
+            if model.store.has(MailCapability.signatureLibrary) {
+                AddressSignatureSection(model: model, identity: original) { next in
+                    original.signatureSet = next.signatureSet
+                    original.signatureHtml = next.signatureHtml
+                    set = next.signatureSet
+                }
+            } else {
             Section {
                 ForEach(set.signatures) { s in
                     NavigationLink {
@@ -219,6 +238,7 @@ private struct IdentitySettingsPage: View {
             } header: {
                 Text("In replies, put the signature")
             }
+            }
             if model.demo {
                 Section {
                 } footer: {
@@ -229,6 +249,7 @@ private struct IdentitySettingsPage: View {
         .navigationTitle(original.email)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(dirty)
+        .asksBeforeDiscarding(dirty) { closeSheet?() }
         .navigationDestination(item: $editing) { id in editor(id) }
         .disabled(saving)
         .toolbar {
@@ -237,6 +258,7 @@ private struct IdentitySettingsPage: View {
                     Button("Cancel") { confirmDiscard = true }
                         .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                             Button("Discard Changes", role: .destructive) { dismiss() }
+                            Button("Keep Editing", role: .cancel) {}
                         }
                 }
             }
@@ -263,7 +285,7 @@ private struct IdentitySettingsPage: View {
     private func editor(_ id: String) -> some View {
         SignatureEditorScreen(name: Binding(get: { signature(id).name }, set: { v in update(id) { $0.name = v } }),
                               html: Binding(get: { signature(id).html }, set: { v in update(id) { $0.html = v } }),
-                              api: model.store.api)
+                              api: model.store.api, paper: true)
             .navigationTitle(signature(id).name.isEmpty ? String(localized: "Signature") : signature(id).name)
             .navigationBarTitleDisplayMode(.inline)
     }

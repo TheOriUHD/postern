@@ -6,6 +6,7 @@
 // from a real engine (tests/Postern.Core.Tests/Fixtures).
 
 using System.Text.Json;
+using Postern.Core.Localization;
 
 namespace Postern.Core.Models;
 
@@ -15,7 +16,7 @@ public sealed record Address
     public string Email { get; init; } = "";
 
     /// <summary>Name when present, else the address.</summary>
-    public string Display => string.IsNullOrWhiteSpace(Name) ? Email : Name!;
+    public string Display => !string.IsNullOrWhiteSpace(Name) ? Name! : Email.Length > 0 ? Email : Loc.Get("Doc_UnknownSender");
 }
 
 public sealed record ApiErrorBody
@@ -28,6 +29,10 @@ public sealed record ApiError
     public string Code { get; init; } = "";
     public string Message { get; init; } = "";
     public JsonElement? Details { get; init; }
+    /// <summary>The Hub wrote Message for the person, in their language.</summary>
+    public bool UserText { get; init; }
+    /// <summary>The technical cause, for a "Details" disclosure or the log.</summary>
+    public string? Detail { get; init; }
 }
 
 /// <summary>JSON names of DraftInput / Draft / prefill fields the composer sets by hand.</summary>
@@ -229,6 +234,27 @@ public sealed record Folder
     public string? Color { get; init; }
     /// <summary>New mail that lands in this folder (by a rule or a server filter) notifies like inbox mail.</summary>
     public bool? Notify { get; init; }
+
+    /// <summary>The name to show: the app's own for the standard folders ("INBOX", "Deleted Items" are the
+    /// provider's), the folder's for the rest. Searches and rules use <see cref="Path"/>.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Title => StandardTitle ?? Name;
+
+    /// <summary>The same with the folders it is in ("Clients › Acme").</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string ShownPath => StandardTitle ?? (Path.Length > 0 ? Path : Name).Replace("/", " › ", StringComparison.Ordinal);
+
+    private string? StandardTitle => Role switch
+    {
+        FolderRoles.Inbox => Localization.Loc.Get("FolderName_Inbox"),
+        FolderRoles.Sent => Localization.Loc.Get("FolderName_Sent"),
+        FolderRoles.Drafts => Localization.Loc.Get("FolderName_Drafts"),
+        FolderRoles.Archive => Localization.Loc.Get("FolderName_Archive"),
+        FolderRoles.Trash => Localization.Loc.Get("FolderName_Trash"),
+        FolderRoles.Spam => Localization.Loc.Get("FolderName_Spam"),
+        FolderRoles.All => Localization.Loc.Get("FolderName_All"),
+        _ => null,
+    };
 }
 
 /// <summary>A folder's synced preferences (change feed entity "folderPref", PATCH /api/v1/folders/{id}).</summary>
@@ -555,6 +581,8 @@ public sealed record MessageBody
     public int? QuoteLine { get; init; }
     /// <summary>The PGP or S/MIME signature, when the message is signed.</summary>
     public MessageSignature? Signature { get; init; }
+    /// <summary>"smime" | "pgp" when the message is encrypted and can't be read here.</summary>
+    public string? Encrypted { get; init; }
     /// <summary>Companies behind the blocked trackers, unique, in order found; trackers recognised only by shape are counted, not named.</summary>
     public List<string>? Trackers { get; init; }
     /// <summary>Links whose tracking parameters the Hub removed (AccountSettings.stripLinkTracking).</summary>

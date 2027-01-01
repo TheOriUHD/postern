@@ -184,7 +184,7 @@ struct RunOnFolderScreen: View {
                 Picker("Folder", selection: $folderId) {
                     Text("Pick a folder").tag("")
                     ForEach(folders) { f in
-                        Text(store.mailboxes.count > 1 ? "\(f.path) (\(store.mailbox(f.mailboxId)?.email ?? ""))" : f.path).tag(f.id)
+                        Text(store.mailboxes.count > 1 ? "\(f.shownPath) (\(store.mailbox(f.mailboxId)?.email ?? ""))" : f.shownPath).tag(f.id)
                     }
                 }
                 Toggle("Include subfolders", isOn: $subfolders)

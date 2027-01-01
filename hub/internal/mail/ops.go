@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"postern/hub/internal/core"
+	"postern/hub/internal/i18n"
 	"postern/hub/internal/ids"
 	"postern/hub/internal/provider"
 	"postern/hub/internal/quiet"
@@ -33,6 +35,9 @@ type opParams struct {
 	TargetFolderID string
 	SourceFolderID string
 	TagID          string
+	// NoJournal: the command is undone without command.restore (mark all
+	// read, which can be tens of thousands of messages, names what it read).
+	NoJournal bool
 }
 
 type opPayload struct {
@@ -166,7 +171,7 @@ func (env *mbxEnv) targetFolders(m *msgRow, kind provider.OpKind, p opParams) []
 			if p.SourceFolderID != "" && id == p.SourceFolderID {
 				continue
 			}
-			if p.SourceFolderID == "" && id == inbox {
+			if p.SourceFolderID == "" && (id == inbox || id == trash || id == spam) {
 				continue
 			}
 			rest = append(rest, id)
@@ -178,7 +183,8 @@ func (env *mbxEnv) targetFolders(m *msgRow, kind provider.OpKind, p opParams) []
 
 func isFolderOp(kind string) bool {
 	switch provider.OpKind(kind) {
-	case provider.OpArchive, provider.OpMoveToInbox, provider.OpTrash, provider.OpSpam, provider.OpNotSpam, provider.OpMove:
+	case provider.OpArchive, provider.OpMoveToInbox, provider.OpTrash, provider.OpSpam, provider.OpNotSpam, provider.OpMove,
+		provider.OpAddLabel, provider.OpRemoveLabel:
 		return true
 	}
 	return false
@@ -346,46 +352,92 @@ type opRow struct {
 	attempts          int
 	nextAt            time.Time
 	createdAt         time.Time
+	started, parked   bool
+	refusals          int
+	refusedAt         time.Time
 }
 
-func (s *Service) headOp(ctx context.Context, mailboxID string) (*opRow, error) {
-	var o opRow
-	var payload, revert, next, created string
-	err := s.d.Store.R.QueryRowContext(ctx, `SELECT id, user_id, mailbox_id, payload, revert, attempts, next_at, created_at FROM mail_ops
-		WHERE mailbox_id = ? ORDER BY id LIMIT 1`, mailboxID).Scan(&o.id, &o.userID, &o.mailboxID, &payload, &revert, &o.attempts, &next, &created)
-	if isNoRows(err) {
-		return nil, nil
-	}
+const opPage = 100
+
+// opsAfter reads the next operations of a mailbox's queue.
+func (s *Service) opsAfter(ctx context.Context, mailboxID string, after int64) ([]*opRow, error) {
+	rows, err := s.d.Store.R.QueryContext(ctx, `SELECT id, user_id, mailbox_id, payload, revert, attempts, next_at, created_at,
+		started, parked, refusals, refused_at FROM mail_ops WHERE mailbox_id = ? AND id > ? ORDER BY id LIMIT ?`, mailboxID, after, opPage)
 	if err != nil {
 		return nil, err
 	}
-	o.payload, o.revert = parseJSON[opPayload](payload), parseJSON[opRevert](revert)
-	o.nextAt, _ = store.ParseTime(next)
-	o.createdAt, _ = store.ParseTime(created)
-	return &o, nil
+	defer rows.Close()
+	var out []*opRow
+	for rows.Next() {
+		var o opRow
+		var payload, revert, next, created, refused string
+		if err := rows.Scan(&o.id, &o.userID, &o.mailboxID, &payload, &revert, &o.attempts, &next, &created,
+			&o.started, &o.parked, &o.refusals, &refused); err != nil {
+			return nil, err
+		}
+		o.payload, o.revert = parseJSON[opPayload](payload), parseJSON[opRevert](revert)
+		o.nextAt, _ = store.ParseTime(next)
+		o.createdAt, _ = store.ParseTime(created)
+		o.refusedAt, _ = store.ParseTime(refused)
+		out = append(out, &o)
+	}
+	return out, rows.Err()
 }
 
-// runOps executes queued operations in order until the queue is empty or
-// the head operation has to wait.
+// opOutcome says what the queue does after an operation.
+type opOutcome int
+
+const (
+	opDone   opOutcome = iota // gone from the queue
+	opParked                  // waits; later operations on other messages go ahead
+	opHold                    // the provider can't be reached: everything waits
+)
+
+// runOps executes queued operations. They run in order; one the server
+// refuses (or that waits for its messages) holds back only the operations on
+// the same messages, one the provider can't be reached for holds back all.
 func (w *worker) runOps(ctx context.Context) error {
 	s := w.s
-	for i := 0; i < 500; i++ {
-		op, err := s.headOp(ctx, w.id)
-		if err != nil || op == nil {
-			return err
-		}
-		if d := op.nextAt.Sub(s.nowUTC()); d > 0 {
-			time.AfterFunc(d, w.wake)
-			return nil
-		}
-		done, err := w.execOp(ctx, op)
-		if err != nil {
-			return err
-		}
-		if !done {
-			return nil
+	blocked := map[string]bool{} // messages with an earlier operation waiting
+	block := func(o *opRow) {
+		for _, id := range o.payload.MessageIDs {
+			blocked[id] = true
 		}
 	}
+	var after int64
+	for ran := 0; ran < 500; {
+		page, err := s.opsAfter(ctx, w.id, after)
+		if err != nil || len(page) == 0 {
+			return err
+		}
+		for _, op := range page {
+			after = op.id
+			if slices.ContainsFunc(op.payload.MessageIDs, func(id string) bool { return blocked[id] }) {
+				block(op)
+				continue
+			}
+			if d := op.nextAt.Sub(s.nowUTC()); d > 0 {
+				time.AfterFunc(d, w.wake)
+				if !op.parked {
+					return nil
+				}
+				block(op)
+				continue
+			}
+			outcome, err := w.execOp(ctx, op)
+			if err != nil {
+				return err
+			}
+			ran++
+			switch outcome {
+			case opHold:
+				return nil
+			case opParked:
+				block(op)
+			}
+		}
+	}
+	w.wake() // more to do
 	return nil
 }
 
@@ -397,12 +449,18 @@ func opBackoff(attempts int) time.Duration {
 	return d
 }
 
-// execOp performs one queued operation. done=false means it was postponed.
-func (w *worker) execOp(ctx context.Context, op *opRow) (bool, error) {
+// A change the server keeps refusing is tried this often over about an hour,
+// then undone and reported.
+var refusalDelays = []time.Duration{time.Minute, 5 * time.Minute, 15 * time.Minute, 40 * time.Minute}
+
+const refusalPatience = time.Hour
+
+// execOp performs one queued operation.
+func (w *worker) execOp(ctx context.Context, op *opRow) (opOutcome, error) {
 	s := w.s
 	msgs, err := s.loadMessagesByIDs(ctx, s.d.Store.R, op.userID, op.payload.MessageIDs)
 	if err != nil {
-		return false, err
+		return opHold, err
 	}
 	var refs []provider.MessageRef
 	stale := 0
@@ -419,16 +477,16 @@ func (w *worker) execOp(ctx context.Context, op *opRow) (bool, error) {
 		// leaving it out, or the next sync would overwrite the user's change
 		// with the server state (SY-09). Refs are resolved again each time.
 		if !s.opExpired(op) {
-			return false, s.postponeOp(ctx, op, 30*time.Second, "waiting for the folder to re-sync")
+			return opParked, s.postponeOp(ctx, op, 30*time.Second, true, "waiting for the folder to re-sync")
 		}
-		return true, s.revertOp(ctx, w, op, errors.New("the messages could not be found at the provider after it re-synced"))
+		return opDone, s.revertOp(ctx, w, op, errors.New("the messages could not be found at the provider after it re-synced"), false)
 	}
 	if len(refs) == 0 {
-		return true, s.finishOp(ctx, w, op, msgs, provider.OperationResult{}, nil)
+		return opDone, s.finishOp(ctx, w, op, msgs, provider.OperationResult{}, nil)
 	}
 
 	if err := w.acquire(ctx); err != nil {
-		return false, err
+		return opHold, err
 	}
 	// A change on its way to the provider: an update waits until it is done.
 	defer quiet.Begin(quiet.ProviderWrite)()
@@ -451,39 +509,68 @@ func (w *worker) execOp(ctx context.Context, op *opRow) (bool, error) {
 			return
 		}
 		targetRemote = pop.TargetFolderRemoteID
+		// Written down before the call: whoever runs it again, after a lost
+		// answer or a restart, looks before repeating a copy.
+		pop.Retry = op.started
+		if err := s.d.Store.Tx(ctx, func(tx *store.Tx) error {
+			_, err := tx.Exec(`UPDATE mail_ops SET started = 1 WHERE id = ?`, op.id)
+			return err
+		}); err != nil {
+			applyErr = err
+			return
+		}
 		actx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 		defer cancel()
 		res, applyErr = a.Apply(actx, pop)
 	}()
 	if applyErr == nil {
-		return true, s.finishOp(ctx, w, op, msgs, res, &targetRemote)
+		return opDone, s.finishOp(ctx, w, op, msgs, res, &targetRemote)
 	}
 	if ctx.Err() != nil {
-		return false, ctx.Err()
+		return opHold, ctx.Err()
 	}
 	switch {
 	case provider.IsAuthError(applyErr):
-		return false, applyErr
+		return opHold, applyErr
 	case errors.Is(applyErr, provider.ErrGone) && (isFolderOp(op.payload.Kind) || op.payload.Kind == string(provider.OpDelete)):
 		// Already moved or deleted (by another client, or by our own
 		// attempt whose answer was lost): the change is done; the next sync
 		// reconciles (SY-10).
 		s.log.Info("provider operation found its messages gone; treating it as done", "mailbox", w.id, "kind", op.payload.Kind)
-		return true, s.finishOp(ctx, w, op, msgs, provider.OperationResult{}, nil)
+		return opDone, s.finishOp(ctx, w, op, msgs, provider.OperationResult{}, nil)
 	case errors.Is(applyErr, provider.ErrNotSupported) && keepLocalWhenUnsupported(op.payload.Kind):
 		// The provider has no such state (Graph has no answered flag): the
 		// change stays Hub-local, which is what the user sees anyway.
-		return true, s.finishOp(ctx, w, op, msgs, provider.OperationResult{}, nil)
+		return opDone, s.finishOp(ctx, w, op, msgs, provider.OperationResult{}, nil)
 	case provider.IsPermanent(applyErr) || errors.Is(applyErr, provider.ErrNotSupported) || s.opExpired(op):
 		s.log.Warn("provider operation failed permanently", "mailbox", w.id, "kind", op.payload.Kind, "err", applyErr)
-		return true, s.revertOp(ctx, w, op, applyErr)
+		return opDone, s.revertOp(ctx, w, op, applyErr, false)
+	case provider.IsRefused(applyErr):
+		since := op.refusedAt
+		if since.IsZero() {
+			since = s.nowUTC()
+		}
+		if op.refusals >= len(refusalDelays) && s.nowUTC().Sub(since) >= refusalPatience {
+			s.log.Warn("provider keeps refusing an operation; undoing it", "mailbox", w.id, "kind", op.payload.Kind, "err", applyErr)
+			return opDone, s.revertOp(ctx, w, op, applyErr, true)
+		}
+		delay := refusalDelays[min(op.refusals, len(refusalDelays)-1)]
+		s.log.Info("provider refused an operation, will retry", "mailbox", w.id, "kind", op.payload.Kind, "err", applyErr, "retry", delay)
+		return opParked, s.d.Store.Tx(ctx, func(tx *store.Tx) error {
+			_, err := tx.Exec(`UPDATE mail_ops SET attempts = attempts + 1, refusals = refusals + 1, refused_at = ?, parked = 1,
+				next_at = ?, last_error = ? WHERE id = ?`, store.FormatTime(since), store.FormatTime(s.nowUTC().Add(delay)),
+				truncate(applyErr.Error(), 500), op.id)
+			return err
+		})
+	case errors.Is(applyErr, provider.ErrNotYet):
+		return opParked, s.postponeOp(ctx, op, 30*time.Second, true, applyErr.Error())
 	default:
 		delay := opBackoff(op.attempts)
 		if ra, ok := provider.RetryAfter(applyErr); ok && ra > 0 {
 			delay = ra
 		}
 		s.log.Info("provider operation failed, will retry", "mailbox", w.id, "kind", op.payload.Kind, "err", applyErr, "retry", delay)
-		return false, s.postponeOp(ctx, op, delay, applyErr.Error())
+		return opHold, s.postponeOp(ctx, op, delay, false, applyErr.Error())
 	}
 }
 
@@ -506,10 +593,10 @@ func keepLocalWhenUnsupported(kind string) bool {
 	return false
 }
 
-func (s *Service) postponeOp(ctx context.Context, op *opRow, d time.Duration, msg string) error {
+func (s *Service) postponeOp(ctx context.Context, op *opRow, d time.Duration, parked bool, msg string) error {
 	return s.d.Store.Tx(ctx, func(tx *store.Tx) error {
-		_, err := tx.Exec(`UPDATE mail_ops SET attempts = attempts + 1, next_at = ?, last_error = ? WHERE id = ?`,
-			store.FormatTime(s.nowUTC().Add(d)), truncate(msg, 500), op.id)
+		_, err := tx.Exec(`UPDATE mail_ops SET attempts = attempts + 1, next_at = ?, parked = ?, last_error = ? WHERE id = ?`,
+			store.FormatTime(s.nowUTC().Add(d)), b2i(parked), truncate(msg, 500), op.id)
 		return err
 	})
 }
@@ -541,6 +628,12 @@ func (s *Service) buildOperation(ctx context.Context, a provider.Adapter, caps p
 			return out, false, err
 		}
 		out.TargetFolderRemoteID, out.SourceFolderRemoteID = t, src
+	case string(provider.OpAddLabel), string(provider.OpRemoveLabel):
+		t, err := remote(p.Target)
+		if err != nil {
+			return out, false, err
+		}
+		out.TargetFolderRemoteID = t
 	case opRemoteTag:
 		switch p.RemoteKind {
 		case "label":
@@ -709,7 +802,7 @@ func (s *Service) finishOp(ctx context.Context, w *worker, op *opRow, msgs []*ms
 
 // revertOp restores the state from before the optimistic change, emits the
 // corrected state and notifies the user.
-func (s *Service) revertOp(ctx context.Context, w *worker, op *opRow, cause error) error {
+func (s *Service) revertOp(ctx context.Context, w *worker, op *opRow, cause error, refused bool) error {
 	var email string
 	err := s.d.Store.Tx(ctx, func(tx *store.Tx) error {
 		if _, err := tx.Exec(`DELETE FROM mail_ops WHERE id = ?`, op.id); err != nil {
@@ -764,10 +857,27 @@ func (s *Service) revertOp(ctx context.Context, w *worker, op *opRow, cause erro
 		delete(w.pending, id)
 	}
 	w.mu.Unlock()
+	// One report per mailbox and ten minutes: a server that refuses one
+	// message of a bulk action usually refuses them all.
+	w.mu.Lock()
+	quietly := s.nowUTC().Sub(w.lastUndone) < 10*time.Minute
+	if !quietly {
+		w.lastUndone = s.nowUTC()
+	}
+	w.mu.Unlock()
+	if quietly {
+		return nil
+	}
+	lang := s.userLang(ctx, op.userID)
+	what := i18n.T(lang, opLabel(op.payload.Kind))
+	subject := i18n.T(lang, "The provider rejected %s: %s", what, truncate(cause.Error(), 200))
+	if refused {
+		subject = i18n.T(lang, "The provider kept refusing %s, so your messages are back as they were.", what)
+	}
 	s.Notify(ctx, core.Notification{
 		ID: ids.New("ntf"), UserID: op.userID, Kind: core.NotifySystem, MailboxID: op.mailboxID,
-		Title:   "Change undone for " + email,
-		Subject: fmt.Sprintf("The provider rejected %s: %s", opLabel(op.payload.Kind), truncate(cause.Error(), 200)),
+		Title:   i18n.T(lang, "Change undone for %s", email),
+		Subject: subject,
 		At:      s.nowUTC(),
 	})
 	return nil
@@ -785,7 +895,7 @@ func opLabel(kind string) string {
 		return "moving to trash"
 	case string(provider.OpSpam), string(provider.OpNotSpam):
 		return "changing spam status"
-	case string(provider.OpMove), string(provider.OpMoveToInbox):
+	case string(provider.OpMove), string(provider.OpMoveToInbox), string(provider.OpAddLabel), string(provider.OpRemoveLabel):
 		return "moving messages"
 	case string(provider.OpDelete):
 		return "deleting messages"

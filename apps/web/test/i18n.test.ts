@@ -20,7 +20,8 @@ describe("German catalog", () => {
 
   it("keeps every {placeholder} and every | of the English text", () => {
     const ph = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join(",");
-    const bad = Object.entries(de).filter(([k, v]) => ph(k) !== ph(v) || k.split("|").length !== v.split("|").length);
+    // "Archive|folder" names the meaning of a word; the part after the bar is not in the translation.
+    const bad = Object.entries(de).filter(([k, v]) => ph(k) !== ph(v) || k.replace(/\|(folder|recipient)$/, "").split("|").length !== v.split("|").length);
     expect(bad.map(([k]) => k)).toEqual([]);
   });
 
@@ -77,6 +78,10 @@ describe("language switching", () => {
   it("translates, interpolates and falls back to English", () => {
     setLocale("de");
     expect(t("Archive")).toBe("Archivieren");
+    expect(t("Archive|folder")).toBe("Archiv");
+    setLocale("en");
+    expect(t("Archive|folder")).toBe("Archive");
+    setLocale("de");
     expect(t("{n} unread", { n: 3 })).toBe("3 ungelesen");
     expect(t("A text nobody translated")).toBe("A text nobody translated");
     expect(N_("Archive")).toBe("Archive");

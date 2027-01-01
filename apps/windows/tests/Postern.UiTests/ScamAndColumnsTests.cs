@@ -40,7 +40,10 @@ public class ScamAndColumnsTests
             Assert.True(r.IsSuccessStatusCode, path + ": " + (int)r.StatusCode);
             return JsonNode.Parse(await r.Content.ReadAsStringAsync());
         }
-        var tag = await Call(HttpMethod.Post, "/api/v1/tags", new JsonObject { ["name"] = "Catalogue", ["color"] = "#30a46c" });
+        // The tag is still there from an earlier run on the same Hub.
+        var known = (await Call(HttpMethod.Get, "/api/v1/tags"))!;
+        var tag = (known as JsonArray ?? known["tags"]!.AsArray()).FirstOrDefault(t => (string?)t!["name"] == "Catalogue")
+            ?? await Call(HttpMethod.Post, "/api/v1/tags", new JsonObject { ["name"] = "Catalogue", ["color"] = "#30a46c" });
         var threads = (await Call(HttpMethod.Get, "/api/v1/threads?view=inbox"))!["threads"]!.AsArray();
         string Id(string subject) => (string)threads.First(t => ((string)t!["subject"]!).Contains(subject))!["id"]!;
         await Call(HttpMethod.Post, "/api/v1/commands", new JsonObject

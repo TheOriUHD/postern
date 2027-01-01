@@ -61,7 +61,7 @@ public static class ClientIds
 
     public static readonly IReadOnlyDictionary<string, string> Prefix = new Dictionary<string, string>
     {
-        ["identity"] = "idn", ["space"] = "spc", ["tag"] = "tag", ["rule"] = "rul", ["split"] = "spl", ["template"] = "tpl", ["draft"] = "drf",
+        ["identity"] = "idn", ["signature"] = "sig", ["space"] = "spc", ["tag"] = "tag", ["rule"] = "rul", ["split"] = "spl", ["template"] = "tpl", ["draft"] = "drf",
     };
 
     public static string New(string kind, DateTimeOffset? now = null) => (Prefix.TryGetValue(kind, out var p) ? p : kind) + "_" + Ulid(now);

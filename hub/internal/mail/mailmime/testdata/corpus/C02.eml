@@ -1,0 +1,32 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C02 winmail dat mit Dateien
+Date: Tue, 22 Dec 2026 08:02:00 +0100
+Message-ID: <c02@corpus.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="=_mixed_52395038"
+
+--=_mixed_52395038
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Siehe Anhang Vertrag.
+--=_mixed_52395038
+Content-Type: application/ms-tnef
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="winmail.dat"
+
+eJ8+IgEAAQaQCAAEAAAAAAABAAEAAgKQBgAOAAAAAAAAAAAAAAAAAAAAAAAAAAIQgAEAFgAAAFZl
+cnRyYWcg3GJlcmJsaWNrLnBkZgB9CAIPgAYAMgIAACVQREYtMS40CjEgMCBvYmo8PC9UeXBlL0Nh
+dGFsb2cvUGFnZXMgMiAwIFI+PmVuZG9iagoyIDAgb2JqPDwvVHlwZS9QYWdlcy9LaWRzWzMgMCBS
+XS9Db3VudCAxPj5lbmRvYmoKMyAwIG9iajw8L1R5cGUvUGFnZS9QYXJlbnQgMiAwIFIvTWVkaWFC
+b3hbMCAwIDU5NSA4NDJdL0NvbnRlbnRzIDQgMCBSL1Jlc291cmNlczw8L0ZvbnQ8PC9GMSA1IDAg
+Uj4+Pj4+PmVuZG9iago0IDAgb2JqPDwvTGVuZ3RoIDQyPj5zdHJlYW0KQlQgL0YxIDE4IFRmIDUw
+IDcwMCBUZCAodG5lZnBkZndvcnQpIFRqIEVUCmVuZHN0cmVhbWVuZG9iago1IDAgb2JqPDwvVHlw
+ZS9Gb250L1N1YnR5cGUvVHlwZTEvQmFzZUZvbnQvSGVsdmV0aWNhL0VuY29kaW5nL1dpbkFuc2lF
+bmNvZGluZz4+ZW5kb2JqCnhyZWYKMCA2CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAwOSAw
+MDAwMCBuIAowMDAwMDAwMDUyIDAwMDAwIG4gCjAwMDAwMDAxMDEgMDAwMDAgbiAKMDAwMDAwMDIx
+MSAwMDAwMCBuIAowMDAwMDAwMjk4IDAwMDAwIG4gCnRyYWlsZXI8PC9TaXplIDYvUm9vdCAxIDAg
+Uj4+CnN0YXJ0eHJlZgozODQKJSVFT0ZvngICkAYADgAAAAAAAAAAAAAAAAAAAAAAAAACEIABAAoA
+AABub3Rpei50eHQAwgMCD4AGAA0AAAB0bmVmdGV4dHdvcnQKSAU=
+--=_mixed_52395038--

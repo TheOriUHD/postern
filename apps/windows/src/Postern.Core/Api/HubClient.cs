@@ -24,6 +24,8 @@ public sealed class HubClient(HttpClient http)
         AddEdge(req, hub, edgeHeaders);
         using var res = await SendAsync(req, ct).ConfigureAwait(false);
         ThrowIfGateway(req.RequestUri!, res);
+        var address = hub.GetLeftPart(UriPartial.Authority);
+        if (res.StatusCode == HttpStatusCode.NotFound) throw new PosternApiException(res.StatusCode, "not_a_hub", Loc.Format("HubApi_NotAHub", address));
         if (!res.IsSuccessStatusCode) throw await PosternApiClient.ErrorFromAsync(res, ct).ConfigureAwait(false);
         var text = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         try
@@ -34,7 +36,7 @@ public sealed class HubClient(HttpClient http)
         }
         catch (JsonException e)
         {
-            throw new PosternApiException(res.StatusCode, "not_a_hub", Loc.Get("HubApi_NotAHub"), e);
+            throw new PosternApiException(res.StatusCode, "not_a_hub", Loc.Format("HubApi_NotAHub", address), e);
         }
     }
 
@@ -50,6 +52,8 @@ public sealed class HubClient(HttpClient http)
         AddEdge(req, hub, redirectEdgeHeaders);
         using var res = await SendAsync(req, ct).ConfigureAwait(false);
         ThrowIfGateway(req.RequestUri!, res);
+        var address = hub.GetLeftPart(UriPartial.Authority);
+        if (res.StatusCode == HttpStatusCode.NotFound) throw new PosternApiException(res.StatusCode, "not_a_hub", Loc.Format("HubApi_NotAHub", address));
         if (!res.IsSuccessStatusCode) throw await PosternApiClient.ErrorFromAsync(res, ct).ConfigureAwait(false);
         var text = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         AuthResult? auth;
@@ -78,6 +82,8 @@ public sealed class HubClient(HttpClient http)
         using var res = await SendAsync(req, ct).ConfigureAwait(false);
         ThrowIfGateway(req.RequestUri!, res);
         if (res.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed) return null;
+        var address = hub.GetLeftPart(UriPartial.Authority);
+        if (res.StatusCode == HttpStatusCode.NotFound) throw new PosternApiException(res.StatusCode, "not_a_hub", Loc.Format("HubApi_NotAHub", address));
         if (!res.IsSuccessStatusCode) throw await PosternApiClient.ErrorFromAsync(res, ct).ConfigureAwait(false);
         var text = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         try
@@ -101,6 +107,8 @@ public sealed class HubClient(HttpClient http)
         using var req = SessionRequest(HttpMethod.Post, hub, "/api/v1/plus/delete-account", token, edgeHeaders, body);
         using var res = await SendAsync(req, ct).ConfigureAwait(false);
         ThrowIfGateway(req.RequestUri!, res);
+        var address = hub.GetLeftPart(UriPartial.Authority);
+        if (res.StatusCode == HttpStatusCode.NotFound) throw new PosternApiException(res.StatusCode, "not_a_hub", Loc.Format("HubApi_NotAHub", address));
         if (!res.IsSuccessStatusCode) throw await PosternApiClient.ErrorFromAsync(res, ct).ConfigureAwait(false);
         var text = await res.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
         try

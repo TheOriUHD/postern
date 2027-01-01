@@ -118,7 +118,7 @@ func fetchAll(t *testing.T, a *Adapter, n int) ([]string, error) {
 		for i := range uids {
 			uids[i] = goimap.UID(i + 1)
 		}
-		msgs, err := a.fetchMessages(context.Background(), c, "INBOX", sel.UIDValidity, uids, false)
+		msgs, _, err := a.fetchMessages(context.Background(), c, "INBOX", sel.UIDValidity, uids, false)
 		for _, m := range msgs {
 			names = append(names, m.From.Name+"|"+m.From.Email+"|"+m.Subject)
 		}

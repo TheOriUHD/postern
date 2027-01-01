@@ -133,6 +133,8 @@ public final class AppSession {
     }
 
     public func leaveDemo() {
+        // What the iPhone app restores the demo from at the next start.
+        UserDefaults.standard.set(false, forKey: "inDemo")
         isDemo = false
         onDevice = true
         store?.stop()

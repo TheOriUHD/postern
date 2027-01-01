@@ -74,6 +74,17 @@ interface RunOptions {
 
 const TERMINAL = new Set<ImportJob["state"]>(["done", "failed", "cancelled"]);
 
+/** The Hub no longer has the job: it restarted. What it stored so far stays. */
+export class ImportInterruptedError extends Error {
+  constructor() {
+    super("The import was interrupted.");
+    this.name = "ImportInterruptedError";
+  }
+}
+
+/** How often in a row asking about a running import may fail (a Hub restarting, a network change). */
+const POLL_MISSES = 60;
+
 /**
  * Upload files into a folder and wait until the Hub has stored their messages. mbox / pst go up
  * in chunks; a chunk the Hub already has (a retry after a lost answer) is skipped by resuming at
@@ -142,11 +153,19 @@ export async function runImport(api: ApiClient, opts: RunOptions): Promise<Impor
     // Wait for the Hub to store everything.
     report("running");
     const pollMs = opts.pollMs ?? 1000;
+    // The Hub works on alone: a moment without an answer is no reason to say the import failed
+    // (the person would start it again and get every message twice).
+    let misses = 0;
     while (jobs.some((j) => !TERMINAL.has(j.state))) {
       abort();
       await sleep(pollMs, signal).catch(() => undefined);
       abort();
-      for (let i = 0; i < jobs.length; i++) if (!TERMINAL.has(jobs[i]!.state)) jobs[i] = await api.imports.get(jobs[i]!.id, signal);
+      try {
+        for (let i = 0; i < jobs.length; i++) if (!TERMINAL.has(jobs[i]!.state)) jobs[i] = await api.imports.get(jobs[i]!.id, signal);
+        misses = 0;
+      } catch (err) {
+        if (!(err instanceof ApiError && err.isTransient) || misses++ >= POLL_MISSES) throw err;
+      }
       report("running");
     }
     for (const j of jobs) {
@@ -158,6 +177,7 @@ export async function runImport(api: ApiClient, opts: RunOptions): Promise<Impor
     return result;
   } catch (err) {
     if (signal?.aborted) for (const j of jobs) if (!TERMINAL.has(j.state)) await api.imports.cancel(j.id).catch(() => undefined);
+    if (jobs.length && err instanceof ApiError && err.status === 404) throw new ImportInterruptedError();
     throw err;
   }
 }

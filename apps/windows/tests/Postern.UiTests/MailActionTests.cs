@@ -489,13 +489,13 @@ public partial class MailActionTests
 
     private static void Drag(Point from, Point to)
     {
-        Mouse.MoveTo(from);
+        App.Point(from);
         App.Wait(300);
         Mouse.Down(MouseButton.Left);
         App.Wait(300);
         for (var i = 1; i <= 25; i++)
         {
-            Mouse.MoveTo(new Point(from.X + (to.X - from.X) * i / 25, from.Y + (to.Y - from.Y) * i / 25));
+            App.Point(new Point(from.X + (to.X - from.X) * i / 25, from.Y + (to.Y - from.Y) * i / 25));
             App.Wait(40);
         }
         App.Wait(600);

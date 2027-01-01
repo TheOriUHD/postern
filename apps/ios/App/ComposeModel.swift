@@ -7,10 +7,12 @@ import UniformTypeIdentifiers
 /// What a new message starts from.
 struct ComposeRequest: Identifiable, Hashable {
     enum Kind: Hashable {
-        case new(identityId: ID?)
-        case reply(mode: ReplyMode, messageId: ID, threadId: ID)
-        case draft(id: ID)
+        case new(identityId: PosternKit.ID?)
+        case reply(mode: ReplyMode, messageId: PosternKit.ID, threadId: PosternKit.ID)
+        case draft(id: PosternKit.ID)
         case mailto(MailtoLink)
+        /// A composer that closed before its message was safe: the same one again.
+        case resume(key: String)
     }
 
     let id = UUID()
@@ -20,7 +22,7 @@ struct ComposeRequest: Identifiable, Hashable {
     /// The share (PendingShares) these files came from; removed once they are attached.
     var shareId: String?
 
-    static func new(identityId: ID? = nil) -> ComposeRequest { .init(kind: .new(identityId: identityId)) }
+    static func new(identityId: PosternKit.ID? = nil) -> ComposeRequest { .init(kind: .new(identityId: identityId)) }
 }
 
 struct ComposeAttachment: Identifiable, Equatable {
@@ -65,7 +67,8 @@ struct Oversized: Identifiable {
 @MainActor
 @Observable
 final class ComposeModel {
-    enum Phase: Equatable { case loading, editing, sending, done, failed(String) }
+    /// `unopened`: the draft or the message answered couldn't be loaded; nothing can be typed or saved.
+    enum Phase: Equatable { case loading, editing, sending, done, failed(String), unopened(String) }
 
     let store: MailStore
     private let request: ComposeRequest
@@ -143,12 +146,25 @@ final class ComposeModel {
 
     /// Who the copy on this device belongs to; nil keeps none (the demo).
     private let owner: String?
-    private var copyKey = ""
+    private(set) var copyKey = ""
     private var copyTask: Task<Void, Never>?
     /// Counts changes, so a save only drops the copy of what it actually saved.
     private var revision = 0
-    /// Composers on screen: their copies are not for picking up yet.
+    /// Composers on screen, or still saving: their copies are not for picking up yet.
     static var open: Set<String> = []
+    /// Composers on their way back onto the screen, by their key.
+    static var parked: [String: ComposeModel] = [:]
+    /// The text a send handed over and no later save has shown to be still a draft.
+    private var handed: DraftInput?
+    private var lastSaved: DraftInput?
+    /// The outbox already had this message: the composer closes.
+    private(set) var sentElsewhere: OutboxItem?
+    /// An earlier version went out; this text is a new message now.
+    private(set) var notice: String?
+    private var retryTask: Task<Void, Never>?
+    private var loaded = false
+    private var closing = false
+    private var uploadFailures = 0
 
     init(store: MailStore, request: ComposeRequest, owner: String?) {
         self.store = store
@@ -157,8 +173,7 @@ final class ComposeModel {
         if case .draft(let id) = request.kind {
             draftId = id
         } else {
-            let chars = Array("abcdefghijklmnopqrstuvwxyz0123456789")
-            draftId = "drf_" + String((0..<26).map { _ in chars.randomElement()! })
+            draftId = Self.newDraftId()
         }
         copyKey = draftId
         connectEditor()
@@ -178,6 +193,11 @@ final class ComposeModel {
         editor.loadUpload = { id in try? await store.api.uploadData(id) }
     }
 
+    private static func newDraftId() -> PosternKit.ID {
+        let chars = Array("abcdefghijklmnopqrstuvwxyz0123456789")
+        return "drf_" + String((0..<26).map { _ in chars.randomElement()! })
+    }
+
     var identity: Identity? { store.identity(identityId) }
 
     var title: String {
@@ -195,6 +215,9 @@ final class ComposeModel {
     // MARK: Loading
 
     func load() async {
+        // A composer that comes back shows what it had.
+        guard !loaded else { return }
+        loaded = true
         defer {
             loadingContent = false
             if phase == .loading { phase = .editing }
@@ -205,6 +228,8 @@ final class ComposeModel {
         let wantsReceipt = store.can(MailCapability.readReceipts) && store.settings.requestReadReceipts
         archiveAfterSending = store.settings.sendAndArchive
         switch request.kind {
+        case .resume:
+            phase = .unopened(String(localized: "This draft is gone."))
         case .new(let identity):
             requestReadReceipt = wantsReceipt
             identityId = identity ?? store.defaultIdentity?.id
@@ -249,24 +274,52 @@ final class ComposeModel {
                     originalVisible = m.to + m.cc
                 }
             } catch {
-                phase = .failed(error.localizedDescription)
+                phase = .unopened(error.localizedDescription)
+                return
             }
         case .draft(let id):
             do {
                 var found = store.drafts.first { $0.id == id }
                 if found == nil { found = try await store.api.drafts().first { $0.id == id } }
                 guard let d = found else {
-                    phase = .failed(String(localized: "This draft is gone."))
+                    phase = .unopened(String(localized: "This draft is gone."))
                     return
                 }
                 created = true
                 apply(draft: d)
             } catch {
-                phase = .failed(error.localizedDescription)
+                phase = .unopened(error.localizedDescription)
+                return
             }
         }
         for url in request.files { attach(url: url) }
         if let share = request.shareId { PendingShares.remove(share) }
+    }
+
+    /// Try Again on a composer that couldn't be opened.
+    func reopen() async {
+        guard case .unopened = phase else { return }
+        phase = .loading
+        loaded = false
+        loadingContent = true
+        await load()
+    }
+
+    /// The composers on screen, by the request their sheet shows.
+    private final class Weak { weak var model: ComposeModel?; init(_ m: ComposeModel) { model = m } }
+    private static var onScreen: [UUID: Weak] = [:]
+    static func showing(_ request: UUID) -> ComposeModel? { onScreen[request]?.model }
+
+    /// Something else wants the screen: what is here is saved first. Nil: it stays.
+    func makeWay() async -> Closed? {
+        switch phase {
+        case .unopened, .done: return .dropped
+        case .editing:
+            let closed = await closeAndKeep()
+            if case .failed = closed { return nil }
+            return closed
+        default: return nil
+        }
     }
 
     /// The saved draft's id, once there is one on the Hub (Handoff continues it elsewhere).
@@ -442,7 +495,7 @@ final class ComposeModel {
 
     private var isEmpty: Bool {
         to.isEmpty && cc.isEmpty && bcc.isEmpty && subject.trimmingCharacters(in: .whitespaces).isEmpty
-            && attachments.isEmpty && editor.isEmpty && replyMode == nil
+            && attachments.isEmpty && links.isEmpty && editor.isEmpty && replyMode == nil
     }
 
     private var input: DraftInput {
@@ -477,7 +530,14 @@ final class ComposeModel {
     private var defaultSignature: String? { nonEmpty(identity?.signatureHTML(for: replyMode)) }
 
     /// The sender's signatures, to pick from.
-    var signatures: [Signature] { identity?.signatureSet.signatures ?? [] }
+    var signatures: [Signature] {
+        // The library: all of it, the one assigned to this kind of message first.
+        if store.has(MailCapability.signatureLibrary) {
+            return SignatureLibraryRules.choices(store.signatureLibrary, for: identity, reply: replyMode != nil)
+                .map { Signature(id: $0.id, name: $0.name, html: $0.html) }
+        }
+        return identity?.signatureSet.signatures ?? []
+    }
 
     /// The sender's signature this message has, unchanged; nil when it has none or one edited here.
     var signatureID: String? {
@@ -641,6 +701,7 @@ final class ComposeModel {
                 editor.uploaded(att)
             } catch {
                 att.isUploading = false
+                uploadFailures += 1
                 editor.remove(att)
                 saveError = String(localized: "Couldn’t add the picture: \(error.localizedDescription)")
             }
@@ -652,12 +713,13 @@ final class ComposeModel {
     /// Written moments after each change, and at once when the app leaves the screen.
     func keepCopy() {
         copyTask?.cancel()
-        guard let owner, phase == .editing || phase == .sending, !nothingToKeep else { return }
+        if case .unopened = phase { return }
+        guard let owner, phase != .done, phase != .loading, !nothingToKeep else { return }
         var body = input
         for (typed, list) in [(typedTo, \DraftInput.to), (typedCc, \DraftInput.cc), (typedBcc, \DraftInput.bcc)] {
             body[keyPath: list] += Recipients.parse(typed)
         }
-        DraftSafe.standard.write(UnsentDraft(owner: owner, draft: body, exists: created), key: copyKey)
+        DraftSafe.standard.write(UnsentDraft(owner: owner, draft: body, exists: created, handed: handed), key: copyKey)
     }
 
     private func dropCopy() {
@@ -665,8 +727,11 @@ final class ComposeModel {
         DraftSafe.standard.remove(key: copyKey)
     }
 
-    func appeared() { Self.open.insert(copyKey) }
-    func disappeared() { Self.open.remove(copyKey) }
+    func appeared(as request: UUID) {
+        Self.open.insert(copyKey)
+        Self.onScreen[request] = Weak(self)
+    }
+    func disappeared() { if !closing { Self.open.remove(copyKey) } }
 
     func changed() {
         guard !loadingContent, phase == .editing else { return }
@@ -690,6 +755,8 @@ final class ComposeModel {
     @discardableResult
     private func save(force: Bool = false) async -> Bool {
         saveTask?.cancel()
+        if phase == .done { return true }
+        if case .unopened = phase { return false }
         if !created && isEmpty && !force { return true }
         // Waiting for the user to pick a version: autosaves would only hit the conflict again.
         if conflict != nil && !force { return false }
@@ -697,34 +764,92 @@ final class ComposeModel {
         do {
             var body = input
             let d: Draft
-            if created {
-                do {
+            do {
+                if created {
                     d = try await store.api.updateDraft(draftId, body)
-                } catch let e as APIError where e.isNotFound {
-                    d = try await create(&body)
-                } catch let e as APIError where e.isConflict {
-                    // Changed on another device meanwhile: ask which version to keep (as the Mac
-                    // and web do) instead of leaving two drafts. The copy on this device stays.
-                    if let other = try? await store.api.drafts().first(where: { $0.id == draftId }) {
-                        conflict = other
-                        saveError = String(localized: "Changed on another device")
-                        return false
-                    }
-                    d = try await create(&body)
+                } else {
+                    d = try await store.api.createDraft(body)
+                    created = true
                 }
-            } else {
-                d = try await store.api.createDraft(body)
-                created = true
+            } catch let e as APIError where e.isAlreadySending || (created && e.isNotFound) {
+                // Sent or deleted meanwhile. An older Hub answers "not found" for a message in
+                // its outbox: it is asked before anything becomes a second draft.
+                if let item = SendRecovery.item(in: try await store.api.outbox(), draftId: draftId) {
+                    return try await alreadySending(item, body)
+                }
+                if e.isAlreadySending { throw e }
+                d = try await create(&body)
+            } catch let e as APIError where created && e.isConflict {
+                // Changed on another device meanwhile: ask which version to keep (as the Mac
+                // and web do) instead of leaving two drafts. The copy on this device stays.
+                if let other = try? await store.api.drafts().first(where: { $0.id == draftId }) {
+                    conflict = other
+                    saveError = String(localized: "Changed on another device")
+                    keepCopy()
+                    return false
+                }
+                d = try await create(&body)
             }
-            baseUpdatedAt = d.updatedAtRaw
-            store.noteDraft(d)
-            saveError = nil
-            if revision == saving { dropCopy() }
+            stored(d, body, revision: saving)
             return true
         } catch {
             saveError = error.localizedDescription
+            keepCopy()
             return false
         }
+    }
+
+    /// The Hub stored this text: it is a draft there.
+    private func stored(_ d: Draft, _ body: DraftInput, revision saving: Int) {
+        baseUpdatedAt = d.updatedAtRaw
+        store.noteDraft(d)
+        handed = nil
+        lastSaved = body
+        saveError = nil
+        if revision == saving { dropCopy() }
+    }
+
+    /// The draft is in the outbox. Text as it was handed over: the composer is done. Changed
+    /// since: it becomes a new message, and says that the earlier one is on its way.
+    private func alreadySending(_ item: OutboxItem, _ input: DraftInput) async throws -> Bool {
+        var body = input
+        if item.status == .failed {
+            // It did not go out: back to the drafts, with what is here.
+            let back = try await store.api.cancelOutbox(item.id)
+            body.baseUpdatedAt = back.updatedAtRaw
+            stored(try await store.api.updateDraft(draftId, body), body, revision: revision)
+            notice = item.error
+            if item.maybeSent {
+                // Never sent again on the way: the person is asked, and Send is the answer.
+                notice = SendRecovery.sendAgainQuestion
+                if phase == .sending { phase = .editing; return false }
+            }
+            return true
+        }
+        store.noteOutbox(item)
+        store.forgetDraft(draftId)
+        if let was = handed ?? lastSaved, SendRecovery.sameMessage(was, body) {
+            sentElsewhere = item
+            finish()
+            return true
+        }
+        handed = nil
+        let saving = revision
+        let d = try await create(&body)
+        stored(d, body, revision: saving)
+        notice = SendRecovery.earlierVersion(item)
+        // Never sent on in the same breath: a second message only goes when the person says so.
+        if phase == .sending { phase = .editing }
+        return false
+    }
+
+    /// Sent, discarded or safely in Drafts: nothing of this composer is left to look after.
+    private func finish() {
+        retryTask?.cancel()
+        saveTask?.cancel()
+        dropCopy()
+        phase = .done
+        Self.parked[copyKey] = nil
     }
 
     /// Conflict: this device's version is saved over the other one.
@@ -745,15 +870,18 @@ final class ComposeModel {
         loadingContent = true
         apply(draft: other)
         loadingContent = false
+        handed = nil
+        lastSaved = nil
         dropCopy()
     }
 
     private func create(_ body: inout DraftInput) async throws -> Draft {
-        let chars = Array("abcdefghijklmnopqrstuvwxyz0123456789")
-        draftId = "drf_" + String((0..<26).map { _ in chars.randomElement()! })
+        draftId = Self.newDraftId()
         body.id = draftId
         body.baseUpdatedAt = nil
-        return try await store.api.createDraft(body)
+        let d = try await store.api.createDraft(body)
+        created = true
+        return d
     }
 
     // MARK: Attachments
@@ -761,8 +889,15 @@ final class ComposeModel {
     func attach(url: URL) {
         let access = url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
-        guard let data = try? Data(contentsOf: url) else { return }
+        guard let data = try? Data(contentsOf: url) else { attachFailed(url.lastPathComponent); return }
         attach(data: data, filename: url.lastPathComponent, contentType: UTType(filenameExtension: url.pathExtension)?.preferredMIMEType)
+    }
+
+    /// A file that couldn't be read is never left out without a word: it shows as failed, and
+    /// sending asks.
+    func attachFailed(_ filename: String) {
+        attachments.append(ComposeAttachment(filename: filename, size: 0, state: .failed(String(localized: "Couldn’t read this file"))))
+        changed()
     }
 
     func attach(data: Data, filename: String, contentType: String?) {
@@ -858,7 +993,11 @@ final class ComposeModel {
 
     var canSend: Bool {
         phase == .editing && (!(to + cc + bcc).isEmpty || [typedTo, typedCc, typedBcc].contains { $0.contains("@") })
-            && !attachments.contains { $0.state == .uploading } && !links.contains { $0.state == .uploading } && !editor.inlineUploadsPending
+            && !uploadsPending
+    }
+
+    var uploadsPending: Bool {
+        attachments.contains { $0.state == .uploading } || links.contains { $0.state == .uploading } || editor.inlineUploadsPending
     }
 
     /// Replies and forwards can archive their conversation once sent (Hub capability).
@@ -914,33 +1053,59 @@ final class ComposeModel {
 
     /// `archive`: Send and archive. Scheduled replies archive as "Archive after sending" says.
     func send(archive: Bool = false) async -> OutboxItem? {
+        retryTask?.cancel()
+        notice = nil
         phase = .sending
         guard await save(force: true) else {
+            // Changed since an earlier send: already said, and nothing goes out by itself.
+            if phase == .editing { return nil }
             phase = .failed(saveError ?? String(localized: "The draft couldn’t be saved."))
             return nil
         }
+        if phase == .done { return nil } // the outbox had it already
         do {
             let undo = sendAt == nil ? store.settings.undoSendSeconds : nil
             let archiving = canSendAndArchive && (archive || (sendAt != nil && archiveAfterSending))
+            handed = handed ?? lastSaved
             let item = try await store.api.sendDraft(draftId, SendRequest(sendAt: sendAt, undoSeconds: undo, followUpAt: followUpAt, archive: archiving))
             store.noteOutbox(item)
             store.forgetDraft(draftId)
-            dropCopy()
-            phase = .done
+            finish()
             return item
         } catch {
+            // The answer may have been lost with the message queued.
+            if let item = SendRecovery.item(in: (try? await store.api.outbox()) ?? [], draftId: draftId), item.status != .failed {
+                store.noteOutbox(item)
+                store.forgetDraft(draftId)
+                finish()
+                return item
+            }
+            keepCopy()
+            askLater()
             phase = .failed(error.localizedDescription)
             return nil
         }
     }
 
-    func keepEditing() { phase = .editing }
+    /// After a send without an answer: save again until the Hub answers, which closes the
+    /// composer if the message is in its outbox.
+    private func askLater() {
+        retryTask?.cancel()
+        retryTask = Task { [weak self] in
+            for wait in [3, 8, 20, 45, 60, 60, 60, 60] {
+                try? await Task.sleep(for: .seconds(wait))
+                guard !Task.isCancelled, let self, self.phase != .done else { return }
+                if await self.save(force: true) { return }
+            }
+        }
+    }
+
+    func keepEditing() { if case .failed = phase { phase = .editing } }
 
     func discard() async {
-        saveTask?.cancel()
-        dropCopy()
-        phase = .done
-        if created {
+        let wasCreated = created
+        finish()
+        if wasCreated {
             try? await store.api.deleteDraft(draftId)
             store.forgetDraft(draftId)
         }
@@ -951,23 +1116,47 @@ final class ComposeModel {
         isEmpty || (!created && replyMode != nil && !editor.edited && attachments.isEmpty && links.isEmpty)
     }
 
-    /// Closing keeps the draft; an empty new one is dropped. Returns true when one was kept.
-    func closeAndKeep() async -> Bool {
-        guard phase == .editing else { return false }
-        if isEmpty {
-            await discard()
-            return false
+    enum Closed: Equatable {
+        /// In Drafts (`missing`: a file that had failed before and isn't in it).
+        case saved(missing: String?)
+        /// Nothing worth keeping, or it had gone out already.
+        case dropped
+        /// Not safe yet: the composer should come back and say this.
+        case failed(String)
+    }
+
+    /// Closing keeps the draft; an empty new one is dropped. Uploads go on and are saved with it.
+    func closeAndKeep() async -> Closed {
+        guard phase == .editing, !closing else { return .dropped }
+        closing = true
+        defer { closing = false }
+        if !uploadsPending && notice == nil {
+            if isEmpty {
+                await discard()
+                return .dropped
+            }
+            // An untouched reply leaves nothing behind.
+            if !created && replyMode != nil && !editor.edited && attachments.isEmpty && links.isEmpty {
+                finish()
+                return .dropped
+            }
         }
-        // An untouched reply leaves nothing behind.
-        if !created && replyMode != nil && !editor.edited && attachments.isEmpty && links.isEmpty {
-            phase = .done
-            return false
+        if uploadsPending {
+            keepCopy()
+            let before = Set(attachments.filter { if case .failed = $0.state { true } else { false } }.map(\.id))
+            let failures = uploadFailures
+            while uploadsPending { try? await Task.sleep(for: .milliseconds(100)) }
+            let failed = attachments.first { a in if case .failed = a.state { !before.contains(a.id) } else { false } }
+            if let failed { return .failed(String(localized: "“\(failed.filename)” could not be attached. Your message is open again.")) }
+            if uploadFailures != failures { return .failed(String(localized: "A file couldn’t be uploaded. Remove it or try again.")) }
         }
         saveTask?.cancel()
         keepCopy()
-        let ok = await save(force: true)
+        guard await save(force: true) else { return .failed(String(localized: "Not saved. Your message is open again.")) }
+        if sentElsewhere != nil { return .dropped }
         copyTask?.cancel()
-        phase = .done
-        return ok
+        let missing = attachments.first { if case .failed = $0.state { true } else { false } }?.filename
+        finish()
+        return .saved(missing: missing)
     }
 }

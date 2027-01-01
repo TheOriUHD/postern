@@ -32,6 +32,12 @@ public sealed class PosternApiException : Exception
 
     /// <summary>The error's details as the server sent them (a 409 conflict on a draft carries {draft}).</summary>
     public System.Text.Json.JsonElement? Details { get; init; }
+
+    /// <summary>The Hub wrote the message for the person: it is shown as it is.</summary>
+    public bool UserText { get; init; }
+
+    /// <summary>The technical cause, when the Hub sent one.</summary>
+    public string? Detail { get; init; }
 }
 
 /// <summary>Arguments of GET /api/v1/threads (protocol ThreadListQuery).</summary>
@@ -241,7 +247,7 @@ public sealed partial class PosternApiClient
         {
             var parsed = JsonSerializer.Deserialize(body, PosternJsonContext.Default.ApiErrorBody);
             if (parsed?.Error is { } e && !string.IsNullOrEmpty(e.Code))
-                return new PosternApiException(status, e.Code, string.IsNullOrEmpty(e.Message) ? e.Code : e.Message) { Details = e.Details };
+                return new PosternApiException(status, e.Code, string.IsNullOrEmpty(e.Message) ? e.Code : e.Message) { Details = e.Details, Detail = e.Detail, UserText = e.UserText && !string.IsNullOrEmpty(e.Message) };
         }
         catch (JsonException)
         {

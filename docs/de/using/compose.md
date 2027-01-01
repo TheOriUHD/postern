@@ -77,8 +77,8 @@ Nachricht: **Antworten**, **Allen antworten** oder **Weiterleiten**.
 ## Identitäten und Absenderadresse
 
 Eine **Identität** ist eine Adresse, von der du sendest, mit eigenem Namen, eigener
-Antwortadresse und eigener Signatur. Jedes Postfach hat mindestens eine Identität, seine eigene
-Adresse. Weitere fügst du unter **Einstellungen → Identitäten und Signaturen** mit **Adresse
+Antwortadresse und eigenen Signaturen. Jedes Postfach hat mindestens eine Identität, seine eigene
+Adresse. Weitere fügst du unter **Einstellungen → Identitäten** mit **Adresse
 hinzufügen** hinzu (zum Beispiel einen Alias wie `info@example.com`). Dein Mail-Anbieter muss Mail
 von dieser Adresse über dieses Postfach akzeptieren; sonst scheitert das Senden mit dem Fehler des
 Anbieters.
@@ -89,7 +89,7 @@ Für jede Identität kannst du festlegen:
 |---|---|
 | **Name** | Der Name, den Leute neben der Adresse sehen. |
 | **Antwortadresse** | Optional. Antworten auf deine Nachrichten gehen stattdessen an diese Adresse. |
-| **Signatur** | Wird unter neue Nachrichten und Antworten von dieser Adresse gesetzt. |
+| **Signatur für neue E-Mails** / **Für Antworten und Weiterleitungen** | Welche deiner [Signaturen](#signaturen) unter dem Text steht, oder keine. **In Antworten steht die Signatur** über oder unter dem zitierten Text. |
 | **Als Standard festlegen** | Die Adresse, die für das Postfach genutzt wird, wenn nichts anderes entscheidet. |
 
 Den eigenen Absendernamen des Postfachs legst du unter **Einstellungen → Postfächer →
@@ -113,11 +113,28 @@ you@example.com.** mit einer Schaltfläche **Wechseln**.
 
 ## Signaturen
 
-Schreibe unter **Einstellungen → Identitäten und Signaturen → Signatur** pro Identität eine
-Signatur und klicke dann auf **Signatur speichern**. Signaturen können Formatierung, Links und von
-einer Webseite kopierte Bilder enthalten. Bilder von deinem Computer können nicht in eine
-Signatur (**Bilder von deinem Computer können nicht in eine Signatur oder Vorlage. Kopiere
-stattdessen ein Bild von einer Webseite.**).
+Deine Signaturen stehen in einer Liste unter **Einstellungen → Signaturen**, und jede Adresse
+wählt daraus. Dieselbe Signatur kann für mehrere Adressen gelten; wenn du sie änderst, ändert sie
+sich überall, wo sie verwendet wird.
+
+- **Neue Signatur** beginnt mit **Name und Grußformel**, **Firma** (Name, Funktion, Firma,
+  Telefon, Website, Pflichtangaben), **Handschriftlich** oder **Leer**. Alles davon ist
+  gewöhnlicher Text zum Ändern.
+- **Zeichnen** öffnet ein weißes Blatt, auf dem du mit Finger, Stift oder Maus unterschreibst; ein
+  Foto oder Scan deiner Unterschrift geht auch. **Bild hinzufügen** setzt ein Logo ein.
+- **Verwendet von** im Editor listet jede Adresse mit **Neue E-Mails** und **Antworten und
+  Weiterleitungen** auf, dazu **Für alle Adressen verwenden**.
+- Die Liste zeigt jede Signatur so, wie Empfänger sie sehen, mit den Adressen, die sie verwenden.
+  **Umbenennen …**, **Duplizieren** und **Löschen …** stehen im Menü. Beim Löschen steht da,
+  welche Adressen sie verwendet haben; sie haben dort danach keine Signatur mehr, und
+  **Rückgängig** holt sie zurück.
+
+Die Signaturen einer Adresse wählst du auch auf ihrer Seite unter **Einstellungen →
+Identitäten**. Platz ist für 100 Signaturen. Die Liste braucht einen Hub mit dieser Funktion; mit
+einem älteren Hub behält jede Adresse ihre eigenen Signaturen unter **Einstellungen →
+Identitäten und Signaturen**. Eine ältere App an einem neueren Hub funktioniert weiter: Sie zeigt
+die Signaturen, die eine Adresse verwendet, und was du dort änderst, ändert dieselbe Signatur
+überall. Was sie entfernt, wird nur von dieser Adresse genommen.
 
 Im Schreibfenster erscheint die Signatur nach einem Strich unter deinem Text. Daneben sitzen zwei
 Schaltflächen:
@@ -126,7 +143,9 @@ Schaltflächen:
 - **Signatur bei dieser Nachricht weglassen**: entfernt sie. **Weitere Optionen → Meine Signatur
   hinzufügen** bringt sie zurück.
 
-Wenn du die Absenderadresse wechselst, wechselt auch die Signatur.
+Das Signaturmenü im Schreibfenster listet alle deine Signaturen auf, die der Adresse zuerst, und
+keine. Wenn du die Absenderadresse wechselst, wechselt auch die Signatur, außer du hast sie für
+diese Nachricht geändert.
 
 ## Eigene Mail signieren
 
@@ -192,6 +211,9 @@ Wurde derselbe Entwurf inzwischen auf einem anderen Gerät geändert, fragt Post
 Entwurf wurde auf einem anderen Gerät geändert. Welche Version möchtest du behalten?** Wähle
 **Meine behalten** oder **Die andere Version verwenden**.
 
+In der Liste **Entwürfe** bietet das Löschen ein paar Sekunden **Rückgängig** an, bevor der Entwurf
+endgültig weg ist.
+
 **Entwurf verwerfen** (unter **Weitere Optionen**) löscht ihn; die Meldung bietet für ein paar
 Sekunden **Rückgängig** an. Ein Entwurf, den du schließt, ohne etwas zu schreiben, wird von selbst
 gelöscht (**Leerer Entwurf gelöscht**).
@@ -219,7 +241,7 @@ Aufzählung, `1. ` für eine nummerierte Liste, `> ` für ein Zitat, `## ` und `
 
 **In reinen Text umwandeln** macht aus einer Nachricht reinen Text; **Weitere Optionen → In
 formatierten Text umwandeln** wechselt zurück. Jede Adresse kann eine eigene Schrift und Größe für
-neue Nachrichten haben (**Einstellungen → Identitäten und Signaturen → Schrift**).
+neue Nachrichten haben (**Einstellungen → Identitäten → Schrift**).
 
 ## Vor und nach dem Senden
 
@@ -232,7 +254,7 @@ neue Nachrichten haben (**Einstellungen → Identitäten und Signaturen → Schr
 - **Große Dateien:** ein Gmail- oder Microsoft-Postfach kann eine zu große Datei in dein Google
   Drive oder OneDrive legen und stattdessen einen Link senden (**Als Link teilen**), sobald du das
   erlaubt hast.
-- **Weitere Adressen:** **Adressen suchen…** unter **Einstellungen → Identitäten und Signaturen**
+- **Weitere Adressen:** **Adressen suchen…** unter **Einstellungen → Identitäten**
   findet die Aliasse, die dein Anbieter kennt. Microsoft-Konten können unter **Einstellungen →
   Postfächer** auch ein freigegebenes Postfach hinzufügen.
 

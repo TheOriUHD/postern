@@ -124,6 +124,11 @@ Bei einem Server in deinem LAN endet die automatische Erkennung mit einer Vermut
   | Spam | Spam, Junk, Junk E-mail, Bulk Mail, Spamverdacht, Unerwünscht, Courrier indésirable |
   | Archiv | Archive, Archives, Archiv, Archivo, Archivio, Archief |
 
+  Auch Junk-E-Mail, Gelöschte Elemente und die anderen Namen von Outlook, Apple Mail und
+  Thunderbird sind bekannt. Passen zwei Ordner (etwa `Sent` und `Sent Items`), nimmt der Hub
+  einen weit oben, in dem E-Mails liegen, sonst den üblicheren Namen, und legt nie einen weiteren
+  an.
+
   Archivieren verschiebt E-Mails in den Archivordner und legt `Archive` an, wenn es keinen gibt.
 - **Neue E-Mails.** Der Hub hält eine zweite Verbindung in IMAP IDLE auf dem Posteingang offen, erneuert sie alle 25 Minuten und synchronisiert, sobald der Server eine Änderung meldet. Alle Ordner werden alle 2 Minuten geprüft. Ein Server ohne IDLE wird nur alle 2 Minuten geprüft.
 - **Änderungen** am Gelesen- und Markiert-Status kommen über CONDSTORE, wenn der Server es unterstützt. Sonst vergleicht der Hub jede Minute die neuesten Nachrichten und alle 6 Stunden ganze Ordner.

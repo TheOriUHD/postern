@@ -24,6 +24,18 @@ try {
   /* ignore */
 }
 
+// Paper is white: print (the app's button or the browser's) in the light colours, whatever
+// the theme on screen.
+let beforePrint: string | undefined;
+window.addEventListener("beforeprint", () => {
+  beforePrint ??= document.documentElement.dataset.theme;
+  document.documentElement.dataset.theme = "light";
+});
+window.addEventListener("afterprint", () => {
+  if (beforePrint !== undefined) document.documentElement.dataset.theme = beforePrint;
+  beforePrint = undefined;
+});
+
 // Focus outlines only while moving around with Tab.
 watchTabFocus();
 

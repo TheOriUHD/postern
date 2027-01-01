@@ -1,0 +1,14 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C31b white text styled on coloured cell
+Date: Tue, 22 Dec 2026 08:43:00 +0100
+Message-ID: <c31b@corpus.example>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<table bgcolor=3D"#003366"><tr><td><font color=3D"#ffffff">White on navy ce=
+ll</font></td></tr></table><p style=3D"color:#000">explicit black text</p><=
+p style=3D"color:#222;">dark grey text no background</p><p style=3D"backgro=
+und:#fff;">white bg, default text colour</p><p style=3D"color:white;backgro=
+und-color:#c00">white on red</p>

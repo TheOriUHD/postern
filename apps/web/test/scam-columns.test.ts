@@ -10,7 +10,7 @@ vi.mock("../src/app/client", () => ({ openExternal: () => undefined, desktop: un
 
 import { addressParts } from "@postern/core";
 import { TooltipProvider } from "../src/components/ui";
-import { clampWidth, clickSort, fitWidths, gridTemplate, moveColumn, normalizeColumns, shownColumns, tableFits, toggleColumn, MIN_WIDTHS } from "../src/features/mail/columns";
+import { clampWidth, clickSort, fitWidths, gridTemplate, moveColumn, normalizeColumns, shownColumns, toggleColumn, MIN_WIDTHS, behindSubject, dragOffsets, dropIndex } from "../src/features/mail/columns";
 import { holdLink, parseFrameLink } from "../src/features/mail/linkCheck";
 import { RiskBanner, RiskMark, riskReasons, SenderAddress } from "../src/features/mail/risk";
 import { ThreadRow, type RowContext } from "../src/features/mail/ThreadRow";
@@ -140,13 +140,35 @@ describe("columns", () => {
     expect(clickSort("size", "from", "asc")).toEqual({ sortBy: "size", sortOrder: "desc" });
   });
 
-  it("drops mailbox, size and tags when narrow, and gives up the table when narrower", () => {
-    expect(shownColumns([...DEFAULTS, "size"], 500)).toEqual(["flag", "attachment", "from", "subject", "date"]);
-    expect(shownColumns([...DEFAULTS, "size"], 650)).toEqual(["flag", "attachment", "from", "subject", "tags", "date"]);
-    expect(shownColumns([...DEFAULTS, "size"], 720)).toEqual(["flag", "attachment", "from", "subject", "tags", "date", "size"]);
+  it("loses columns one by one as it gets narrower, down to the smallest table of 380", () => {
+    expect(shownColumns([...DEFAULTS, "size"], 759)).toEqual(["flag", "attachment", "from", "subject", "tags", "date", "size"]);
+    expect(shownColumns([...DEFAULTS, "size"], 699)).toEqual(["flag", "attachment", "from", "subject", "tags", "date"]);
+    expect(shownColumns([...DEFAULTS, "size"], 639)).toEqual(["flag", "attachment", "from", "subject", "date"]);
+    expect(shownColumns(DEFAULTS, 479)).toEqual(["flag", "from", "subject", "date"]);
+    expect(shownColumns(DEFAULTS, 439)).toEqual(["from", "subject", "date"]);
     expect(shownColumns(DEFAULTS, 900)).toEqual(DEFAULTS);
-    expect(tableFits(420)).toBe(true);
-    expect(tableFits(419)).toBe(false);
+    // Flag and paperclip then stand behind the subject, unless they are switched off.
+    expect(behindSubject(DEFAULTS, 380)).toEqual(["flag", "attachment"]);
+    expect(behindSubject(DEFAULTS, 500)).toEqual([]);
+    expect(behindSubject(["from", "subject"], 380)).toEqual([]);
+  });
+
+  it("fits its smallest table without cutting a column below its minimum", () => {
+    const shown = shownColumns(DEFAULTS, 380);
+    const used = Object.values(fitWidths(shown, {}, 380)).reduce((a, b) => a + b, 0);
+    expect(380 - 48 - used).toBeGreaterThanOrEqual(MIN_WIDTHS.subject - 1);
+  });
+
+  it("works out where a dragged column goes and how the others make room", () => {
+    const widths = [24, 100, 200, 80];
+    // The second one, its middle moved past the third's middle.
+    expect(dropIndex(widths, 1, 74, 0)).toBe(1);
+    expect(dropIndex(widths, 1, 130, 0)).toBe(2);
+    expect(dropIndex(widths, 1, 500, 0)).toBe(3);
+    expect(dropIndex(widths, 3, 0, 0)).toBe(0);
+    expect(dragOffsets(widths, 1, 1)).toEqual([0, 0, 0, 0]);
+    expect(dragOffsets(widths, 1, 3)).toEqual([0, 280, -100, -100]);
+    expect(dragOffsets(widths, 3, 0)).toEqual([80, 80, 80, -324]);
   });
 
   it("leaves the subject its room and doesn't move widths that already fit", () => {
@@ -194,6 +216,7 @@ describe("list rows", () => {
     previewLines: 2,
     showAvatars: false,
     columns: null,
+    behind: [],
     bySize: false,
     inTrashOrSpam: false,
     dueLabel: () => ({ text: "", overdue: false }),

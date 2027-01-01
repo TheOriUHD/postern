@@ -1,0 +1,17 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C32 background pictures
+Date: Tue, 22 Dec 2026 08:44:00 +0100
+Message-ID: <c32@corpus.example>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<table background=3D"https://tracker.example.net/bg.png"><tr><td style=3D"b=
+ackground-image:url(https://tracker.example.net/a.png)">cell</td></tr></tab=
+le><div style=3D"background:url('cid:bg1') no-repeat;width:200px;height:80p=
+x">cid background</div><style>.x{background:url(//tracker.example.net/c.png=
+)}</style><div class=3D"x">x</div><img src=3D"//tracker.example.net/proto.p=
+ng"><img srcset=3D"https://tracker.example.net/s.png 2x"><video poster=3D"h=
+ttps://tracker.example.net/p.png" src=3D"https://tracker.example.net/v.mp4"=
+></video>

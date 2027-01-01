@@ -1,0 +1,55 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C50 smime detached
+Date: Tue, 22 Dec 2026 09:20:00 +0100
+Message-ID: <c50@corpus.example>
+MIME-Version: 1.0
+Content-Type: multipart/signed; protocol="application/x-pkcs7-signature"; micalg="sha-256"; boundary="----F3BA34CE7E6ECEA5E5C7C90C76F395C9"
+
+This is an S/MIME signed message
+
+------F3BA34CE7E6ECEA5E5C7C90C76F395C9
+Content-Type: text/plain; charset=utf-8
+
+Signed content signedwort ä.
+
+------F3BA34CE7E6ECEA5E5C7C90C76F395C9
+Content-Type: application/x-pkcs7-signature; name="smime.p7s"
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="smime.p7s"
+
+MIIF2AYJKoZIhvcNAQcCoIIFyTCCBcUCAQExDzANBglghkgBZQMEAgEFADALBgkq
+hkiG9w0BBwGgggNuMIIDajCCAlKgAwIBAgIUS/sGP6qdADyJjbjbqnzxx5c/pfcw
+DQYJKoZIhvcNAQELBQAwOzEWMBQGA1UEAwwNU2VuZGVyIFBlcnNvbjEhMB8GCSqG
+SIb3DQEJARYSc2VuZGVyQGV4YW1wbGUuY29tMB4XDTI2MTIyNzA1NDUwMVoXDTI3
+MTAyMzA1NDUwMVowOzEWMBQGA1UEAwwNU2VuZGVyIFBlcnNvbjEhMB8GCSqGSIb3
+DQEJARYSc2VuZGVyQGV4YW1wbGUuY29tMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8A
+MIIBCgKCAQEAqZWpmXGu3ZD0VR3/TGkRN2t4o3IWlzUFpDuayWKujUvmPe8dRlM+
+rn6lAJKt1zOIN2/bmFZ0r+rqdFQAWcvOj2NXC8/VMZ/4rl/fMtNHaKShbZbfEf8C
+U8mP4xcjgyI6aEm1CJheYCgFON1Pz7YlkYQcDa70ezzW1pk/kRQKPBIiawELnMHM
+4aoSZksexROld7HvaoZV+OkLoSE0VpqQekmVx2ePcB3T/ROHsWoFVdm4RGxQXXtv
+QVgSe3spisBbIYiEvIa91yFGGiC6FFl95Kqnvv+UepypHhRU+KMw8FzJwqgPMhFT
+krn5LUeMpRMLgbCkrpd7qRjRXyRZAtvl1wIDAQABo2YwZDAdBgNVHQ4EFgQUzemY
+CeAJ9FCpWEMba2yispbUwt8wDwYDVR0TAQH/BAUwAwEB/zAdBgNVHREEFjAUgRJz
+ZW5kZXJAZXhhbXBsZS5jb20wEwYDVR0lBAwwCgYIKwYBBQUHAwQwDQYJKoZIhvcN
+AQELBQADggEBAEdNIgNhK9N80NXCkWBq3qU/oDvAuabHMXbx7mnHAbN4fBOf8BZf
+DRUGhDoyFY0fQoXt/qCiz7qVnPK3FKyjyt16BMTOqA7cMQqe5mAk0Hd6F7qYEqh+
+ZsnGtzZHzWRTFCZX60wgAepI/pP5QS2prd3QCkL58/Jr56LCjtlTokykrYgZZ0hT
+aYGm+Zj5yP+/ZDMcuaZD+unTtZ/CtLSLh0OoivvmHa+Oh9gmonThjUm0mAu/w8Ut
+Lm+cFoqnnK8kaWqLfK0LOAhWsI539O4UJI10rOTKFeaR2+zsKKb9SipzdvQki412
+JLcvUkTdh2pwxoZy5X9H9AcCVQjpb7i7jxsxggIuMIICKgIBATBTMDsxFjAUBgNV
+BAMMDVNlbmRlciBQZXJzb24xITAfBgkqhkiG9w0BCQEWEnNlbmRlckBleGFtcGxl
+LmNvbQIUS/sGP6qdADyJjbjbqnzxx5c/pfcwDQYJYIZIAWUDBAIBBQCgga0wGAYJ
+KoZIhvcNAQkDMQsGCSqGSIb3DQEHATAcBgkqhkiG9w0BCQUxDxcNMjYxMjI3MDU0
+NjQ0WjAvBgkqhkiG9w0BCQQxIgQgAwqyUmDbvmJOjDxkZIkqwwD/DJJWjm1xng+P
+iKEQJRMwQgYJKoZIhvcNAQkPMTUwMzALBglghkgBZQMEASowCwYJYIZIAWUDBAEW
+MAsGCWCGSAFlAwQBAjAKBggqhkiG9w0DBzANBgkqhkiG9w0BAQEFAASCAQAtw7pA
+cMTr3yfh069hrqGI/IWuWRlQ7Xlo+qQRVwwy0OupL8XA4oZYnsgmmLTHaZRBpyl5
+uQnP1J6u7YT1MQgQMTBHUfIogk0kfQB1ceYKf1bsBqwcnViA3Qy2UMVlgH6Uum+v
+7ZGCHbhAiJ587ts2LJKwXUwkqikNdzizxPogjpDCQ+5xcmEiBDLt4+T7oveZp1vp
+0fHgvrtle+LsCn9tS9xA3WYDcnsijOceFzYO/9UYEBrmScGy6K/+k5o21qaSMVBz
+dBy7rAvH+FZ+nW19yCDBnn2eYY7BIJWWfWlHjqjrtj1jouVI6wLOP0WQ/i3suteT
+AwcDPkLZVdm9bhTV
+
+------F3BA34CE7E6ECEA5E5C7C90C76F395C9--
+

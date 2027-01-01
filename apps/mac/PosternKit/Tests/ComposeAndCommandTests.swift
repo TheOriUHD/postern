@@ -365,3 +365,40 @@ struct ComposeModelTests {
         #expect(m.references == ["<z@b>"])
     }
 }
+
+@Suite("Undo with the Hub's restore")
+@MainActor
+struct RestoreTests {
+    private func store(restore: Bool) throws -> MailStore {
+        let store = MailStore(api: APIClient(baseURL: URL(string: "https://undo.invalid")!, token: nil), listens: false)
+        let capabilities = restore ? #""commandRestore""# : ""
+        store.hub = try APIJSON.decoder().decode(HubInfo.self, from: Data(#"{"name":"H","version":"1","apiVersion":1,"setupRequired":false,"capabilities":[\#(capabilities)],"auth":{"password":true,"passkeys":false,"registration":"invite"}}"#.utf8))
+        return store
+    }
+
+    @Test func aHubWithRestoreTakesTheCommandBack() throws {
+        let store = try store(restore: true)
+        let archived = try summary("r", inbox: false, folders: ["arc"])
+        store.remember([archived])
+        let inverse = try #require(store.inverse(for: [.trash(threadIds: ["r"])], ids: ["c1"]))
+        #expect(inverse == [.restore(commandId: "c1", before: [archived], read: false)])
+        #expect(inverse[0].json(id: "u")["commandId"] == .string("c1"))
+        // Undone: shown where it was, at once.
+        var moved = archived
+        moved.folderIds = ["trs"]
+        let back = try #require(Optimistic.apply(inverse[0], to: moved, folders: try index()))
+        #expect(back.folderIds == ["arc"])
+        // Redo is the original command.
+        #expect(store.inverse(for: inverse, ids: ["c2"]) == [.trash(threadIds: ["r"])])
+        // Single messages can be taken back too.
+        #expect(store.inverse(for: [.messageTrash(messageIds: ["m"])], ids: ["c3"]) != nil)
+        #expect(store.inverse(for: [.mute(threadIds: ["r"], muted: true)], ids: ["c4"])?.first == .mute(threadIds: ["r"], muted: false))
+    }
+
+    @Test func anOlderHubGetsTheInverseCommands() throws {
+        let store = try store(restore: false)
+        store.remember([try summary("i", inbox: true, folders: ["inb"])])
+        #expect(store.inverse(for: [.archive(threadIds: ["i"])], ids: ["c1"]) == [.moveToInbox(threadIds: ["i"])])
+        #expect(store.inverse(for: [.messageTrash(messageIds: ["m"])], ids: ["c2"]) == nil)
+    }
+}

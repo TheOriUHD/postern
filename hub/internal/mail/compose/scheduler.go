@@ -104,6 +104,7 @@ func (sc *scheduler) removeUser(userID string) {
 const maxWait = time.Minute
 
 func (s *Service) runScheduler(ctx context.Context) error {
+	s.stop = ctx.Done()
 	if err := s.recoverOutbox(ctx); err != nil {
 		s.log.Error("outbox recovery failed", "err", err)
 	}
@@ -121,6 +122,7 @@ func (s *Service) runScheduler(ctx context.Context) error {
 	var wg sync.WaitGroup
 	defer func() {
 		wg.Wait()
+		s.copies.Wait()
 		<-hkDone
 	}()
 	// Sends run on a context that survives shutdown so an in-flight provider
@@ -214,11 +216,9 @@ func (s *Service) pruneSent(ctx context.Context) error {
 
 // recoverOutbox runs once at startup. Items left in 'sending' were
 // interrupted: if the provider call had not started they are rescheduled;
-// otherwise they may already have been delivered, so they are marked failed
-// (never re-sent automatically) and the user is notified.
+// otherwise they may already have been delivered (resolveInDoubt).
 func (s *Service) recoverOutbox(ctx context.Context) error {
 	now := s.clock.Now()
-	var failed []*outboxRow
 	err := s.d.Store.Tx(ctx, func(tx *store.Tx) error {
 		rows, err := tx.QueryContext(ctx, `SELECT `+outboxCols+` FROM compose_outbox WHERE status = 'sending'`)
 		if err != nil {
@@ -241,13 +241,13 @@ func (s *Service) recoverOutbox(ctx context.Context) error {
 				}
 				r.Status = statusScheduled
 			} else {
-				r.Status = statusFailed
-				r.Error = i18n.Translate(s.userLang(ctx, r.UserID), "Sending was interrupted and the message may already have been delivered. Check your Sent folder before sending it again.")
-				if _, err := tx.Exec(`UPDATE compose_outbox SET status = 'failed', error = ?, submit_started_at = NULL, updated_at = ? WHERE id = ?`,
-					r.Error, store.FormatTime(now), r.ID); err != nil {
+				// submit_started_at stays: resolveInDoubt decides, and never
+				// sends again without evidence.
+				if _, err := tx.Exec(`UPDATE compose_outbox SET status = 'scheduled', send_at = ?, updated_at = ? WHERE id = ?`,
+					store.FormatTime(now), store.FormatTime(now), r.ID); err != nil {
 					return err
 				}
-				failed = append(failed, r)
+				r.Status, r.SendAt = statusScheduled, store.FormatTime(now)
 			}
 			if err := s.d.Changes.Upsert(tx, r.UserID, "outbox", r.ID, r.toAPI()); err != nil {
 				return err
@@ -257,9 +257,6 @@ func (s *Service) recoverOutbox(ctx context.Context) error {
 	})
 	if err != nil {
 		return err
-	}
-	for _, r := range failed {
-		s.notifyFailure(ctx, r, r.Error)
 	}
 	rows, err := s.d.Store.R.QueryContext(ctx, `SELECT id, user_id, send_at FROM compose_outbox WHERE status = 'scheduled'`)
 	if err != nil {
@@ -297,7 +294,7 @@ func (s *Service) beginSending(ctx context.Context, e schedEntry) (*outboxRow, b
 			// Rescheduled later; a newer heap entry exists.
 			return nil
 		}
-		res, err := tx.Exec(`UPDATE compose_outbox SET status = 'sending', attempts = attempts + 1, submit_started_at = NULL, updated_at = ?
+		res, err := tx.Exec(`UPDATE compose_outbox SET status = 'sending', attempts = attempts + 1, updated_at = ?
 			WHERE id = ? AND status = 'scheduled'`, store.FormatTime(now), r.ID)
 		if err != nil {
 			return err
@@ -363,6 +360,9 @@ func (s *Service) processItem(ctx context.Context, e schedEntry) {
 		s.finishAlreadySent(ctx, item)
 		return
 	}
+	if item.SubmitStartedAt != "" && !s.resolveInDoubt(ctx, item) {
+		return
+	}
 	job, err := s.prepareSend(ctx, item)
 	if err != nil {
 		s.finishFailure(ctx, item, err)
@@ -372,23 +372,35 @@ func (s *Service) processItem(ctx context.Context, e schedEntry) {
 		s.finishFailure(ctx, item, err)
 		return
 	}
+	item.SubmitStartedAt = store.FormatTime(s.clock.Now())
 	sctx, cancel := context.WithTimeout(ctx, s.sendTimeout)
 	defer cancel()
 	var res provider.SendResult
+	var called, needsCopy bool
 	err = s.core.WithAdapter(sctx, item.UserID, job.mailboxID, func(a provider.Adapter, caps provider.Caps) error {
 		out := job.out
 		if !caps.ServerSavesSent {
 			out.SentFolderRemoteID = job.sentFolderRemoteID
+			needsCopy = true
 		}
+		called = true
 		r, err := a.Send(sctx, out)
 		res = r
 		return err
 	})
 	if err != nil {
+		if called && provider.SendInDoubt(err) {
+			s.log.Warn("send not confirmed by the provider", "id", item.ID, "err", err)
+			s.waitInDoubt(ctx, item, needsCopy)
+			return
+		}
 		s.finishFailure(ctx, item, err)
 		return
 	}
 	s.finishSuccess(ctx, item, job, res)
+	if needsCopy && !job.generated && (res.CopyErr != nil || job.sentFolderRemoteID == "") {
+		s.saveSentCopy(ctx, item, job)
+	}
 }
 
 func (s *Service) finishSuccess(ctx context.Context, item *outboxRow, job *sendJob, res provider.SendResult) {
@@ -457,8 +469,8 @@ func (s *Service) archiveAfterSend(ctx context.Context, item *outboxRow, info ma
 }
 
 // classify decides whether a failure is worth retrying and after how long.
+// msg is for the person who wrote the message; the cause goes to the log.
 func (s *Service) classify(err error, attempts int) (retry bool, after time.Duration, msg string) {
-	msg = truncate(err.Error(), 500)
 	var pe *permanentError
 	switch {
 	case errors.Is(err, vault.ErrLocked):
@@ -468,10 +480,12 @@ func (s *Service) classify(err error, attempts int) (retry bool, after time.Dura
 		return false, 0, pe.msg
 	case provider.IsAuthError(err):
 		return false, 0, "The mail provider rejected the mailbox credentials. Reconnect the mailbox and send again."
-	case provider.IsPermanent(err):
-		return false, 0, msg
 	case errors.Is(err, mailapi.ErrNotFound):
 		return false, 0, "The mailbox or identity no longer exists."
+	}
+	msg = failureText(err)
+	if provider.IsPermanent(err) {
+		return false, 0, msg
 	}
 	var he *httpx.Error
 	if errors.As(err, &he) && he.Status >= 400 && he.Status < 500 {

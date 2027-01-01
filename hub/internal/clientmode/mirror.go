@@ -27,6 +27,7 @@ const (
 	entDeviceSettings = "deviceSettings" // id = device id; data DeviceSettings
 	entRule           = "rule"
 	entTemplate       = "template"
+	entSignature      = "signature" // owned by mail-core
 	entDraft          = "draft"
 	entOutbox         = "outbox"
 
@@ -44,7 +45,7 @@ var ownEntities = map[string]bool{
 
 // mailEntities are owned by mail-core and applied through mailapi.Mirror.
 var mailEntities = map[string]bool{
-	"mailbox": true, "identity": true, "space": true, "tag": true, "split": true,
+	"mailbox": true, "identity": true, "signature": true, "space": true, "tag": true, "split": true,
 	"folderPref": true, "mark": true, "sender": true,
 	// folder: not stored; a structural change wakes the mailbox's sync
 	// (mail-core folderHint) so renames and deletes show up at once.
@@ -57,11 +58,11 @@ var ownListKeys = map[string]string{
 }
 
 // mailBootstrapKeys are handed to mailapi.Mirror.ReplaceControl.
-var mailBootstrapKeys = []string{"mailboxes", "identities", "spaces", "tags", "splits", "folderPrefs", "marks", "senders"}
+var mailBootstrapKeys = []string{"mailboxes", "signatures", "identities", "spaces", "tags", "splits", "folderPrefs", "marks", "senders"}
 
 // localArrayKeys are always present (as []) in the local bootstrap.
 var localArrayKeys = []string{
-	"mailboxes", "folders", "identities", "spaces", "tags", "rules", "splits", "templates", "drafts", "outbox",
+	"mailboxes", "folders", "identities", "signatures", "spaces", "tags", "rules", "splits", "templates", "drafts", "outbox",
 	"marks", "senders", "folderPrefs",
 }
 
@@ -215,7 +216,8 @@ func (e *Engine) syncHub(ctx context.Context) error {
 
 func (e *Engine) syncHubLocked(ctx context.Context) error {
 	cursor, ok := e.hubCursor(ctx)
-	if !ok {
+	// Once after an update: what the old engine read past comes with a snapshot.
+	if _, known := e.getState(ctx, stSignatureLibrary); !ok || !known {
 		return e.bootstrapHub(ctx)
 	}
 	for page := 0; page < 1000; page++ {
@@ -373,6 +375,9 @@ func (e *Engine) bootstrapHub(ctx context.Context) error {
 		e.mirrorErr("replace", err)
 	}
 	return e.st.Tx(ctx, func(tx *store.Tx) error {
+		if err := setState(tx, stSignatureLibrary, "1"); err != nil {
+			return err
+		}
 		return setState(tx, stHubCursor, strconv.FormatInt(cursor, 10))
 	})
 }

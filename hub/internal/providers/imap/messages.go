@@ -16,9 +16,9 @@ import (
 // folder and enriches it with a text preview, the raw message for small
 // recent mail, and Gmail thread ids. The result is ordered newest first
 // (highest UID first). Missing UIDs (expunged meanwhile) are skipped.
-func (a *Adapter) fetchMessages(ctx context.Context, c *imapclient.Client, folder string, uv uint32, uids []goimap.UID, isNew bool) ([]provider.Message, error) {
+func (a *Adapter) fetchMessages(ctx context.Context, c *imapclient.Client, folder string, uv uint32, uids []goimap.UID, isNew bool) (msgs []provider.Message, deleted []*imapclient.FetchMessageBuffer, err error) {
 	if len(uids) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 	set := goimap.UIDSetNum(uids...)
 	bufs, err := c.Fetch(set, a.metaFetchOptions()).Collect()
@@ -29,14 +29,14 @@ func (a *Adapter) fetchMessages(ctx context.Context, c *imapclient.Client, folde
 		if isParseError(err) && !a.plain.Swap(true) {
 			a.log.Warn("imap: the server sent a message summary that can't be read; using the message headers instead", "folder", folder, "err", err)
 		}
-		return nil, mapError(err)
+		return nil, nil, mapError(err)
 	}
 	want := make(map[goimap.UID]bool, len(uids))
 	for _, u := range uids {
 		want[u] = true
 	}
 	sort.Slice(bufs, func(i, j int) bool { return bufs[i].UID > bufs[j].UID })
-	msgs := make([]provider.Message, 0, len(bufs))
+	msgs = make([]provider.Message, 0, len(bufs))
 	byUID := map[goimap.UID]int{}
 	var rawUIDs []goimap.UID
 	previews := map[string][]goimap.UID{} // part path -> uids
@@ -44,6 +44,10 @@ func (a *Adapter) fetchMessages(ctx context.Context, c *imapclient.Client, folde
 	now := a.now()
 	for _, b := range bufs {
 		if b.UID == 0 || !want[b.UID] {
+			continue
+		}
+		if parseFlags(b.Flags).deleted {
+			deleted = append(deleted, b)
 			continue
 		}
 		m := a.toMessage(folder, uv, b)
@@ -65,7 +69,7 @@ func (a *Adapter) fetchMessages(ctx context.Context, c *imapclient.Client, folde
 		sec := &goimap.FetchItemBodySection{Peek: true}
 		rb, err := c.Fetch(goimap.UIDSetNum(rawUIDs...), &goimap.FetchOptions{UID: true, BodySection: []*goimap.FetchItemBodySection{sec}}).Collect()
 		if err != nil {
-			return nil, mapError(err)
+			return nil, nil, mapError(err)
 		}
 		for _, b := range rb {
 			if i, ok := byUID[b.UID]; ok {
@@ -84,7 +88,7 @@ func (a *Adapter) fetchMessages(ctx context.Context, c *imapclient.Client, folde
 			// fetches of certain parts.
 			a.log.Debug("imap: preview fetch failed", "part", k, "err", err)
 			if isConnError(err) {
-				return nil, err
+				return nil, nil, err
 			}
 			continue
 		}
@@ -109,7 +113,7 @@ func (a *Adapter) fetchMessages(ctx context.Context, c *imapclient.Client, folde
 			}
 		}
 	}
-	return msgs, nil
+	return msgs, deleted, nil
 }
 
 func pathKey(p []int) string {

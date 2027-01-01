@@ -236,7 +236,8 @@ func (s *Service) hAttachmentsZip(w http.ResponseWriter, r *http.Request) error 
 	var list []mailapi.Attachment
 	var total int64
 	for _, a := range atts[m.ID] {
-		if !a.Inline {
+		// (The invitation listed for forwarding is not one of the files.)
+		if !a.Inline && !(a.Filename == mailmime.InviteName && a.ContentType == "text/calendar" && a.ContentID == "") {
 			list = append(list, a)
 			total += a.Size
 		}

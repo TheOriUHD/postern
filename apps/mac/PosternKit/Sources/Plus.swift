@@ -223,7 +223,7 @@ public enum PlusSignIn {
         switch e {
         case .transport: .offline
         case .server(let status, let code, let message):
-            status == 400 || code == "invalid_grant" || code == "invalid_code" ? .expired : .other(message)
+            status == 400 || code == "invalid_grant" || code == "invalid_code" ? .expired : .other(message.isEmpty ? nil : message)
         case .gateway, .decoding: .other(e.localizedDescription)
         }
     }

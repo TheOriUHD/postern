@@ -23,6 +23,7 @@ import (
 	gomail "github.com/emersion/go-message/mail"
 
 	"postern/hub/internal/core"
+	"postern/hub/internal/provider"
 )
 
 // Address is an email address with an optional display name.
@@ -397,8 +398,9 @@ func EncodeHeader(s string) string {
 func formatAddress(a Address) string {
 	name := strings.TrimSpace(strings.NewReplacer("\r", "", "\n", "").Replace(a.Name))
 	// gomail.Address is net/mail.Address: RFC 2047 for non-ASCII names,
-	// quoting for names with specials.
-	return (&gomail.Address{Name: name, Address: strings.TrimSpace(a.Email)}).String()
+	// quoting for names with specials. An umlaut domain is written in ASCII:
+	// headers must not need more than any server understands.
+	return (&gomail.Address{Name: name, Address: provider.ASCIIAddress(strings.TrimSpace(a.Email))}).String()
 }
 
 func formatAddressList(l []Address) string {

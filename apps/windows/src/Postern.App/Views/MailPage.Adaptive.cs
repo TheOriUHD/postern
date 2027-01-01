@@ -41,6 +41,7 @@ public sealed partial class MailPage
 
     private void InitAdaptive()
     {
+        InitDivider();
         RootGrid.SizeChanged += (_, e) => Adapt(e.NewSize.Width, e.NewSize.Height);
         ListHeader.SizeChanged += (_, e) => { if (e.NewSize.Width != e.PreviousSize.Width) FitListHeader(); };
         ReaderPane.SizeChanged += (_, e) =>
@@ -113,7 +114,7 @@ public sealed partial class MailPage
     private void Adapt(double width, double height)
     {
         if (width <= 0) return;
-        DispatcherQueue.TryEnqueue(SizeListColumn);
+        DispatcherQueue.TryEnqueue(SizePanes);
         var (rail, narrow, low, shortWindow) = (width < FullSidebar, width < TwoPanes, height < LowPane, height < LowList);
         if (shortWindow != _shortWindow)
         {

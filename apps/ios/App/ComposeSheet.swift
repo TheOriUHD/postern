@@ -6,6 +6,7 @@ import SwiftUI
 struct ComposeSheet: View {
     @State private var model: ComposeModel
     private let mail: MailModel
+    private let requestId: UUID
 
     @Environment(\.scenePhase) private var scenePhase
     private var editor: BodyEditor { model.editor }
@@ -50,7 +51,10 @@ struct ComposeSheet: View {
 
     init(mail: MailModel, request: ComposeRequest, owner: String?) {
         self.mail = mail
-        _model = State(wrappedValue: ComposeModel(store: mail.store, request: request, owner: owner))
+        self.requestId = request.id
+        var back: ComposeModel?
+        if case .resume(let key) = request.kind { back = ComposeModel.parked[key] }
+        _model = State(wrappedValue: back ?? ComposeModel(store: mail.store, request: request, owner: owner))
     }
 
     var body: some View {
@@ -132,6 +136,20 @@ struct ComposeSheet: View {
                 Text("Formatting, pictures and links will be removed.")
             }
             .disabled(model.phase == .loading || model.phase == .sending)
+            .overlay {
+                if case .unopened(let message) = model.phase {
+                    ContentUnavailableView {
+                        Label("Couldn’t open this draft", systemImage: "exclamationmark.triangle")
+                    } description: {
+                        Text(message)
+                    } actions: {
+                        Button("Try Again") { Task { await model.reopen() } }
+                            .buttonStyle(.borderedProminent)
+                        Button("Close") { dismiss() }
+                    }
+                    .background(Color(uiColor: .systemBackground))
+                }
+            }
             .navigationTitle(model.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
@@ -148,7 +166,7 @@ struct ComposeSheet: View {
             activity.requiredUserInfoKeys = ["draftId"]
         }
         .onAppear {
-            model.appeared()
+            model.appeared(as: requestId)
             editor.onFocus = { began in
                 if began { addressFocus = .body } else if addressFocus == .body { addressFocus = nil }
             }
@@ -156,6 +174,12 @@ struct ComposeSheet: View {
             editor.useFormatPanel()
         }
         .onDisappear { model.disappeared() }
+        // Found in the outbox: this composer is done.
+        .onChange(of: model.sentElsewhere) { _, item in
+            guard let item else { return }
+            toasts.show(SendRecovery.notice(item))
+            dismiss()
+        }
         .onChange(of: scenePhase) { if scenePhase != .active { model.keepCopy() } }
         .onChange(of: [model.typedTo, model.typedCc, model.typedBcc]) { model.changed() }
         .fullScreenCover(isPresented: $takingPhoto) {
@@ -187,8 +211,12 @@ struct ComposeSheet: View {
             photosInline = false
             Task {
                 for (i, item) in items.enumerated() {
-                    guard let data = try? await item.loadTransferable(type: Data.self) else { continue }
                     let type = item.supportedContentTypes.first
+                    guard let data = try? await item.loadTransferable(type: Data.self) else {
+                        let kind = type?.conforms(to: .movie) == true ? String(localized: "Video") : String(localized: "Photo")
+                        model.attachFailed("\(kind) \(i + 1).\(type?.preferredFilenameExtension ?? "jpg")")
+                        continue
+                    }
                     if inline, type?.conforms(to: .image) != false {
                         editor.insertImage(data, filename: "\(String(localized: "Photo")) \(i + 1).\(type?.preferredFilenameExtension ?? "jpg")")
                         continue
@@ -435,6 +463,9 @@ struct ComposeSheet: View {
             if model.isPlain {
                 Label("Plain text", systemImage: "text.alignleft").font(.footnote).foregroundStyle(.secondary)
             }
+            if let notice = model.notice {
+                Label(notice, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange)
+            }
             if model.conflict != nil {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("This draft was changed on another device.", systemImage: "arrow.triangle.2.circlepath")
@@ -552,18 +583,10 @@ struct ComposeSheet: View {
             Button("Close", systemImage: "xmark") {
                 model.commitRecipients()
                 guard model.nothingToKeep else { confirmDiscard = true; return }
-                Task {
-                    _ = await model.closeAndKeep()
-                    dismiss()
-                }
+                keepAndClose()
             }
                 .confirmationDialog("Keep this draft?", isPresented: $confirmDiscard, titleVisibility: .hidden) {
-                    Button("Save Draft") {
-                        Task {
-                            if await model.closeAndKeep() { toasts.show(String(localized: "Saved to Drafts")) }
-                            dismiss()
-                        }
-                    }
+                    Button("Save Draft") { keepAndClose() }
                     Button("Delete Draft", role: .destructive) {
                         Task {
                             await model.discard()
@@ -613,6 +636,41 @@ struct ComposeSheet: View {
         ToolbarItem(placement: .confirmationAction) {
             Button(model.sendAt == nil ? "Send" : "Schedule Send", systemImage: model.sendAt == nil ? "arrow.up" : "clock.badge.checkmark") { trySend(archive: false) }
             .disabled(!model.canSend)
+        }
+    }
+
+    /// Closes and keeps the draft. Files still uploading go on behind the closed sheet; if the
+    /// message can't be kept whole, it comes back and says why.
+    private func keepAndClose() {
+        let model = model, mail = mail, toasts = toasts
+        let waiting = model.uploadsPending
+        if waiting {
+            toasts.show(String(localized: "Saving when the files are uploaded…"))
+            dismiss()
+        }
+        Task {
+            switch await model.closeAndKeep() {
+            case .saved(let missing):
+                toasts.show(missing.map { String(localized: "Saved to Drafts without “\($0)”, which could not be attached.") }
+                    ?? String(localized: "Saved to Drafts"))
+            case .dropped: break
+            case .failed(let message):
+                // Still on screen: it stays, with the reason above the text.
+                if !waiting {
+                    toasts.show(model.saveError.map { String(localized: "Not saved: \($0)") } ?? message)
+                    return
+                }
+                toasts.show(message)
+                // Another message is being written: this one stays on disk and goes to Drafts.
+                guard mail.composing == nil else {
+                    ComposeModel.open.remove(model.copyKey)
+                    break
+                }
+                ComposeModel.parked[model.copyKey] = model
+                mail.composing = ComposeRequest(kind: .resume(key: model.copyKey))
+                return
+            }
+            if !waiting { dismiss() }
         }
     }
 

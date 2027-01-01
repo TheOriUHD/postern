@@ -13,7 +13,7 @@ import { plural, t } from "../../lib/i18n";
 import { COLOR_SWATCHES } from "../settings/common";
 import { WhenPicker } from "../compose/WhenPicker";
 import { useThreadActions } from "./actions";
-import { isMoveTarget, readRecents, recentTargets } from "./folderModel";
+import { folderLabel, isMoveTarget, readRecents, recentTargets } from "./folderModel";
 import { FolderDialogs, folderUi, useFolderOps } from "./FolderMenu";
 import { refocusMail } from "./focus";
 import { rowSummary, rowThreadId } from "./rows";
@@ -76,10 +76,10 @@ function MovePicker({ ids, onDone }: { ids: ID[]; onDone: () => void }) {
   const item = (f: Folder, key: string) => {
     const mb = byId.get(f.mailboxId);
     return (
-      <Command.Item key={key} value={`${key} ${f.path} ${mb?.email ?? ""}`} className="cmdk-item" onSelect={() => move(f.id)}>
+      <Command.Item key={key} value={`${key} ${folderLabel(f)} ${f.path} ${mb?.email ?? ""}`} className="cmdk-item" onSelect={() => move(f.id)}>
         <span className="dot" style={{ "--dot": mb?.color } as React.CSSProperties} />
         <FolderIcon className="cmdk-icon" style={f.color ? { color: f.color } : undefined} />
-        <span style={{ flex: 1, minWidth: 0 }}>{f.path}</span>
+        <span style={{ flex: 1, minWidth: 0 }}>{folderLabel(f)}</span>
         {key.startsWith("recent") && mailboxes.length > 1 && <span className="cmdk-meta">{mb?.email}</span>}
       </Command.Item>
     );

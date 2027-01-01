@@ -763,11 +763,14 @@ func isLoopbackAddr(a net.Addr) bool {
 // ─── client_state ───
 
 const (
-	stPrincipal  = "principal"
-	stHubURL     = "hubUrl"
-	stHubCursor  = "hubCursor"
-	stHubInfo    = "hubInfo"
-	stLocalToken = "localToken"
+	stPrincipal = "principal"
+	stHubURL    = "hubUrl"
+	stHubCursor = "hubCursor"
+	stHubInfo   = "hubInfo"
+	// stSignatureLibrary: a snapshot was taken by an engine that knows the
+	// signature library (an older one skipped its changes).
+	stSignatureLibrary = "signatureLibrary"
+	stLocalToken       = "localToken"
 
 	aadLocalToken = "engine-local-token"
 )

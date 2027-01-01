@@ -40,7 +40,7 @@ describe("client-generated ids", () => {
     expect(newId("draft")).toMatch(/^drf_/);
     expect(newId("template")).toMatch(/^tpl_/);
     expect(newId("obx")).toMatch(/^obx_/); // a raw prefix works too
-    expect(ID_PREFIX).toEqual({ identity: "idn", space: "spc", tag: "tag", rule: "rul", split: "spl", template: "tpl", draft: "drf" });
+    expect(ID_PREFIX).toEqual({ identity: "idn", signature: "sig", space: "spc", tag: "tag", rule: "rul", split: "spl", template: "tpl", draft: "drf" });
   });
 
   it("sends an id with every create and keeps one the caller chose", async () => {

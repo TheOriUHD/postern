@@ -17,10 +17,11 @@ import {
   Download,
   ExternalLink,
   FileDown,
-  Forward,
   FolderInput,
+  Forward,
   Inbox,
   Languages,
+  Lock,
   Mail,
   MoreHorizontal,
   Pin,
@@ -40,7 +41,7 @@ import {
   WandSparkles,
   X,
 } from "lucide-react";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { desktop } from "../../app/client";
 import { useCollection, useDateFormat, useHasCapability, useListSelect, useMyEmails, useSettings, useShortcutKeys, useSingleton, useThread, useThreadMessages } from "../../app/hooks";
 import { toast } from "sonner";
@@ -55,6 +56,8 @@ import { useResolvedTheme } from "../../lib/theme";
 import { ComposerView } from "../compose/LazyComposer";
 import { compose, openCompose } from "../compose/store";
 import { useThreadActions } from "./actions";
+import { useReadingHead } from "./readingHead";
+import { useCleanUp } from "./cleanUp";
 import { AttachmentList } from "./Attachments";
 import { refocusMail } from "./focus";
 import { InviteCard } from "./InviteCard";
@@ -294,11 +297,18 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
   }, [contacts, sender]);
   const vip = contact?.vip ?? (thread.isVip && !fromMe && thread.participants.length === 1);
   const mailbox = mailboxes.get(m.mailboxId);
-  const name = fromMe ? (m.from.name ?? t("me")) : (m.from.name ?? m.from.email);
+  const name = fromMe ? (m.from.name ?? t("me")) : m.from.name || m.from.email || t("Unknown sender");
   const reply = (mode: "reply" | "replyAll" | "forward") => openCompose({ prefill: { mode, messageId: m.id }, threadId: thread.id });
   const toggle = () => onToggle(m.id);
   const [reportPhishing, reportDialog] = useReportPhishing();
   const privacy = body ? privacyText(body) : null;
+  // When the sender stays in view, the tracker line stays with them.
+  const headStays = useReadingHead() === "sender";
+  const privacyLine = privacy && (
+    <div className="msg-privacy">
+      <ShieldCheck aria-hidden /> <span>{privacy}</span>
+    </div>
+  );
 
   if (!expanded) {
     return (
@@ -323,10 +333,10 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
         <span className={cx("msg-from", !fromMe && !contact && !!m.senderDomain && "is-unknown")}>
           {isLast && !fromMe ? (
             <PersonTrigger address={m.from} className="msg-name">
-              {m.from.name ? name : address}
+              {m.from.name || !m.from.email ? name : address}
             </PersonTrigger>
           ) : (
-            <span className="msg-name">{m.from.name ? name : address}</span>
+            <span className="msg-name">{m.from.name || !m.from.email ? name : address}</span>
           )}
           {vip && <Crown className="msg-vip" role="img" aria-label={t("VIP")} />}
           {m.from.name && <span className="msg-email">{address}</span>}
@@ -345,6 +355,8 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
 
   return (
     <article className={cx("msg", !m.seen && "is-unread")} aria-label={t("Message from {name}", { name })} data-msg-id={m.id}>
+      {/* What stays in view while the message scrolls (Settings, Appearance, "Above the message"). */}
+      <div className="msg-stick">
       {/* Dragged out of the window, the message becomes an .eml file. */}
       <header
         className="msg-head"
@@ -457,6 +469,8 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
           </Menu>
         </div>
       </header>
+      {headStays && privacyLine}
+      </div>
 
       {risk && (
         <RiskBanner
@@ -491,11 +505,7 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
         </div>
       )}
 
-      {privacy && (
-        <div className="msg-privacy">
-          <ShieldCheck aria-hidden /> <span>{privacy}</span>
-        </div>
-      )}
+      {!headStays && privacyLine}
 
       {m.invite && <InviteCard invite={m.invite} messageId={m.id} />}
 
@@ -589,7 +599,8 @@ const MessageCard = memo(function MessageCard({ m, expanded, onToggle, thread, i
             )}
           </div>
         ) : null}
-        {translation?.status === "done" || plain ? null : body?.html ? (
+        {body?.encrypted && <EncryptedNotice kind={body.encrypted} />}
+          {translation?.status === "done" || plain ? null : body?.html ? (
           <MailBody html={body.html} dark={theme === "dark"} title={m.subject || t("Message")} showQuote={showQuote} held={held} onQuote={setHasQuote} />
         ) : body?.text ? (
           <TextBody text={body.text} quoteLine={body.quoteLine} held={held} />
@@ -696,6 +707,7 @@ function ThreadToolbar({ thread }: { thread: ThreadSummary }) {
   const counts = useSingleton("counts");
   const [confirm, confirmDialog] = useConfirm();
   const [reportPhishing, reportDialog] = useReportPhishing();
+  const [cleanUp, cleanUpDialog] = useCleanUp();
   const k = {
     back: useShortcutKeys("nav.back"),
     archive: useShortcutKeys("thread.archive"),
@@ -743,31 +755,6 @@ function ThreadToolbar({ thread }: { thread: ThreadSummary }) {
     });
   };
   const snoozed = !!thread.snoozedUntil && Date.parse(thread.snoozedUntil) > Date.now();
-  /** Conversation clean up: messages whose text is quoted later go to Trash, after a look and a yes. */
-  const cleanUp = async () => {
-    let found: ID[];
-    try {
-      found = (await mc.api.threads.cleanup(thread.id, true)).messageIds;
-    } catch (e) {
-      toast.error(t("Couldn't clean up the conversation. {reason}", { reason: errorText(e) }));
-      return;
-    }
-    if (!found.length) {
-      toast(t("Nothing to clean up — every message has text that isn't quoted later."));
-      return;
-    }
-    confirm({
-      title: plural(found.length, "Move {n} message to Trash?", "Move {n} messages to Trash?"),
-      description: t("Their text is quoted in later messages."),
-      confirmLabel: t("Move to Trash"),
-      done: plural(found.length, "{n} message moved to Trash.", "{n} messages moved to Trash."),
-      run: async () => {
-        await mc.api.threads.cleanup(thread.id);
-        for (const id of found) mc.store.remove("message", id);
-        await mc.loadThread(thread.id).catch(() => undefined);
-      },
-    });
-  };
   const deleteForever = () =>
     confirm({
       title: t("Delete this conversation forever?"),
@@ -837,7 +824,7 @@ function ThreadToolbar({ thread }: { thread: ThreadSummary }) {
             {thread.muted ? t("Unmute") : t("Mute conversation")}
           </MenuItem>
           {canCleanUp && thread.messageCount >= 3 && !inTrash && (
-            <MenuItem icon={<WandSparkles />} onSelect={() => void cleanUp()}>
+            <MenuItem icon={<WandSparkles />} onSelect={() => void cleanUp(thread.id)}>
               {t("Clean up conversation")}
             </MenuItem>
           )}
@@ -887,7 +874,65 @@ function ThreadToolbar({ thread }: { thread: ThreadSummary }) {
       </IconButton>
       {confirmDialog}
       {reportDialog}
+      {cleanUpDialog}
     </div>
+  );
+}
+
+/** Mail this app can't decrypt: one sentence says so and what can open it. */
+function EncryptedNotice({ kind }: { kind: "smime" | "pgp" }) {
+  return (
+    <div className="banner msg-encrypted" role="note">
+      <Lock aria-hidden />
+      <div className="banner-body">
+        {kind === "smime"
+          ? t("This message is encrypted and Postern can't open it. Open it with a mail program that has your certificate, such as Apple Mail or Outlook.")
+          : t("This message is encrypted and Postern can't open it. Open it with a program that has your PGP key, such as Thunderbird.")}
+      </div>
+    </div>
+  );
+}
+
+/** The conversation's subject: at most three lines; a longer one opens with a click. */
+function ThreadSubject({ subject }: { subject: string }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  const [openFor, setOpenFor] = useState<string | null>(null);
+  const [cut, setCut] = useState(false);
+  const open = openFor === subject;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || open) return;
+    const measure = () => setCut(el.scrollHeight > el.clientHeight + 2);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(measure);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [subject, open]);
+  const can = cut || open;
+  const toggle = () => setOpenFor(open ? null : subject);
+  return (
+    <h1
+      ref={ref}
+      className={cx("thread-subject display", !open && "is-clamped", can && "can-open")}
+      dir="auto"
+      title={cut && !open ? subject : undefined}
+      tabIndex={can ? 0 : undefined}
+      aria-expanded={can ? open : undefined}
+      onClick={can ? toggle : undefined}
+      onKeyDown={
+        can
+          ? (e) => {
+              if (e.key !== "Enter" && e.key !== " ") return;
+              e.preventDefault();
+              e.stopPropagation();
+              toggle();
+            }
+          : undefined
+      }
+    >
+      {subject}
+    </h1>
   );
 }
 
@@ -996,6 +1041,8 @@ function ThreadView({ threadId }: { threadId: ID }) {
   const [expanded, setExpanded] = useState<Set<ID> | null>(null);
   const [showAll, setShowAll] = useState(false);
   const markedRef = useRef(false);
+  const headMode = useReadingHead();
+  const [stickRef, stickHeight] = useStickyHeight();
   const windows = compose.useStore((s) => s.windows);
   const inlineComposers = windows.filter((w) => w.threadId === threadId && !w.full);
   const listIds = ui.useStore((s) => s.listIds);
@@ -1187,10 +1234,10 @@ function ThreadView({ threadId }: { threadId: ID }) {
   return (
     <section className="reading-pane" aria-label={thread?.subject || t("Conversation")}>
       {thread && <ThreadToolbar thread={thread} />}
-      <div className="reading-scroll" tabIndex={-1} data-focus-home>
+      <div className="reading-scroll" tabIndex={-1} data-focus-home data-head={headMode} style={{ "--stick-head": headMode === "scroll" ? "0px" : `${stickHeight}px` } as React.CSSProperties}>
         <div className="reading-inner">
-          <header className="thread-head">
-            <h1 className="thread-subject display" dir="auto">{thread ? thread.subject || t("(no subject)") : list[0]?.subject || " "}</h1>
+          <header ref={stickRef} className="thread-head">
+            <ThreadSubject subject={thread ? thread.subject || t("(no subject)") : list[0]?.subject || " "} />
             <div className="thread-chips">
               {thread?.mailboxIds.map((id) => {
                 const mb = mailboxes.get(id);
@@ -1234,8 +1281,14 @@ function ThreadView({ threadId }: { threadId: ID }) {
               )}
               {unsub && thread?.risk !== "dangerous" && <UnsubscribeButton threadId={threadId} sender={thread?.lastFrom} inInbox={!!thread?.inInbox} />}
             </div>
-            {aiAvailable && <AiSummary threadId={threadId} />}
+            {aiAvailable && headMode === "scroll" && <AiSummary threadId={threadId} />}
           </header>
+          {/* A summary can be long: it scrolls away, whatever stays above it. */}
+          {aiAvailable && headMode !== "scroll" && (
+            <div className="thread-after">
+              <AiSummary threadId={threadId} />
+            </div>
+          )}
 
           {thread?.screened && <ScreenerBanner thread={thread} />}
 
@@ -1306,6 +1359,21 @@ function ThreadView({ threadId }: { threadId: ID }) {
       </div>
     </section>
   );
+}
+
+/** The conversation's head, measured: a message's own header stays right under it. */
+function useStickyHeight(): [(el: HTMLElement | null) => void, number] {
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  const [height, setHeight] = useState(0);
+  useLayoutEffect(() => {
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const measure = () => setHeight(el.offsetHeight);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [el]);
+  return [setEl, height];
 }
 
 /**

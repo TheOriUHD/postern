@@ -144,8 +144,8 @@ extension MailModel {
         case "inbox": { [weak self] in self?.moveToInbox($0) }
         case "archive": { [weak self] in self?.archive($0) }
         case "trash": { [weak self] in self?.trash($0) }
-        case "spam": { [weak self] ids in self?.act([.spam(threadIds: Array(ids), spam: true)], note: String(localized: "Moved to Spam")) }
-        case "starred": { [weak self] ids in self?.act([.flag(threadIds: Array(ids), flagged: true)], note: String(localized: "Starred")) }
+        case "spam": { [weak self] ids in self?.markSpam(ids) }
+        case "starred": { [weak self] ids in self?.star(ids) }
         case "snoozed": { [weak self] in self?.picker = .snooze($0) }
         default: nil
         }

@@ -25,19 +25,23 @@ public enum MessageExport {
         public var date: Date?
         /// The body as `EmailDocument.content(for:)` gives it.
         public var html: String
+        /// The names of its files, listed on paper.
+        public var attachments: [String]
 
-        public init(subject: String, from: Address, to: [Address], cc: [Address], date: Date?, html: String) {
+        public init(subject: String, from: Address, to: [Address], cc: [Address], date: Date?, html: String, attachments: [String] = []) {
             self.subject = subject
             self.from = from
             self.to = to
             self.cc = cc
             self.date = date
             self.html = html
+            self.attachments = attachments
         }
 
         public init(message: Message, body: MessageBody, plainText: Bool = false) {
             self.init(subject: message.subject, from: message.from, to: message.to, cc: message.cc, date: message.date,
-                      html: EmailDocument.content(for: body, plainText: plainText).html)
+                      html: EmailDocument.content(for: body, plainText: plainText).html,
+                      attachments: message.visibleAttachments.map(\.filename))
         }
     }
 
@@ -59,6 +63,7 @@ public enum MessageExport {
             if !p.cc.isEmpty { rows.append((String(localized: "Cc:"), people(p.cc))) }
             if let d = p.date { rows.append((String(localized: "Date:"), esc(d.formatted(date)))) }
             rows.append((String(localized: "Subject:"), esc(p.subject)))
+            if !p.attachments.isEmpty { rows.append((String(localized: "Attachments:"), p.attachments.map(esc).joined(separator: ", "))) }
             let head = rows.map { "<tr><th>\(esc($0.0))</th><td>\($0.1)</td></tr>" }.joined()
             let content = imageOrigin.map { EmailDocument.absolutizeAPIURLs(p.html, origin: $0) } ?? p.html
             body += "<section class=\"mc-print\(i > 0 ? " mc-print-next" : "")\"><table class=\"mc-print-head\">\(head)</table><div class=\"mc-print-body\">\(EmailDocument.tidyBlockedImages(content))</div></section>"

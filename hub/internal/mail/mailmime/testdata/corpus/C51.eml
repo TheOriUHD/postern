@@ -1,0 +1,24 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C51 pgp mime encrypted
+Date: Tue, 22 Dec 2026 09:23:00 +0100
+Message-ID: <c51@corpus.example>
+MIME-Version: 1.0
+Content-Type: multipart/encrypted; boundary="=_encrypted_17974176"; protocol="application/pgp-encrypted"
+
+--=_encrypted_17974176
+Content-Type: application/pgp-encrypted
+
+Version: 1
+
+--=_encrypted_17974176
+Content-Type: application/octet-stream; name="encrypted.asc"
+Content-Disposition: inline; filename="encrypted.asc"
+
+-----BEGIN PGP MESSAGE-----
+
+hQEMA5nothingreal
+=abcd
+-----END PGP MESSAGE-----
+
+--=_encrypted_17974176--

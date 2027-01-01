@@ -18,7 +18,11 @@ struct IdentitiesPane: View {
     var body: some View {
         Form {
             Section {
-                SettingsExplainer("The addresses you send from, each with its own name and signature. A reply starts from the address the message was sent to.")
+                if store.hub?.has(MailCapability.signatureLibrary) == true {
+                    SettingsExplainer("The addresses you send from, each with its own name. A reply starts from the address the message was sent to.")
+                } else {
+                    SettingsExplainer("The addresses you send from, each with its own name and signature. A reply starts from the address the message was sent to.")
+                }
                 SettingsFieldError(message: action.error)
             }
             switch identities {
@@ -73,7 +77,9 @@ struct IdentitiesPane: View {
                 }
             }
         } message: { _ in
-            Text("You can no longer send from this address, and its signature is deleted. Mail you already sent stays.")
+            Text(store.hub?.has(MailCapability.signatureLibrary) == true
+                 ? String(localized: "You can no longer send from this address. Your signatures stay, and so does mail you already sent.")
+                 : String(localized: "You can no longer send from this address, and its signature is deleted. Mail you already sent stays."))
         }
     }
 
@@ -145,7 +151,11 @@ private struct IdentityEditor: View {
                 .fixedSize()
                 .help("Send as: the mail shows only this address. On behalf of: it shows that you sent it for this address.")
             }
-            SignaturesEditor(identity: identity, onChange: onChange)
+            if store.hub?.has(MailCapability.signatureLibrary) == true {
+                AddressSignaturePickers(identity: identity, onChange: onChange)
+            } else {
+                SignaturesEditor(identity: identity, onChange: onChange)
+            }
         }
         .padding(.vertical, 6)
     }

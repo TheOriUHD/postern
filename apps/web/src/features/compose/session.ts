@@ -92,7 +92,10 @@ export interface EditorPort {
   appendHTML?(html: string): void;
 }
 
-export type SessionNotice = { kind: "uploadFailed"; name: string; message: string };
+export type SessionNotice =
+  | { kind: "uploadFailed"; name: string; message: string }
+  /** The Hub already has this message in its outbox, exactly as it is here: the window is done. */
+  | { kind: "alreadySent"; item: OutboxItem };
 
 export interface SessionDeps {
   mc: MailClient;
@@ -128,6 +131,16 @@ function matchesInput(d: Draft, input: DraftInput): boolean {
 }
 
 const noop = () => undefined;
+
+function outboxItemOf(e: ApiError): OutboxItem | null {
+  return (e.details as { item?: OutboxItem } | undefined)?.item ?? null;
+}
+
+function earlierVersionMessage(item: OutboxItem): string {
+  if (item.status === "sent") return t("An earlier version of this message has already been sent. Your latest changes are not in it.");
+  if (item.status === "scheduled" && !item.isUndoWindow) return t("An earlier version of this message is scheduled to be sent. Your latest changes are not in it.");
+  return t("An earlier version of this message is already being sent. Your latest changes are not in it.");
+}
 
 function byteLength(text: string): number {
   return typeof TextEncoder === "undefined" ? text.length * 3 : new TextEncoder().encode(text).length;
@@ -175,6 +188,12 @@ export class ComposeSession {
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private retryN = 0;
   private inflight: Promise<ID> | null = null;
+  /** The text a send handed over and no later save has shown to be still a draft. */
+  private handed: string | null = null;
+  /** The outbox already had this message: nothing is left to save or send. */
+  sentElsewhere: OutboxItem | null = null;
+  /** An earlier version went out; this window's text is a new message now. Why, in words. */
+  earlierSent: string | null = null;
   private prefillRun: Promise<void> | null = null;
   private smartFor = "";
   private uploadFailures = 0;
@@ -301,6 +320,8 @@ export class ComposeSession {
   /** Did the user put anything into this message that is worth keeping as a draft? */
   hasUserContent(): boolean {
     const f = this.v.fields;
+    // A file on its way is content too.
+    if (this.v.uploads.length) return true;
     if (bodyHasContent(this._body)) return true;
     const has = (k: string) => this.touched.has(k);
     if (has("attachments") && f.attachments.length) return true;
@@ -487,6 +508,7 @@ export class ComposeSession {
     this.pristine = false;
     this.base = copy.base;
     this.copyAt = copy.at;
+    this.handed = copy.handed ?? null;
     if (copy.plainText) this.setPlainQuietly(copy.body);
     else this.setBodyQuietly(copy.body);
     const refetchQuote = !!copy.quoteDropped && !!this.seed.prefill;
@@ -1127,8 +1149,11 @@ export class ComposeSession {
             // Not another device: an earlier save of ours, whose answer was lost on the way back.
             d = await drafts.update(this.v.draftId, { ...input, baseUpdatedAt: theirs.updatedAt }, write);
           } else if (ApiError.is(e, "not_found")) {
-            // Deleted or sent from somewhere else while this window was open. The text typed here
-            // is kept as a new draft rather than dropped.
+            // Sent or deleted from somewhere else while this window was open. An older Hub answers
+            // the same for a message in its outbox: ask it before making a second draft.
+            const queued = await this.outboxItemFor(this.v.draftId);
+            if (queued) throw new ApiError(409, "already_sending", "", { item: queued });
+            // Deleted: the text typed here is kept as a new draft rather than dropped.
             this.local.remove(this._id);
             this._id = newId("draft");
             this.base = undefined;
@@ -1137,24 +1162,11 @@ export class ComposeSession {
           } else throw e;
         }
       } else d = await this.createDraft(input, write);
-      this.copyAt = null;
-      this.maybeDelivered = null;
-      this.writes++;
-      this.base = d.updatedAt;
-      this.lastServer = d;
-      this.lastSavedPayload = payload;
-      this.retryN = 0;
-      const idChanged = this.v.draftId !== d.id;
-      this._id = d.id;
-      // A discarded message must not come back into the Drafts list because a save that was
-      // already on its way finished afterwards.
-      if (this.v.phase !== "discarded") this.mc.store.upsert("draft", d);
-      this.patch({ draftId: d.id, conflict: null, saveError: null, sendError: null });
-      if (idChanged) this.deps.onDraftId?.(this.key, d.id);
-      this.confirmSaved(rev);
-      return d.id;
+      return this.stored(d, payload, rev);
     } catch (e) {
       if (this.disposed) throw e;
+      const item = ApiError.is(e, "already_sending") ? outboxItemOf(e) : null;
+      if (item) return this.alreadySending(item, input, payload, rev, write);
       const conflict = ApiError.is(e, "conflict") ? ((e.details as { draft?: Draft } | undefined)?.draft ?? null) : null;
       if (e instanceof ApiError && (e.isNetwork || e.code === "timeout")) this.maybeDelivered = input;
       this.patch({ save: "error", saveError: conflict ? null : errorText(e), conflict: conflict ?? this.v.conflict });
@@ -1163,6 +1175,80 @@ export class ComposeSession {
       if (!conflict && e instanceof ApiError && e.isTransient && this.v.phase === "editing") this.scheduleRetry();
       throw e;
     }
+  }
+
+  /** The Hub stored this text: it is a draft there. */
+  private stored(d: Draft, payload: string, rev: number): ID {
+    // Saved after a send that failed, with nothing new in it: "Not sent" stays on screen.
+    const unchanged = payload === this.handed;
+    this.handed = null;
+    this.copyAt = null;
+    this.maybeDelivered = null;
+    this.writes++;
+    this.base = d.updatedAt;
+    this.lastServer = d;
+    this.lastSavedPayload = payload;
+    this.retryN = 0;
+    const idChanged = this.v.draftId !== d.id;
+    this._id = d.id;
+    // A discarded message must not come back into the Drafts list because a save that was
+    // already on its way finished afterwards.
+    if (this.v.phase !== "discarded") this.mc.store.upsert("draft", d);
+    this.patch({ draftId: d.id, conflict: null, saveError: null, sendError: unchanged ? this.v.sendError : null });
+    if (idChanged) this.deps.onDraftId?.(this.key, d.id);
+    this.confirmSaved(rev);
+    return d.id;
+  }
+
+  /** This draft's place in the outbox, if it has one. Throws when the Hub can't be asked. */
+  private async outboxItemFor(draftId: ID): Promise<OutboxItem | null> {
+    const { items } = await this.mc.api.outbox.list();
+    return items.find((i) => i.draftId === draftId && i.status !== "canceled") ?? null;
+  }
+
+  /**
+   * A save met the message in the outbox. Text as it was handed over: the window is done.
+   * Changed since: it stays, as a new message, and says that the earlier one is on its way.
+   */
+  private async alreadySending(item: OutboxItem, input: DraftInput, payload: string, rev: number, write: { keepalive: boolean } | undefined): Promise<ID> {
+    if (item.status === "failed") {
+      // It did not go out: back to the drafts, with what is here.
+      const back = await this.mc.api.outbox.cancel(item.id);
+      const d = await this.mc.api.drafts.update(item.draftId, { ...input, baseUpdatedAt: back?.updatedAt }, write);
+      const id = this.stored(d, payload, rev);
+      // It may be out: only the person's own next Send sends it again.
+      const ask = item.maybeSent ? t("It may already have been delivered. Send it again?") : null;
+      if (ask && this.v.phase === "sending") throw new Error(ask);
+      this.patch({ sendError: ask ?? item.error ?? null });
+      return id;
+    }
+    this.mc.store.upsert("outbox", item);
+    if (payload === (this.handed ?? this.lastSavedPayload)) {
+      // While sending, `send` takes it from here.
+      if (this.v.phase === "sending") return item.draftId;
+      this.sentElsewhere = item;
+      this.clearTimers();
+      this.savedRev = this.rev;
+      this.local.remove(this._id);
+      this.mc.store.remove("draft", item.draftId);
+      this.patch({ save: "saved", saveError: null, sendError: null });
+      if (this.v.phase === "editing") this.deps.notify?.({ kind: "alreadySent", item });
+      return item.draftId;
+    }
+    const message = earlierVersionMessage(item);
+    this.local.remove(this._id);
+    this.mc.store.remove("draft", item.draftId);
+    this._id = newId("draft");
+    this.base = undefined;
+    this.lastSavedPayload = "";
+    this.handed = null;
+    this.earlierSent = message;
+    this.patch({ draftId: undefined });
+    const id = this.stored(await this.createDraft(input, write), payload, rev);
+    // Never sent on in the same breath: a second message only goes when the person says so.
+    if (this.v.phase === "sending") throw new Error(message);
+    this.patch({ sendError: message });
+    return id;
   }
 
   private async createDraft(input: DraftInput, write: { keepalive: boolean } | undefined): Promise<Draft> {
@@ -1278,6 +1364,7 @@ export class ComposeSession {
   private copy(): LocalDraftCopy {
     return {
       v: 1,
+      ...(this.handed !== null ? { handed: this.handed } : {}),
       id: this._id,
       userId: this.owner,
       at: 0,
@@ -1382,10 +1469,8 @@ export class ComposeSession {
       if (!this.disposed) {
         const conflict = ApiError.is(e, "conflict") && !!this.v.conflict;
         this.patch({ phase: "editing", sendError: conflict ? null : errorText(e) });
-        if (this.isDirty()) {
-          this.persistLocalNow();
-          if (this.v.save === "error" && !this.v.conflict) this.scheduleRetry();
-        }
+        if (this.isDirty()) this.persistLocalNow();
+        if (this.v.save === "error" && !this.v.conflict) this.scheduleRetry();
       }
       throw e;
     }
@@ -1407,6 +1492,7 @@ export class ComposeSession {
     const input = this.buildInput();
     const payload = JSON.stringify(input);
     this.patch({ save: "saving" });
+    this.handed ??= payload;
     try {
       const item = await this.mc.api.drafts.send(id, { ...req, draft: { ...input, baseUpdatedAt: this.v.conflict ? undefined : this.base } });
       this.lastSavedPayload = payload;
@@ -1416,7 +1502,7 @@ export class ComposeSession {
       return item;
     } catch (e) {
       try {
-        return await this.alreadyQueued(id, e);
+        return await this.alreadyQueued(id, e, payload);
       } catch {
         /* not in the outbox */
       }
@@ -1425,6 +1511,8 @@ export class ComposeSession {
       this.maybeDelivered = input;
       if (e instanceof ApiError && (e.isNetwork || e.code === "timeout" || e.code === "aborted")) {
         // No answer: asking again now would only wait again. The text stays here and in the browser.
+        // The retry must really ask the Hub, also when nothing changed since the last save.
+        this.lastSavedPayload = "";
         this.patch({ save: "error", saveError: errorText(e) });
         this.persistLocalNow();
         throw e;
@@ -1436,11 +1524,13 @@ export class ComposeSession {
   /** Store the final text, then send exactly that version (`baseUpdatedAt`: never a newer one saved elsewhere meanwhile). */
   private async saveThenSend(req: SendRequest): Promise<OutboxItem> {
     const id = await this.save({ force: !!this.v.conflict, must: true });
+    const payload = this.lastSavedPayload;
+    this.handed ??= payload;
     try {
       return await this.mc.api.drafts.send(id, { ...req, baseUpdatedAt: this.base });
     } catch (e) {
       try {
-        return await this.alreadyQueued(id, e);
+        return await this.alreadyQueued(id, e, payload);
       } catch {
         // Saved on another device between our save and the send: nothing was sent; offer the choice.
         const theirs = conflictDraft(e);
@@ -1451,8 +1541,10 @@ export class ComposeSession {
   }
 
   /** The send answer was lost but the message is in the outbox: that is a success, not a retry. */
-  private async alreadyQueued(draftId: ID, cause: unknown): Promise<OutboxItem> {
-    const unsure = cause instanceof ApiError && (cause.isNetwork || cause.code === "timeout" || cause.code === "not_found" || cause.code === "conflict");
+  private async alreadyQueued(draftId: ID, cause: unknown, payload: string): Promise<OutboxItem> {
+    const unsure = cause instanceof ApiError && (cause.isNetwork || cause.code === "timeout" || cause.code === "not_found" || cause.code === "conflict" || cause.code === "already_sending");
+    // What is in the outbox is an earlier text than this one: saving says so (see `alreadySending`).
+    if (this.handed !== null && this.handed !== payload) throw cause;
     if (!unsure) throw cause;
     try {
       const { items } = await this.mc.api.outbox.list();

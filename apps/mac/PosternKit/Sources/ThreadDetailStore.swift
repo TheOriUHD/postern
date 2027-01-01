@@ -72,9 +72,12 @@ public final class ThreadDetailStore {
                 expanded = opened
                 if let focus = focusMessageId, d.messages.contains(where: { $0.id == focus }) { expanded.insert(focus) }
             } else { expanded.formUnion(opened) }
-            for id in expanded {
-                try Task.checkCancellation()
-                await loadBody(id)
+            try Task.checkCancellation()
+            // All at once: one body that takes long doesn't keep the others empty.
+            await withTaskGroup(of: Void.self) { group in
+                for id in expanded {
+                    group.addTask { await self.loadBody(id) }
+                }
             }
         } catch is CancellationError {
         } catch {

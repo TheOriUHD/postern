@@ -1,4 +1,4 @@
-import { Archive, ArrowLeft, ArrowUpDown, Bell, BadgeCheck, BookOpen, FileDown, Palmtree, Columns3, FileText, History, Inbox, Send, Keyboard, Layers, MailMinus, MonitorSmartphone, Palette, Shield, Sparkles, Tag, User, UserCheck, UserCog, Wand2, Workflow } from "lucide-react";
+import { Archive, ArrowLeft, ArrowUpDown, Bell, BadgeCheck, BookOpen, FileDown, Palmtree, Columns3, FileText, History, Inbox, Send, Signature, Keyboard, Layers, MailMinus, MonitorSmartphone, Palette, Shield, Sparkles, Tag, User, UserCheck, UserCog, Wand2, Workflow } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link, Navigate, NavLink, useParams } from "react-router";
 import { openExternal } from "../../app/client";
@@ -15,7 +15,8 @@ import { CertificateSettings } from "./Certificates";
 import { AiSettings, AppearanceSettings, NotificationSettings, ReadingSettings, ShortcutSettings } from "./General";
 import { IdentitySettings, MailboxSettings, RuleSettings, SpaceSettings, SplitSettings, TagSettings, TemplateSettings } from "./Mail";
 import { ImportExportSettings } from "./ImportExport";
-import { SETTINGS_SECTIONS } from "./sections";
+import { settingsSections } from "./sections";
+import { SignatureSettings } from "./Signatures";
 import { CapturedSettings, QueueSettings, RuleActivitySettings } from "./RulePages";
 import { OutOfOfficeSettings } from "./OutOfOffice";
 import { RuleImportSettings } from "./RuleImport";
@@ -30,6 +31,7 @@ const VIEW: Record<string, { icon: ReactNode; el: ReactNode }> = {
   devices: { icon: <MonitorSmartphone />, el: <DeviceSettings /> },
   mailboxes: { icon: <Inbox />, el: <MailboxSettings /> },
   identities: { icon: <BookOpen />, el: <IdentitySettings /> },
+  signatures: { icon: <Signature />, el: <SignatureSettings /> },
   certificates: { icon: <BadgeCheck />, el: <CertificateSettings /> },
   spaces: { icon: <Layers />, el: <SpaceSettings /> },
   tags: { icon: <Tag />, el: <TagSettings /> },
@@ -79,11 +81,14 @@ export function SettingsLayout() {
     main.current?.scrollTo(0, 0);
   }, [section]);
   const queueAttention = useQueueAttention();
-  const visible = SETTINGS_SECTIONS.filter((s) => !s.admin || user?.role === "admin");
+  const hub = useSingleton("hub");
+  const visible = settingsSections(hub?.capabilities).filter((s) => !s.admin || user?.role === "admin");
   if (!section) return <Navigate to={window.matchMedia("(max-width: 760px)").matches ? "/settings/menu" : "/settings/account"} replace />;
   const current = visible.find((s) => s.id === section);
   const groups = [...new Set(visible.map((s) => s.group))];
   const menuOnly = section === "menu";
+  // Reloaded or opened by a link: until the Hub has said what it can do, a section it may have waits.
+  const waiting = !hub && settingsSections(undefined, true).some((s) => s.id === section);
   return (
     <div className={cx("settings", menuOnly && "is-menu")}>
       <nav className="set-nav" aria-label={t("Settings")}>
@@ -115,7 +120,7 @@ export function SettingsLayout() {
         <Link to="/settings/menu" className="set-mobile-back">
           <ArrowLeft /> {t("Settings")}
         </Link>
-        {current ? <ErrorBoundary resetKey={section}>{VIEW[current.id]?.el}</ErrorBoundary> : menuOnly ? null : <Navigate to="/settings/account" replace />}
+        {current ? <ErrorBoundary resetKey={section}>{VIEW[current.id]?.el}</ErrorBoundary> : menuOnly || waiting ? null : <Navigate to="/settings/account" replace />}
       </main>
     </div>
   );

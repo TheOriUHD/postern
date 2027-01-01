@@ -19,13 +19,18 @@ final class SignatureEditorModel {
     private(set) var uploading = false
     var error: String?
     var drawing = false
+    /// The first drawing goes above the text ("Handwritten": name below).
+    @ObservationIgnored var drawingGoesFirst = false
+    /// White paper in every appearance (signatures; templates follow the window).
+    let paper: Bool
 
-    init(html: String, api: APIClient, placeholder: String, pictures: Bool = true) {
+    init(html: String, api: APIClient, placeholder: String, pictures: Bool = true, paper: Bool = false) {
+        self.paper = paper
         self.html = html
         self.api = api
         self.pictures = pictures
         controller = SignatureEditorController(html: html, placeholder: placeholder, pictures: pictures,
-                                               fontSize: NSFont.systemFontSize, loadPicture: { id in try await api.uploadData(id) })
+                                               fontSize: NSFont.systemFontSize, paper: paper, loadPicture: { id in try await api.uploadData(id) })
         controller.onChange = { [weak self] html in
             self?.html = html
             self?.edited = true
@@ -91,7 +96,9 @@ final class SignatureEditorModel {
             defer { uploading = false }
             do {
                 let up = try await api.upload(data: bytes, filename: name, contentType: type, signature: kind)
-                controller.insertPicture(SignatureHTML.pictureTag(up, alt: SignatureHTML.altText(kind: kind, filename: filename)))
+                let tag = SignatureHTML.pictureTag(up, alt: SignatureHTML.altText(kind: kind, filename: filename))
+                if drawingGoesFirst { controller.insertPictureAtStart(tag) } else { controller.insertPicture(tag) }
+                drawingGoesFirst = false
             } catch {
                 self.error = SettingsErrorText.describe(error, fallback: String(localized: "The picture wasn't added. Try again."))
             }
@@ -153,7 +160,7 @@ struct SignatureEditorView: View {
             WebEditorHost(webView: model.controller.webView)
                 .frame(minHeight: minHeight)
         }
-        .background(Color(nsColor: .textBackgroundColor))
+        .background(model.paper ? AnyShapeStyle(.background) : AnyShapeStyle(Color(nsColor: .textBackgroundColor)))
         .clipShape(RoundedRectangle(cornerRadius: 6))
         .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
         .sheet(isPresented: Binding(get: { model.drawing }, set: { model.drawing = $0 })) {

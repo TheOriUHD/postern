@@ -118,6 +118,9 @@ if [ -n "$DRIFT" ]; then
   echo "$DRIFT" >&2
 fi
 
+# asyncpreemptoff: the Go runtime interrupts its threads with SIGURG otherwise, and on iOS 27 and
+# macOS 27 a signal on the main thread can hang the app for good (hub/engine/engine.go, init).
+APPLE_LDFLAGS="-s -w -X runtime.godebugDefault=asyncpreemptoff=1"
 TAGS_FLAG=()
 if [ -n "${ENGINE_TAGS:-}" ]; then TAGS_FLAG=(-tags "$ENGINE_TAGS"); fi
 
@@ -127,7 +130,7 @@ build_ios() {
   rm -rf "$out"
   (
     cd "$BIND_DIR"
-    gomobile bind -target=ios,iossimulator -iosversion="$IOS_MIN" -trimpath -ldflags="-s -w" \
+    gomobile bind -target=ios,iossimulator -iosversion="$IOS_MIN" -trimpath -ldflags="$APPLE_LDFLAGS" \
       ${TAGS_FLAG[@]+"${TAGS_FLAG[@]}"} -o "$out" "$PKG"
   )
   du -sh "$out"
@@ -140,7 +143,7 @@ build_macos() {
   rm -rf "$out"
   (
     cd "$BIND_DIR"
-    MACOSX_DEPLOYMENT_TARGET="$MACOS_MIN" gomobile bind -target=macos -trimpath -ldflags="-s -w" \
+    MACOSX_DEPLOYMENT_TARGET="$MACOS_MIN" gomobile bind -target=macos -trimpath -ldflags="$APPLE_LDFLAGS" \
       ${TAGS_FLAG[@]+"${TAGS_FLAG[@]}"} -o "$out" "$PKG"
   )
   du -sh "$out"

@@ -98,6 +98,8 @@ public sealed partial class MailPage
                 break;
         }
         ApplyColumnsPane();
+        PlaceDivider();
+        SizePanes();
         UpdatePaneVisibility();
         UpdateListChrome();
         LayoutOwn();
@@ -192,7 +194,7 @@ public sealed partial class MailPage
             m.Cc.Count > 0 ? string.Join(", ", m.Cc.Select(F)) : null,
             Ui.LongDate(m.Date),
             bodies[i],
-            m.Attachments.Where(a => !a.Inline).Select(a => a.Filename).ToList())).ToList();
+            m.Attachments.Where(a => !a.Inline && !(m.Invite is not null && IsCalendar(a))).Select(a => a.Filename).ToList())).ToList();
         await InitBodyAsync();
         if (!_bodyReady) return;
         var dark = ActualTheme == ElementTheme.Dark;

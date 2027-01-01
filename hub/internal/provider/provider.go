@@ -11,14 +11,19 @@
 package provider
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
+	"net/mail"
 	"net/textproto"
+	"strings"
 	"time"
 
+	"golang.org/x/net/idna"
 	"golang.org/x/oauth2"
 
 	"postern/hub/internal/core"
@@ -368,6 +373,9 @@ type Operation struct {
 	TargetFolderRemoteID string
 	SourceFolderRemoteID string
 	Keyword              string
+	// Retry: this operation was begun before and its outcome is unknown. An
+	// adapter whose move is a copy and a delete looks in the target first.
+	Retry bool
 }
 
 // OperationResult reports identity changes caused by an operation.
@@ -395,6 +403,9 @@ type OutgoingMessage struct {
 // SendResult describes the sent copy if known.
 type SendResult struct {
 	Ref *MessageRef
+	// CopyErr: the message went out, but its copy for the Sent folder could
+	// not be stored (only adapters that file it themselves).
+	CopyErr error
 }
 
 // Adapter is one connected remote account.
@@ -600,6 +611,101 @@ func NotSent(err error) error {
 func IsNotSent(err error) bool {
 	var n *NotSentError
 	return errors.As(err, &n)
+}
+
+// SendInDoubt reports whether a failed Send may still have delivered the
+// message: anything but a failure known to have happened before the message
+// was handed over (connection refused, authentication, a refusal by the
+// provider). Such a send is only repeated once the Sent folder shows that it
+// did not go out.
+func SendInDoubt(err error) bool {
+	switch {
+	case err == nil:
+		return false
+	case errors.Is(err, ErrMaybeSent):
+		return true
+	case IsNotSent(err), IsAuthError(err), IsPermanent(err), errors.Is(err, ErrNotSupported):
+		return false
+	}
+	var rl *RateLimitError
+	if errors.As(err, &rl) {
+		return false
+	}
+	var op *net.OpError
+	if errors.As(err, &op) && op.Op == "dial" {
+		return false
+	}
+	var dns *net.DNSError
+	return !errors.As(err, &dns)
+}
+
+// RecipientError marks a send refused because of one recipient. Nothing went
+// out, to nobody.
+type RecipientError struct {
+	Address string
+	Err     error
+}
+
+func (e *RecipientError) Error() string {
+	return "recipient " + e.Address + " refused: " + e.Err.Error()
+}
+func (e *RecipientError) Unwrap() error { return e.Err }
+
+// ASCIIAddress writes the domain of an address the way every mail server
+// understands it ("info@müller.example" → "info@xn--mller-kva.example").
+// Other addresses, and domains that cannot be converted, stay as they are.
+func ASCIIAddress(addr string) string {
+	at := strings.LastIndexByte(addr, '@')
+	if at < 0 {
+		return addr
+	}
+	domain := addr[at+1:]
+	for i := 0; i < len(domain); i++ {
+		if domain[i] >= 0x80 {
+			if a, err := idna.Lookup.ToASCII(domain); err == nil && a != "" {
+				return addr[:at+1] + a
+			}
+			break
+		}
+	}
+	return addr
+}
+
+// WithBcc returns raw with a Bcc header naming the envelope recipients that
+// its To and Cc do not: for the sender's own copy, never for what is sent.
+func WithBcc(raw []byte, recipients []string) []byte {
+	msg, err := mail.ReadMessage(bytes.NewReader(raw))
+	if err != nil {
+		return raw
+	}
+	have := map[string]bool{}
+	for _, k := range []string{"To", "Cc", "Bcc"} {
+		if msg.Header.Get(k) == "" {
+			continue
+		}
+		list, err := msg.Header.AddressList(k)
+		if err != nil {
+			if k == "To" && strings.HasSuffix(strings.TrimSpace(msg.Header.Get(k)), ":;") {
+				continue // undisclosed-recipients
+			}
+			return raw // can't tell who is listed: better none than a wrong one
+		}
+		for _, a := range list {
+			have[strings.ToLower(ASCIIAddress(a.Address))] = true
+		}
+	}
+	var bcc []string
+	for _, r := range recipients {
+		r = strings.Trim(strings.TrimSpace(r), "<>")
+		if k := strings.ToLower(ASCIIAddress(r)); r != "" && !have[k] {
+			have[k] = true
+			bcc = append(bcc, (&mail.Address{Address: r}).String())
+		}
+	}
+	if len(bcc) == 0 {
+		return raw
+	}
+	return append([]byte("Bcc: "+strings.Join(bcc, ",\r\n ")+"\r\n"), raw...)
 }
 
 // OmittedPart is a part whose body FetchText left out.

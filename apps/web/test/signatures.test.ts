@@ -2,7 +2,7 @@ import { signatureFor, type Identity } from "@postern/protocol";
 import { describe, expect, it } from "vitest";
 import { joinDraftHtml, splitDraftHtml } from "../src/features/compose/draftHtml";
 import { autoSignature } from "../src/features/compose/session";
-import { identitySignatures, newSignatureId, signaturePatch, signatureSettings } from "../src/features/compose/signatures";
+import { assignmentPatch, freeSignatureName, identitySignatures, newSignatureId, signatureChoices, signaturePatch, signatureSettings, usedBy } from "../src/features/compose/signatures";
 
 const QUOTE = '<div class="mc-quote">\n<div class="mc-attribution">On Mon, Bob wrote:</div>\n<blockquote type="cite">Hello<div class="mc-signature" data-mc-signature="x">Bob\'s own</div></blockquote>\n</div>';
 
@@ -82,5 +82,31 @@ describe("signature settings", () => {
 
   it("makes ids the Hub takes", () => {
     for (let i = 0; i < 20; i++) expect(newSignatureId()).toMatch(/^[a-z0-9_]{1,40}$/);
+  });
+});
+
+describe("the signature library", () => {
+  const lib = [
+    { id: "a", name: "Signature", html: "<p>A</p>", sortOrder: 0, updatedAt: "" },
+    { id: "b", name: "Company", html: "<p>B</p>", sortOrder: 1, updatedAt: "" },
+  ];
+  const me = ident({ signatureNewId: "b", signatureReplyId: "" });
+
+  it("lists the whole library for the composer, the assigned one first", () => {
+    expect(signatureChoices(lib, me, "new").map((s) => s.id)).toEqual(["b", "a"]);
+    expect(signatureChoices(lib, me, "reply").map((s) => s.id)).toEqual(["a", "b"]);
+  });
+
+  it("says who uses one and changes only what differs", () => {
+    expect(usedBy([me], "b")).toEqual([{ identity: me, new: true, reply: false }]);
+    expect(assignmentPatch(me, "b", { new: true, reply: false })).toBeNull();
+    expect(assignmentPatch(me, "b", { new: false, reply: true })).toEqual({ signatureNewId: "", signatureReplyId: "b" });
+    // Unticking "new" on an address that uses another one leaves that one.
+    expect(assignmentPatch(me, "a", { new: false, reply: false })).toBeNull();
+  });
+
+  it("finds a free name", () => {
+    expect(freeSignatureName(lib, "Signature")).toBe("Signature 2");
+    expect(freeSignatureName(lib, "Handwritten")).toBe("Handwritten");
   });
 });

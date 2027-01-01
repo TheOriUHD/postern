@@ -10,6 +10,8 @@ namespace Postern.App.Views;
 public sealed class ColumnLayout
 {
     public IReadOnlyList<ColumnSlot> Slots { get; set; } = [];
+    /// <summary>Columns without room whose mark stands behind the subject.</summary>
+    public IReadOnlySet<string> Beside { get; set; } = new HashSet<string>();
 }
 
 /// <summary>
@@ -24,6 +26,19 @@ public sealed partial class ColumnsPanel : Panel
     public static string GetColumn(DependencyObject o) => (string)o.GetValue(ColumnProperty);
     public static void SetColumn(DependencyObject o, string value) => o.SetValue(ColumnProperty, value);
 
+    /// <summary>On a mark behind the subject: the column it stands for (<see cref="ColumnLayout.Beside"/>).</summary>
+    public static readonly DependencyProperty BesideProperty =
+        DependencyProperty.RegisterAttached("Beside", typeof(string), typeof(ColumnsPanel), new PropertyMetadata(""));
+
+    public static string GetBeside(DependencyObject o) => (string)o.GetValue(BesideProperty);
+    public static void SetBeside(DependencyObject o, string value) => o.SetValue(BesideProperty, value);
+
+    private List<FrameworkElement>? _marks;
+
+    /// <summary>The holders of the marks; the marks themselves show by what the message has.</summary>
+    private List<FrameworkElement> Marks => _marks ??= Children.OfType<Panel>().SelectMany(p => p.Children.OfType<Panel>())
+        .SelectMany(p => p.Children.OfType<FrameworkElement>()).Where(e => GetBeside(e).Length > 0).ToList();
+
     private ColumnLayout? _layout;
 
     public ColumnLayout? Layout
@@ -32,6 +47,7 @@ public sealed partial class ColumnsPanel : Panel
         set
         {
             _layout = value;
+            foreach (var m in Marks) m.Visibility = value?.Beside.Contains(GetBeside(m)) == true ? Visibility.Visible : Visibility.Collapsed;
             InvalidateMeasure();
             InvalidateArrange();
         }
@@ -147,4 +163,39 @@ public sealed partial class ColumnGrip : Grid
         Background = Ui.Transparent;
         ProtectedCursor = InputSystemCursor.Create(InputSystemCursorShape.SizeWestEast);
     }
+}
+
+/// <summary>The gap between list and message, to drag.</summary>
+public sealed partial class PaneGrip : Grid
+{
+    private readonly Microsoft.UI.Xaml.Shapes.Rectangle _line;
+    private bool _upright = true;
+
+    public PaneGrip()
+    {
+        Background = Ui.Transparent;
+        _line = new() { RadiusX = 1.5, RadiusY = 1.5, Opacity = 0, IsHitTestVisible = false, OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(120) } };
+        Children.Add(_line);
+        Upright = true;
+        ActualThemeChanged += (_, _) => Paint();
+        Loaded += (_, _) => Paint();
+    }
+
+    private void Paint() => _line.Fill = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["ControlStrongFillColorDefaultBrush"];
+
+    /// <summary>Between two panes side by side; otherwise between one above and one below.</summary>
+    public bool Upright
+    {
+        get => _upright;
+        set
+        {
+            _upright = value;
+            (_line.Width, _line.Height) = value ? (3, 40) : (40, 3);
+            _line.HorizontalAlignment = HorizontalAlignment.Center;
+            _line.VerticalAlignment = VerticalAlignment.Center;
+            ProtectedCursor = InputSystemCursor.Create(value ? InputSystemCursorShape.SizeWestEast : InputSystemCursorShape.SizeNorthSouth);
+        }
+    }
+
+    public bool Lit { set => _line.Opacity = value ? 1 : 0; }
 }

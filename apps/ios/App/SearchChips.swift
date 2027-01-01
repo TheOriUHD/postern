@@ -118,7 +118,7 @@ struct SearchChipRow: View {
             if !custom.isEmpty {
                 Section {
                     ForEach(custom) { f in
-                        Button(f.path, systemImage: "folder") { model.applySearch(SearchQuery.setting("in", to: f.path, in: q)) }
+                        Button(f.shownPath, systemImage: "folder") { model.applySearch(SearchQuery.setting("in", to: f.path, in: q)) }
                     }
                 }
             }

@@ -151,8 +151,9 @@ R0lGODlhAQABAAAAACw=
 	if !a.Inline || a.ContentID != "logo@example.com" || a.ContentType != "image/png" || a.Filename != "attachment-1.png" {
 		t.Fatalf("inline part = %+v", a)
 	}
-	if !p.Attachments[1].Inline {
-		t.Fatalf("related image with cid should be inline: %+v", p.Attachments[1])
+	// Nothing shows the second picture: it is a file, not a hidden part.
+	if p.Attachments[1].Inline {
+		t.Fatalf("unreferenced related image must be listed: %+v", p.Attachments[1])
 	}
 	_, data, err := OpenPart(raw, a.Index)
 	if err != nil || !bytes.Equal(data, png) {

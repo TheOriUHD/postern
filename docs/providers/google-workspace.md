@@ -144,7 +144,7 @@ about new mail quickly. If your admin turned IMAP off, sign-in still works and t
 for changes every 10 seconds through the Gmail API instead.
 
 Aliases of your Workspace account (for example `sales@example.com`) can be added under
-**Settings → Identities & signatures**. Gmail must also know them as **Send mail as** addresses,
+**Settings → Identities**. Gmail must also know them as **Send mail as** addresses,
 or it sends with your main address.
 
 ## Personal Gmail and Workspace on one Hub

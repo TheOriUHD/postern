@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { formatAddress, initials, parseAddress, parseAddressList } from "../src/util/address";
-import { formatBytes, formatFutureDate, formatListDate, formatRelative, formatTime } from "../src/util/dates";
+import { formatBytes, formatFutureDate, formatListDate, formatRelative, formatTime, setNumberLocale } from "../src/util/dates";
 import { parseMailto } from "../src/util/mailto";
 import { mentionsAttachment } from "../src/util/compose";
 import { buildQuery, currentToken, replaceCurrentToken, tokenizeQuery } from "../src/util/query";
@@ -103,6 +103,9 @@ describe("date formatting", () => {
     expect(formatBytes(500)).toBe("500 B");
     expect(formatBytes(1536)).toBe("1.5 KB");
     expect(formatBytes(3_120_000)).toBe("3.0 MB");
+    setNumberLocale("de-DE");
+    expect(formatBytes(1_258_291)).toBe("1,2 MB");
+    setNumberLocale(undefined);
   });
 });
 

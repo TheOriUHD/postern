@@ -188,7 +188,7 @@ private struct MoveList: View {
             }
             ForEach(mailboxes) { mailbox in
                 let entries = model.store.folderTree(mailbox: mailbox.id)
-                    .filter { FolderModel.isMoveTarget($0.folder) && (name.isEmpty || $0.folder.path.localizedCaseInsensitiveContains(name)) }
+                    .filter { FolderModel.isMoveTarget($0.folder) && $0.folder.matches(name) }
                 if !entries.isEmpty {
                     Section(own.isEmpty || own.contains(mailbox.id) ? mailbox.email : String(localized: "\(mailbox.email) (copies the mail there)")) {
                         ForEach(entries, id: \.folder.id) { entry in
@@ -228,7 +228,7 @@ private struct MoveList: View {
         } label: {
             Label {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(path ? f.path : f.name)
+                    Text(path ? f.shownPath : f.title)
                     if mailbox, let mb = model.store.mailbox(f.mailboxId) { Text(mb.email).font(.footnote).foregroundStyle(Ink.quiet) }
                 }
             } icon: {

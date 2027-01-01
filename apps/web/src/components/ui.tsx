@@ -147,6 +147,32 @@ export function MenuSep() {
 
 // ───────────────────────────── dialog ──
 
+/** The last element focused outside menus and dialogs: where the focus goes back to when a dialog closes. */
+let lastFocus: HTMLElement | null = null;
+if (typeof document !== "undefined") {
+  document.addEventListener("focusin", (e) => {
+    const el = e.target as HTMLElement;
+    if (!el.closest?.('[role="menu"], [role="dialog"], [role="alertdialog"]')) lastFocus = el;
+  });
+}
+
+/**
+ * Dialogs opened from state have no trigger of their own, so closing one dropped the focus to the
+ * page. It goes back to where it was, or to the list or message when that is gone.
+ */
+function useDialogOpener(open: boolean) {
+  const opener = useRef<HTMLElement | null>(null);
+  const was = useRef(false);
+  if (open && !was.current) opener.current = lastFocus;
+  was.current = open;
+  return (e: Event) => {
+    const back = opener.current?.isConnected && !opener.current.closest("[inert]") ? opener.current : document.querySelector<HTMLElement>(".list-scroll, [data-focus-home]");
+    if (!back) return;
+    e.preventDefault();
+    back.focus({ preventScroll: true });
+  };
+}
+
 export function Dialog({
   open,
   onOpenChange,
@@ -181,6 +207,7 @@ export function Dialog({
   // While the dialog fades out, keep showing what it showed when it was open. Callers usually
   // clear the state behind `title` / `children` in the same breath as closing (a confirm
   // dialog's question, a temporary password), which would otherwise flash empty on the way out.
+  const opener = useDialogOpener(open);
   const live = { title, description, children, footer };
   const lastOpen = useRef(live);
   if (open) lastOpen.current = live;
@@ -205,6 +232,7 @@ export function Dialog({
           className={cx("dialog", wide && "dialog-wide", showClose && "has-close", className)}
           onInteractOutside={outsideClose && !locked ? undefined : (e) => e.preventDefault()}
           onEscapeKeyDown={locked ? (e) => e.preventDefault() : undefined}
+          onCloseAutoFocus={opener}
         >
           <div className="dialog-header">
             <RDialog.Title className="dialog-title">{title}</RDialog.Title>

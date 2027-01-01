@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/oklog/ulid/v2"
@@ -61,6 +62,10 @@ type Service struct {
 	// only prefill and Smart From are served locally; drafts, uploads,
 	// outbox and templates live on the Hub.
 	control mailapi.ControlPlane
+
+	// stop ends the scheduler; copies counts Sent copies still being stored.
+	stop   <-chan struct{}
+	copies sync.WaitGroup
 }
 
 // New constructs the compose subsystem. mail-core passes itself as core.

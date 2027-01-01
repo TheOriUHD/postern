@@ -40,7 +40,7 @@ struct MailWindowRoot: View {
                 } actions: {
                     Button("Try Again") { Task { await session.retry() } }
                         .keyboardShortcut(.defaultAction)
-                    Button("Sign Out…") { Task { await session.signOut() } }
+                    Button("Sign Out…") { DraftSafe.standard.removeAll(); Task { await session.signOut() } }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .signedOut:
@@ -223,6 +223,15 @@ struct MailWindow: View {
             if let id = SystemIntegration.shared.takePendingThread() { model.openThread(id) }
         }
         .onChange(of: undoManager) { _, u in if let u { model.undoManager = u } }
+        // A send that failed and is tried again says so, once per reason.
+        .onChange(of: model.store.outbox) { old, new in
+            guard activeState == .key else { return }
+            for o in new where o.error != old.first(where: { $0.id == o.id })?.error {
+                if let why = SendRecovery.notSentYet(o) { ToastCenter.shared.show(why, stays: .seconds(8)) }
+            }
+        }
+        // Unsent text left by a quit or a crash.
+        .task(id: store.identities.isEmpty) { await ComposeModel.recoverCopies(store) }
         // The mailboxes a Focus filter can choose from.
         .onChange(of: model.store.mailboxes.map(\.email), initial: true) { _, _ in FocusMailboxes.remember(model.store.mailboxes) }
         .onChange(of: activeState) { _, s in
@@ -597,7 +606,7 @@ struct MailToolbar: CustomizableToolbarContent {
                 if !recent.isEmpty {
                     Section("Recent") {
                         ForEach(recent) { f in
-                            let title: String = model.store.mailboxes.count > 1 ? "\(f.path) – \(model.store.mailbox(f.mailboxId)?.title ?? "")" : f.path
+                            let title: String = model.store.mailboxes.count > 1 ? "\(f.shownPath) – \(model.store.mailbox(f.mailboxId)?.title ?? "")" : f.shownPath
                             Button(title) {
                                 model.move(model.selection, to: f)
                             }
@@ -608,7 +617,7 @@ struct MailToolbar: CustomizableToolbarContent {
                 ForEach(model.store.mailboxes) { mb in
                     Section(model.store.mailboxes.count > 1 ? mb.title : "") {
                         ForEach(model.store.folderTree(mailbox: mb.id).map(\.folder).filter(FolderModel.isMoveTarget)) { f in
-                            Button(f.path) { model.move(model.selection, to: f) }
+                            Button(f.shownPath) { model.move(model.selection, to: f) }
                         }
                     }
                 }

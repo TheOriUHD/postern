@@ -156,7 +156,7 @@ public sealed partial class RuleEditorPage
         var undecided = messages.Count(m => RuleModel.Bool(m, "undecided", false));
         var scanned = (long)(RuleModel.Num(_result["scanned"]) ?? messages.Count);
         _testBody.Children.Add(BigCount(matched.Count));
-        _testBody.Children.Add(Caption(Loc.Format("RuleTest_OfLast", SettingsText.Count(scanned))));
+        _testBody.Children.Add(Caption(Loc.Plural("RuleTest_OfLast", scanned)));
         if (undecided > 0)
             _testBody.Children.Add(Caption(Loc.Plural("RuleTest_Undecided", undecided)));
         var shown = _showAll ? messages : matched;

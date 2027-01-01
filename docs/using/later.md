@@ -97,9 +97,15 @@ sent.** with **Review**, and the Hub sends a notification **Message not sent** w
 (on phones with previews off: **A message could not be sent**). Choose
 **Send now** to try again or **Stop and edit** to change it.
 
-If the Hub stops while a message is being handed to the provider, it cannot know whether the
-provider took it. Such a message is marked as not sent and is never sent again by itself, so
-nobody gets it twice; check your Sent folder before you send it again.
+A message that is still waiting after a failed try says **Not sent yet** with the reason and when it
+is tried again. Where a message may already have arrived, **Try again** asks before it sends it a
+second time.
+
+If the connection to the provider breaks off, or the Hub stops, while a message is being handed over,
+nobody told the Hub whether it went out. The Hub then looks for it in your Sent folder: found, it counts
+as sent; clearly not there after ten minutes, it is sent. With mail servers that don't file sent mail
+themselves the folder proves nothing, so the message says that it may already have been delivered and
+waits for you. It is never sent twice by itself.
 
 ## Undo send
 

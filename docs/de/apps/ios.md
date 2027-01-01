@@ -143,7 +143,8 @@ von dort kommst du in die Mitteilungseinstellungen von iOS.
 
 **Einstellungen → App-Sperre** fragt beim Öffnen von Postern nach Face ID, Touch ID oder deinem Code. Sie ist eine Einstellung pro Gerät und standardmäßig aus.
 
-- Die Sperre verdeckt die App, bevor Mails zu sehen sind, und auch im App-Umschalter.
+- Die Sperre verdeckt die App, bevor Mails zu sehen sind, und auch im App-Umschalter. Auf dem iPad
+  verdeckt sie jedes Postern-Fenster, auch eines, das während der Sperre geöffnet wird.
 - **Sperren** legt fest, wann sie nach dem Verlassen wieder sperrt: sofort, nach 1 (Standard), 5
   oder 15 Minuten oder nach einer Stunde.
 - Tippe nach einer abgebrochenen Abfrage auf **Entsperren**. Erkennt dich Face ID oder Touch ID nicht, bietet iOS deinen Code an; schlägt das Entsperren fehl, steht dort „Das hat nicht geklappt. Versuche es noch einmal."

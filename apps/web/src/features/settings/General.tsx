@@ -14,6 +14,7 @@ import { AlertChannelSettings } from "./RulePages";
 import { ColorPicker, errorMessage, Loaded, Page, Row, SavedInput, savedToast, Section, useLoad, useUpdateSettings } from "./common";
 import { providerReady } from "../mail/MessageTools";
 import { providerChoice, providerRequest, type AiProviderChoice } from "./aiProvider";
+import { READING_HEADS, setReadingHead, useReadingHead, type ReadingHead } from "../mail/readingHead";
 
 /** Accent colours are picked to work as button and selection colours in both themes. */
 const ACCENTS = ["#3b6cf6", "#4b63e6", "#7a5af8", "#d9467a", "#e0623f", "#169873", "#0e7490", "#17181c"];
@@ -38,6 +39,7 @@ export function LanguageSection() {
 
 export function AppearanceSettings() {
   const s = useSettings();
+  const head = useReadingHead();
   const update = useUpdateSettings();
   const listPower = useHasCapability("listPower");
   const listColumns = useHasCapability("listColumns");
@@ -71,6 +73,15 @@ export function AppearanceSettings() {
         )}
         <Row label={t("Reading pane")} description={t("Where an open conversation appears next to the list.")}>
           <Segmented label={t("Reading pane")} value={s.readingPane} onChange={(v) => set({ readingPane: v })} options={[{ value: "right", label: t("Right") }, { value: "bottom", label: t("Bottom") }, { value: "off", label: t("Off") }]} />
+        </Row>
+        <Row label={t("Above the message")} description={t("What stays in view while you scroll a message. This choice is for this device.")}>
+          <select className="select select-sm" aria-label={t("Above the message")} value={head} onChange={(e) => setReadingHead(e.target.value as ReadingHead)}>
+            {READING_HEADS.map((h) => (
+              <option key={h.value} value={h.value}>
+                {t(h.label)}
+              </option>
+            ))}
+          </select>
         </Row>
         <Row label={t("Time format")}>
           <Segmented label={t("Time format")} value={s.timeFormat} onChange={(v) => set({ timeFormat: v })} options={[{ value: "system", label: t("System") }, { value: "12h", label: t("12-hour") }, { value: "24h", label: t("24-hour") }]} />

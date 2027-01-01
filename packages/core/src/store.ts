@@ -12,6 +12,7 @@ import type {
   HubInfo,
   ID,
   Identity,
+  LibrarySignature,
   Mailbox,
   Mark,
   Message,
@@ -36,6 +37,7 @@ export interface Collections {
   mailbox: Mailbox;
   folder: Folder;
   identity: Identity;
+  signature: LibrarySignature;
   space: Space;
   tag: Tag;
   rule: Rule;
@@ -81,6 +83,7 @@ const COLLECTIONS: CollectionName[] = [
   "mailbox",
   "folder",
   "identity",
+  "signature",
   "space",
   "tag",
   "rule",
@@ -872,6 +875,7 @@ export class EntityStore {
       this.replaceAll("mailbox", b.mailboxes ?? []);
       this.replaceAll("folder", b.folders ?? []);
       this.replaceAll("identity", b.identities ?? []);
+      this.replaceAll("signature", b.signatures ?? []);
       this.replaceAll("space", b.spaces ?? []);
       this.replaceAll("tag", b.tags ?? []);
       this.replaceAll("rule", b.rules ?? []);

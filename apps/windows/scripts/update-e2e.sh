@@ -8,6 +8,7 @@
 #   3. runs InstalledUpdateTests on the Windows desktop (scripts/update-e2e.ps1 via desktop-run.ps1).
 #
 #   apps/windows/scripts/update-e2e.sh [ssh-host] [remote-dir]      (defaults atelier-win C:/build/postern)
+# POSTERN_E2E_INSTANCE picks another dev Hub than 3 (dev-hub.ps1 -Instance) when its ports are taken.
 # Screenshots end up in <remote-dir>\apps\windows\build\screenshots on the Windows machine.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -39,4 +40,4 @@ node "$HERE/sign-test-feed.mjs" "$TMP/tampered.json" "$TMP/latest-tampered.json"
 scp -q "$TMP/latest-good.json" "$TMP/latest-tampered.json" "$HOST:$DEST/e2e/"
 
 # Run in the remote PowerShell itself (not a nested pwsh -File), so '-Dir …' stays one argument.
-ssh "$HOST" "& '$WIN\\apps\\windows\\scripts\\desktop-run.ps1' -Script '$WIN\\apps\\windows\\scripts\\update-e2e.ps1' -Arguments '-Dir $WIN\\e2e' -TimeoutSeconds 2400; exit \$LASTEXITCODE"
+ssh "$HOST" "& '$WIN\\apps\\windows\\scripts\\desktop-run.ps1' -Script '$WIN\\apps\\windows\\scripts\\update-e2e.ps1' -Arguments '-Dir $WIN\\e2e -Instance ${POSTERN_E2E_INSTANCE:-3}' -TimeoutSeconds 2400; exit \$LASTEXITCODE"

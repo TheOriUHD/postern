@@ -39,6 +39,10 @@ public sealed partial class ComposeWindow
     private readonly HashSet<string> _touched = [];
     private string? _draftId, _base, _lastPayload;
     private bool _createdHere, _wrote, _loaded, _applying;
+    /// <summary>The text a send handed over and no later save has shown to be still a draft.</summary>
+    private string? _handed;
+    /// <summary>The outbox already had this message: nothing is left to save or send.</summary>
+    private bool _sentElsewhere;
     private int _rev, _savedRev;
     private Task<string?>? _inflight;
     private DispatcherQueueTimer? _saveTimer, _retryTimer;
@@ -158,8 +162,22 @@ public sealed partial class ComposeWindow
         });
     }
 
+    /// <summary>The signature library, or null from a Hub without one (then the sender's own signatures).</summary>
+    private List<LibrarySignature>? _signatureLibrary;
+
     private async Task LoadIdentitiesAsync()
     {
+        if (_session.Has(Caps.SignatureLibrary))
+        {
+            try
+            {
+                _signatureLibrary = SignatureLibrary.Parse(await Api.GetJsonAsync("/api/v1/signatures"));
+            }
+            catch (PosternApiException e)
+            {
+                Log.Info("compose: signatures: " + e.Message);
+            }
+        }
         var r = await Api.GetJsonAsync("/api/v1/identities");
         _identities = (r?["identities"] as JsonArray ?? []).Select(IdentitySignatures.Parse).OfType<Identity>()
             .Where(i => i.Id.Length > 0)
@@ -791,9 +809,14 @@ public sealed partial class ComposeWindow
                     }
                     d = theirs; // our own earlier save got through unheard
                 }
-                catch (PosternApiException e) when (e.Code == "not_found")
+                catch (PosternApiException e) when (e.Code is "not_found" or SendRecovery.Code)
                 {
-                    // Sent or deleted elsewhere while this was open: what is here is kept as a new draft.
+                    // Sent or deleted elsewhere while this was open. An older Hub answers "not found"
+                    // for a message in its outbox: it is asked before anything becomes a second draft.
+                    if (SendRecovery.Item(await Api.GetJsonAsync("/api/v1/outbox"), id) is { } queued)
+                        return await AlreadySendingAsync(queued, input, payload, rev);
+                    if (e.Code == SendRecovery.Code) throw;
+                    // Deleted: what is here is kept as a new draft.
                     _draftId = null;
                     _base = null;
                     d = await Api.SendJsonAsync(HttpMethod.Post, "/api/v1/drafts", input) as JsonObject ?? throw Unexpected();
@@ -811,6 +834,7 @@ public sealed partial class ComposeWindow
             // The copy kept here follows the draft's id on the server from now on.
             if (oldKey != CopyId) Local.Remove(oldKey);
             _lastPayload = payload;
+            _handed = null;
             _wrote = true;
             _conflict = null;
             _retryTimer?.Stop();
@@ -836,6 +860,72 @@ public sealed partial class ComposeWindow
             }
             throw;
         }
+    }
+
+    /// <summary>
+    /// The draft is in the outbox. Text as it was handed over: the composer is done. Changed since:
+    /// it stays, as a new message, and says that the earlier one is on its way.
+    /// </summary>
+    private async Task<string?> AlreadySendingAsync(JsonObject item, JsonObject input, string payload, int rev)
+    {
+        var id = _draftId!;
+        if ((string?)item["status"] == "failed")
+        {
+            // It did not go out: back to the drafts, with what is here.
+            var back = await Api.SendJsonAsync(HttpMethod.Post, "/api/v1/outbox/" + Uri.EscapeDataString((string?)item["id"] ?? "") + "/cancel");
+            var put = (JsonObject)input.DeepClone();
+            put["baseUpdatedAt"] = (string?)back?["updatedAt"];
+            var again = await Api.SendJsonAsync(HttpMethod.Put, "/api/v1/drafts/" + Uri.EscapeDataString(id), put) as JsonObject ?? throw Unexpected();
+            Stored(again, payload, rev);
+            if ((bool?)item["maybeSent"] == true)
+            {
+                // It may be out: only the person's own next Send sends it again.
+                var ask = Loc.Get("Compose_SendAgainQuestion");
+                if (_sending) throw new InvalidOperationException(ask);
+                ShowInfo(ask, InfoBarSeverity.Warning);
+                return _draftId;
+            }
+            if ((string?)item["error"] is { Length: > 0 } why) ShowInfo(why, InfoBarSeverity.Error);
+            return _draftId;
+        }
+        if (payload == (_handed ?? _lastPayload))
+        {
+            // While sending, SendNowAsync takes it from here.
+            if (_sending) return id;
+            _sentElsewhere = true;
+            _savedRev = rev;
+            DropLocal();
+            Notify(_session, new ComposeNotice(Loc.Get(SendRecovery.NoticeKey(item))));
+            ForceClose();
+            return id;
+        }
+        var message = Loc.Get(SendRecovery.EarlierKey(item));
+        DropLocal();
+        _draftId = null;
+        _base = null;
+        _handed = null;
+        var d = await Api.SendJsonAsync(HttpMethod.Post, "/api/v1/drafts", input) as JsonObject ?? throw Unexpected();
+        _createdHere = true;
+        Stored(d, payload, rev);
+        ShowInfo(message, InfoBarSeverity.Warning);
+        // Never sent on in the same breath: a second message only goes when the person says so.
+        if (_sending) throw new InvalidOperationException(message);
+        return _draftId;
+    }
+
+    /// <summary>The Hub stored this text: it is a draft there.</summary>
+    private void Stored(JsonObject d, string payload, int rev)
+    {
+        var oldKey = CopyId;
+        _draftId = (string?)d["id"] ?? _draftId;
+        _base = (string?)d["updatedAt"] ?? _base;
+        if (oldKey != CopyId) Local.Remove(oldKey);
+        _lastPayload = payload;
+        _handed = null;
+        _wrote = true;
+        _conflict = null;
+        _retryTimer?.Stop();
+        ConfirmSaved(rev);
     }
 
     private static PosternApiException Unexpected() => new(null, "invalid_response", Loc.Get("Compose_UnexpectedAnswer"));
@@ -931,6 +1021,13 @@ public sealed partial class ComposeWindow
                 ForceClose();
                 return;
             }
+            if (_pendingUploads > 0 && !await FinishUploadsAsync())
+            {
+                _closing = false;
+                ShowHost();
+                Activate();
+                return;
+            }
             if (!await HasUserContentAsync())
             {
                 var id = _draftId;
@@ -956,9 +1053,11 @@ public sealed partial class ComposeWindow
                 try
                 {
                     await SaveAsync(must: false);
+                    if (_sentElsewhere) return;
                 }
                 catch (Exception e) when (e is PosternApiException or InvalidOperationException)
                 {
+                    ShowHost();
                     _closing = false;
                     ShowInfo(_conflict is not null ? Loc.Get("Compose_KeepOpenConflict") : Loc.Format("Compose_KeepOpenError", SettingsText.ErrorText(e)), InfoBarSeverity.Error, Loc.Get("Compose_NotSavedYetTitle"), Loc.Get("Compose_TryAgain"), () => _ = CloseAndKeepAsync());
                     return;
@@ -972,6 +1071,28 @@ public sealed partial class ComposeWindow
         {
             if (!_forceClose) _closing = false;
         }
+    }
+
+    /// <summary>
+    /// Closing while files are still uploading: a window of its own steps aside, the uploads go
+    /// on, and the draft is saved once they are in it. False: a file failed.
+    /// </summary>
+    private async Task<bool> FinishUploadsAsync()
+    {
+        await PersistLocalNowAsync();
+        var waiting = Loc.Get("Compose_SavingAfterUploads");
+        if (_window is not null)
+        {
+            HideHost();
+            Notify(_session, new ComposeNotice(waiting));
+        }
+        else ShowInfo(waiting, InfoBarSeverity.Informational);
+        var running = _uploadTasks.Where(t => !t.IsCompleted).ToArray();
+        var pictures = _pictureFailures;
+        var results = await Task.WhenAll(running);
+        var ok = results.All(done => done) && pictures == _pictureFailures;
+        if (ok) HideInfo();
+        return ok;
     }
 
     private async Task DiscardAsync()

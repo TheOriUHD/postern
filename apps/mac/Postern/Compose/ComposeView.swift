@@ -28,7 +28,9 @@ private struct ComposeWindowContent: View {
     @Environment(\.dismiss) private var dismiss
 
     init(store: MailStore, request: ComposeRequest) {
-        _model = State(initialValue: ComposeModel(store: store, request: request))
+        var back: ComposeModel?
+        if case .resume(let key) = request.kind { back = ComposeModel.parked[key] }
+        _model = State(initialValue: back ?? ComposeModel(store: store, request: request))
     }
 
     /// Under the title, as in Mail and Notes: when it goes out (Send Later), else the draft's save state.
@@ -99,8 +101,29 @@ struct ComposeView: View {
     @State private var pendingArchive = false
 
     var body: some View {
+        if case .unopened(let message) = model.phase {
+            ContentUnavailableView {
+                Label("Couldn't Open This Draft", systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(message)
+            } actions: {
+                Button("Try Again") { Task { await model.reopen() } }
+                    .keyboardShortcut(.defaultAction)
+                Button("Close") { close() }
+                    .keyboardShortcut(.cancelAction)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            editorBody
+        }
+    }
+
+    private var editorBody: some View {
         VStack(spacing: 0) {
             if case .failed(let message) = model.phase {
+                banner(message, symbol: "exclamationmark.triangle.fill", tint: .orange)
+            }
+            if let message = model.notice {
                 banner(message, symbol: "exclamationmark.triangle.fill", tint: .orange)
             }
             if model.conflict != nil {
@@ -163,6 +186,8 @@ struct ComposeView: View {
         .sheet(item: $tableSheet) { draft in
             TableSheet(draft: draft) { model.editor.insertTable($0) }
         }
+        // Found in the outbox: this composer is done.
+        .onChange(of: model.sentElsewhere) { _, item in if item != nil { close() } }
         .focusedSceneValue(\.composeModel, AppLock.shared.locked && AppLock.shared.enabled ? nil : model)
         .onChange(of: model.menuAction) { _, a in
             guard let a else { return }
@@ -1144,7 +1169,7 @@ private struct AttachmentTile: View {
                         .controlSize(.small)
                         .accessibilityIdentifier("compose.attachment.allowLinks")
                 }
-            } else if case .failed = attachment.state {
+            } else if case .failed = attachment.state, attachment.data != nil {
                 Button(action: retry) { Image(systemName: "arrow.clockwise") }
                     .buttonStyle(.borderless)
                     .help("Try Again")

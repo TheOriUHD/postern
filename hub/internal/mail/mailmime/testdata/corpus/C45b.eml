@@ -1,0 +1,22 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C45b rfc822 base64 named
+Date: Tue, 22 Dec 2026 09:07:00 +0100
+Message-ID: <c45b@corpus.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="=_mixed_97305728"
+
+--=_mixed_97305728
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+outlook item
+--=_mixed_97305728
+Content-Type: message/rfc822
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="Weitergeleitet.eml"
+
+RnJvbTogeW91QHdvcmsudGVzdA0KVG86IG5vYm9keUBleGFtcGxlLm9yZw0KU3ViamVjdDogb3Jp
+Z2luYWwgc3ViamVjdA0KRGF0ZTogTW9uLCAyMSBEZWMgMjAyNiAxMDowMDowMCArMDEwMA0KDQpU
+aGUgb3JpZ2luYWwgYm9keSBvcmlnd29ydC4NCg==
+--=_mixed_97305728--

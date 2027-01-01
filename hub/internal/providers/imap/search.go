@@ -74,7 +74,7 @@ func (a *Adapter) Search(ctx context.Context, sq provider.SearchQuery, limit int
 			if n := limit - len(refs); len(uids) > n {
 				uids = uids[:n]
 			}
-			msgs, err = a.fetchMessages(ctx, c, fi.RemoteID, sel.UIDValidity, uids, false)
+			msgs, _, err = a.fetchMessages(ctx, c, fi.RemoteID, sel.UIDValidity, uids, false)
 			return err
 		})
 		if err != nil {

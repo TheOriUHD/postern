@@ -89,12 +89,13 @@ Trash and Spam are left out unless the query asks for them with `in:trash` or `i
 
 | You type | Matches |
 |---|---|
-| `invoice` | Messages with a word starting with "invoice" (invoice, invoices, invoiced) in the subject, the sender's name or address, the recipients, the text, an attachment name or the text inside an attachment (PDF, Word, Excel, PowerPoint, OpenDocument and text files). |
+| `invoice` | Messages with a word starting with "invoice" (invoice, invoices, invoiced) in the subject, the sender's name or address, the recipients, the text, an attachment name or the text inside an attachment (PDF, Word, Excel, PowerPoint, OpenDocument, text files and attached e-mails). |
 | `invoice march` | Messages containing both words, anywhere. |
 | `"march invoice"` | The exact phrase. Inside quotes, `\"` is a quote and `\\` a backslash. |
 
 Words match from their start: `voice` does not find "invoice". Case and accents do not matter
-(`cafe` finds "Café"). Punctuation separates words.
+(`cafe` finds "Café"), also with `from:`, `to:`, `subject:` and `filename:`. Punctuation
+separates words. Chinese, Japanese and Korean words are found anywhere in a sentence.
 
 ## Combining terms
 

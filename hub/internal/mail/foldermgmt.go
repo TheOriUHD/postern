@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
 
 	"postern/hub/internal/httpx"
 	"postern/hub/internal/ids"
-	"postern/hub/internal/mail/mailapi"
 	"postern/hub/internal/provider"
 	"postern/hub/internal/store"
 )
@@ -55,7 +55,8 @@ func folderOpErr(err error, msg string) error {
 	}
 	var pe *provider.PermanentError
 	if errors.As(err, &pe) {
-		return &httpx.Error{Status: http.StatusUnprocessableEntity, Code: httpx.CodeProviderError, Message: msg + ": " + truncate(err.Error(), 200), Err: err}
+		return (&httpx.Error{Status: http.StatusUnprocessableEntity, Code: httpx.CodeProviderError,
+			Message: fmt.Sprintf(msgNotAllowed, failureHead(msg))}).WithDetail(err)
 	}
 	return providerErr(err, msg)
 }
@@ -323,42 +324,4 @@ func (s *Service) hDeleteFolder(w http.ResponseWriter, r *http.Request) error {
 	}
 	w0.wake() // the trash picks up the moved mail
 	return httpx.OK(w, map[string]any{"deletedIds": deleted})
-}
-
-// crossMove moves messages into a folder of another mailbox the way Apple
-// Mail and Thunderbird do: the message is downloaded, stored in the target
-// folder (provider.Importer: IMAP APPEND, Gmail import, Graph MIME create,
-// JMAP Email/import) with its read, flagged and answered state, and only
-// then is the original moved to its own mailbox's trash. A message that
-// fails to copy stays where it is.
-func (s *Service) crossMove(ctx context.Context, userID string, messageIDs []string, folderID string) {
-	f, err := s.loadFolder(ctx, s.d.Store.R, userID, folderID)
-	if err != nil {
-		return
-	}
-	for _, id := range messageIDs {
-		m, err := s.loadMessage(ctx, s.d.Store.R, userID, id)
-		if err != nil || m.MailboxID == f.MailboxID {
-			continue
-		}
-		raw, err := s.MessageSource(ctx, userID, id)
-		if err == nil {
-			err = s.ImportMessage(ctx, userID, f.MailboxID, f.ID, raw, mailapi.ImportOptions{Seen: m.Seen, Flagged: m.Flagged,
-				Answered: m.Answered, Received: parseTimeOr(m.ReceivedAt)})
-		}
-		if err != nil {
-			s.log.Warn("mail: move to another mailbox", "msg", id, "err", err)
-			continue
-		}
-		err = s.d.Store.Tx(ctx, func(tx *store.Tx) error {
-			m, err := s.loadMessage(ctx, tx, userID, id)
-			if err != nil {
-				return nil
-			}
-			return s.applyToMessages(ctx, tx, userID, "", []*msgRow{m}, provider.OpTrash, opParams{})
-		})
-		if err != nil {
-			s.log.Warn("mail: trash the moved original", "msg", id, "err", err)
-		}
-	}
 }

@@ -29,7 +29,7 @@ func requestFrom(ctx context.Context) *http.Request {
 // bootstrapArrays are the protocol Bootstrap array keys owned by other
 // subsystems; missing ones are sent as [] so clients always get the full shape.
 var bootstrapArrays = []string{
-	"mailboxes", "folders", "identities", "spaces", "tags", "rules", "splits", "templates", "drafts", "outbox",
+	"mailboxes", "folders", "identities", "signatures", "spaces", "tags", "rules", "splits", "templates", "drafts", "outbox",
 }
 
 func fillBootstrapArrays(m map[string]any) {

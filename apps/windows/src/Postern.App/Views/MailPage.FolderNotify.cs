@@ -57,7 +57,7 @@ public sealed partial class MailPage
         try
         {
             await api.SendJsonAsync(HttpMethod.Patch, $"/api/v1/folders/{Uri.EscapeDataString(folder.Id)}", new JsonObject { ["notify"] = on });
-            ShowNote(Loc.Format(on ? "MailFolder_NotifyOn" : "MailFolder_NotifyOff", folder.Name));
+            ShowNote(Loc.Format(on ? "MailFolder_NotifyOn" : "MailFolder_NotifyOff", folder.Title));
         }
         catch (PosternApiException ex)
         {

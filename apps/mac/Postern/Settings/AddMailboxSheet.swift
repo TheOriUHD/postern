@@ -420,7 +420,7 @@ struct AddMailboxSheet: View {
         case "auth_failed":
             return (String(localized: "The sign-in was rejected"), readableMessage(e) ?? String(localized: "Check the password. Many providers need an app password when two-step verification is on."))
         case "provider_error":
-            return (String(localized: "The mail server didn't answer"), readableMessage(e) ?? String(localized: "Check the server settings below and try again."))
+            return (String(localized: "Couldn't connect to the mail server"), readableMessage(e) ?? String(localized: "Check the server settings below and try again."))
         case "not_configured":
             return (String(localized: "This way of signing in isn't set up on your Hub"),
                     store.isAdmin ? String(localized: "Add the Google or Microsoft app details in Settings under Hub, then try again.") : String(localized: "Ask the admin of your Hub to set it up, or use an app password instead."))
@@ -429,6 +429,7 @@ struct AddMailboxSheet: View {
         }
     }
 
+    /// The Hub's sentence; empty (and so nil) when it wasn't one for a person.
     private func readableMessage(_ e: Error) -> String? {
         if case .server(_, _, let m)? = e as? APIError { return SettingsErrorText.readable(m) }
         return nil

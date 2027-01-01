@@ -1,0 +1,18 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C07 format flowed
+Date: Tue, 22 Dec 2026 08:07:00 +0100
+Message-ID: <c07@corpus.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8; format=flowed
+Content-Transfer-Encoding: 7bit
+
+This is a paragraph that was wrapped by the sender using format=flowed and 
+should be joined back into one line by the reader because every soft 
+line ends with a space.
+
+> quoted flowed line one that continues 
+> onto the second quoted line.
+ -- leading space stuffed
+-- 
+Signature here

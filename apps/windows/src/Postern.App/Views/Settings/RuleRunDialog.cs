@@ -21,7 +21,7 @@ internal static class RuleRunDialog
         var boxes = ctx.State.Mailboxes.Where(m => ids.Count == 0 || ids.Contains(m.Id)).ToList();
         foreach (var m in boxes)
             foreach (var f in ctx.State.FoldersOf(m.Id).Where(f => f.Selectable && f.Role is not ("drafts" or "outbox")))
-                options.Add((f.Id, boxes.Count > 1 ? $"{m.Email} / {f.Path}" : f.Path));
+                options.Add((f.Id, boxes.Count > 1 ? $"{m.Email} / {f.ShownPath}" : f.ShownPath));
         if (options.Count == 0)
         {
             ctx.Toast(Loc.Get("RuleRun_NoFolders"), error: true);

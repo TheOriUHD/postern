@@ -8,7 +8,8 @@ public static class Caps
 {
     public const string SendAndArchive = "sendAndArchive", ReadReceipts = "readReceipts", TemplateAttachments = "templateAttachments",
         Nudges = "nudges", ThreadCleanup = "threadCleanup", Reactions = "reactions", CloudLinks = "cloudLinks",
-        ProviderContacts = "providerContacts", SharedMailboxes = "sharedMailboxes", AliasDiscovery = "aliasDiscovery";
+        ProviderContacts = "providerContacts", SharedMailboxes = "sharedMailboxes", AliasDiscovery = "aliasDiscovery",
+        SignatureLibrary = "signatureLibrary";
 }
 
 /// <summary>Protocol MailboxExtra values.</summary>

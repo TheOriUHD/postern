@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { useMC } from "../../app/session";
 import { cx, IconButton, Popover, Tip } from "../../components/ui";
 import { errorText } from "../../lib/errors";
-import { formatCount, N_, t } from "../../lib/i18n";
+import { formatCount, N_, t, plural } from "../../lib/i18n";
 import { dropUndo, pushUndo } from "../../lib/undo";
 
 /** Reactions (capability "reactions") and read-receipt answers (capability "readReceipts") on a message. */
@@ -99,7 +99,7 @@ export function ReactionChips({ m, me }: { m: Message; me: string[] }) {
       {m.reactions.map((r) => {
         const names = r.from.map((a) => displayName(a, { me, meLabel: t("you") }));
         const others = r.count - r.from.length;
-        const who = others > 0 ? (names.length ? t("{names} and {n} more", { names: names.join(", "), n: formatCount(others) }) : t("{n} people", { n: formatCount(r.count) })) : names.join(", ");
+        const who = others > 0 ? (names.length ? t("{names} and {n} more", { names: names.join(", "), n: formatCount(others) }) : plural(r.count, N_("{n} person"), N_("{n} people"))) : names.join(", ");
         const label = t("{emoji} from {who}", { emoji: r.emoji, who });
         return (
           <Tip key={r.emoji} label={label}>

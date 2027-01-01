@@ -17,6 +17,8 @@ export interface FakeHub {
    * (D-031). `advertise: false`: it can, but does not say so in its info (so clients must not use `draft`).
    */
   newSend(advertise?: boolean): void;
+  /** A Hub that answers a save of a message in its outbox with "already_sending" (an older one says 404). */
+  knowsOutbox(): void;
   /** Make the next `n` calls of an operation fail with this error (default: forever). */
   failWith(op: Op, error: Error, times?: number): void;
   /** The operation reaches the server, but the answer is lost on the way back. */
@@ -52,6 +54,7 @@ export function fakeHub(): FakeHub {
   const gates = new Map<Op, Promise<void>>();
   let tick = 0;
   let newSend = false;
+  let knowsOutbox = false;
   const stamp = () => new Date(Date.UTC(2026, 0, 1, 0, 0, ++tick)).toISOString();
 
   const before = async (op: Op) => {
@@ -92,6 +95,7 @@ export function fakeHub(): FakeHub {
       newSend = true;
       singles.hub = { capabilities: advertise ? ["sendWithDraft"] : [], mode: "hub" };
     },
+    knowsOutbox: () => void (knowsOutbox = true),
     failWith: (op, error, times = Infinity) => void failures.set(op, { error, left: times }),
     loseAnswer: (op, times = 1) => void lost.set(op, times),
     heal: () => {
@@ -181,6 +185,8 @@ export function fakeHub(): FakeHub {
         hub.calls.keepalive.push(!!opts?.keepalive);
         await before("update");
         const cur = server.get(id);
+        const queued = knowsOutbox ? outbox.find((o) => o.draftId === id) : undefined;
+        if (queued) throw new ApiError(409, "already_sending", "This message is already being sent", { item: queued });
         if (!cur) throw new ApiError(404, "not_found", "Draft not found");
         if (req.baseUpdatedAt && req.baseUpdatedAt !== cur.updatedAt) throw new ApiError(409, "conflict", "The draft was changed on another device", { draft: cur });
         const d = toDraft(req, cur);

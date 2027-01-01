@@ -157,18 +157,9 @@ func (s *Service) moveMessages(ctx context.Context, tx *store.Tx, userID string,
 		return nil, badCmd("There's nothing to move")
 	}
 	if len(other) > 0 {
-		ids := make([]string, len(other))
-		for i, m := range other {
-			ids[i] = m.ID
+		if err := s.queueMoves(tx, userID, c.ID, f.ID, other); err != nil {
+			return nil, err
 		}
-		folderID := f.ID
-		tx.OnCommit(func() {
-			s.bgWG.Add(1)
-			go func() {
-				defer s.bgWG.Done()
-				s.crossMove(s.background(context.Background()), userID, ids, folderID)
-			}()
-		})
 	}
 	if len(inMailbox) > 0 {
 		if err := s.applyToMessages(ctx, tx, userID, c.ID, inMailbox, provider.OpMove, opParams{TargetFolderID: f.ID}); err != nil {

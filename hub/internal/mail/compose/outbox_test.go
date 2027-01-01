@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -123,7 +124,7 @@ func TestUndoWindowCancel(t *testing.T) {
 	if len(list.Drafts) != 0 {
 		t.Errorf("queued draft still listed")
 	}
-	if c := h.do(user1, "PUT", "/api/v1/drafts/"+d.ID, mailapi.DraftInput{}, nil); c != 404 {
+	if c := h.do(user1, "PUT", "/api/v1/drafts/"+d.ID, mailapi.DraftInput{}, nil); c != 409 {
 		t.Errorf("editing a queued draft: %d", c)
 	}
 
@@ -254,7 +255,7 @@ func TestSendNowAndImmediateSend(t *testing.T) {
 
 func TestRetriesTransientAndFailsPermanent(t *testing.T) {
 	h := newHarness(t)
-	h.core.Adapter.SendErrs = []error{errors.New("dial tcp: connection refused"), nil}
+	h.core.Adapter.SendErrs = []error{&net.OpError{Op: "dial", Net: "tcp", Err: errors.New("connection refused")}, nil}
 	stop := h.runScheduler()
 	defer stop()
 

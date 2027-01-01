@@ -60,7 +60,7 @@ the sign-in, open **Server settings** and set **Username** to your `@icloud.com`
 dialog notes "If signing in fails, use your @icloud.com address as the username."
 
 You can also connect the `@icloud.com` address and add the custom addresses under **Settings →
-Identities & signatures → Add an address**, so you can send from them.
+Identities → Add an address**, so you can send from them.
 
 ## Server settings
 
@@ -103,7 +103,7 @@ Apple's reference: <https://support.apple.com/en-us/102525>.
 | **The sign-in was rejected** although the password is new | The address is your Apple Account email, not your iCloud Mail address. | Use your `@icloud.com` address. |
 | **The mail server didn't answer.** | The Hub cannot reach `imap.mail.me.com` or `smtp.mail.me.com`. | Check the Hub's internet access and that outgoing ports 993 and 587 are open. |
 | The mailbox shows **The sign-in no longer works** | You changed your Apple Account password or revoked the app-specific password. | Create a new one and **Reconnect**. |
-| Sending from a custom address fails | The address is not set up in iCloud Mail. | Add it in iCloud Mail settings first, then under **Settings → Identities & signatures**. |
+| Sending from a custom address fails | The address is not set up in iCloud Mail. | Add it in iCloud Mail settings first, then under **Settings → Identities**. |
 
 To disconnect, remove the mailbox in Postern and revoke the app-specific password at
 <https://account.apple.com/> (**Sign-In and Security → App-Specific Passwords**).

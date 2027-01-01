@@ -1,7 +1,8 @@
 import { LogIn, RefreshCw, WifiOff, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams, useSearchParams, type Location } from "react-router";
-import { Toaster, toast } from "sonner";
+import { toast } from "sonner";
+import { AppToaster } from "./Toasts";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { cx, Dialog, Logo, Spinner, TooltipProvider } from "../components/ui";
 import { AppLoginPage, InvitePage, LoginPage, PairPage, SetupPage } from "../features/auth/AuthPages";
@@ -550,7 +551,7 @@ export function App({ boot }: { boot: Boot }) {
         <RestartingNotice />
         <ResumeRefresh />
         <UnlockGate />
-        <Toaster position="bottom-center" gap={8} offset={20} visibleToasts={4} style={{ zIndex: "var(--z-toast)" }} toastOptions={{ unstyled: true, classNames: { toast: "toast" } }} />
+        <AppToaster />
       </TooltipProvider>
     </SessionProvider>
   );

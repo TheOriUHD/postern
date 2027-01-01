@@ -49,12 +49,14 @@ function pictureError(e: unknown): string {
  * the HTML as it is stored (picture addresses as the Hub keeps them); `onReady` the same once
  * the editor has read the signature (its own spelling of the same HTML: not a change).
  */
-function SignatureBodyEditor({ initialHTML, onChange, onReady: ready, onBusy }: { initialHTML: string; onChange: (html: string) => void; onReady: (html: string) => void; onBusy: (busy: boolean) => void }) {
+export function SignatureBodyEditor({ initialHTML, onChange, onReady: ready, onBusy, drawFirst }: { initialHTML: string; onChange: (html: string) => void; onReady: (html: string) => void; onBusy: (busy: boolean) => void; /** Open "Draw signature" at once; the drawing goes above the text. */ drawFirst?: boolean }) {
   const mc = useMC();
   const ref = useRef<EditorHandle>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(0);
   const [drawing, setDrawing] = useState(false);
+  /** "Draw first": once, when the editor is there (and the dialog around it has taken its focus). */
+  const drawn = useRef(false);
   const [, force] = useState(0);
   /** Where the page can't load a picture's address itself: address shown → address kept. */
   const toStored = useRef(new Map<string, string>());
@@ -80,6 +82,10 @@ function SignatureBodyEditor({ initialHTML, onChange, onReady: ready, onBusy }: 
     force((n) => n + 1);
     const html = stored();
     ready(html);
+    if (drawFirst && !drawn.current) {
+      drawn.current = true;
+      setTimeout(() => live.current && setDrawing(true), 50);
+    }
     void resolveSignaturePictures(mc, html).then((shown) => {
       if (!live.current) return;
       for (const [url, path] of shown) {
@@ -104,7 +110,11 @@ function SignatureBodyEditor({ initialHTML, onChange, onReady: ready, onBusy }: 
       const html = signaturePictureHtml(up, alt, src);
       // Where the caret was put; a signature that was never clicked into gets it at the end.
       if (placed.current) ref.current?.insertHTML(html);
-      else ref.current?.appendHTML(html);
+      else if (drawFirst) {
+        ref.current?.editor?.commands.focus("start");
+        ref.current?.insertHTML(html);
+        placed.current = true;
+      } else ref.current?.appendHTML(html);
     } catch (e) {
       throw new Error(pictureError(e), { cause: e });
     } finally {

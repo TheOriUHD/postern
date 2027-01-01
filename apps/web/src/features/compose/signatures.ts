@@ -1,4 +1,4 @@
-import type { Identity, Signature, SignaturePlacement } from "@postern/protocol";
+import type { ID, Identity, LibrarySignature, Signature, SignaturePlacement } from "@postern/protocol";
 import { t } from "../../lib/i18n";
 
 /** At most this many signatures per address (the Hub's limit). */
@@ -50,4 +50,44 @@ export function signaturePatch(s: SignatureSettings, hubHasList: boolean): Parti
   const has = (id: string) => (signatures.some((x) => x.id === id) ? id : "");
   if (!hubHasList) return { signatureHtml: signatures.find((x) => x.id === s.newId)?.html ?? "" };
   return { signatures, signatureNewId: has(s.newId), signatureReplyId: has(s.replyId), signaturePlacement: s.placement };
+}
+
+// ───────────────────────────── the library (capability "signatureLibrary") ──
+
+/** What an address is assigned: "new" for new mail, "reply" for replies and forwards. */
+export type SignatureUse = "new" | "reply";
+
+export const assignedId = (identity: Identity, use: SignatureUse): string => (use === "new" ? identity.signatureNewId : identity.signatureReplyId) ?? "";
+
+/** The addresses that use a signature, and for what. */
+export function usedBy(identities: readonly Identity[], id: ID): Array<{ identity: Identity; new: boolean; reply: boolean }> {
+  return identities.map((identity) => ({ identity, new: assignedId(identity, "new") === id, reply: assignedId(identity, "reply") === id })).filter((u) => u.new || u.reply);
+}
+
+/** A sender's choices in the composer: the whole library, the assigned one first. */
+export function signatureChoices(library: readonly LibrarySignature[], identity: Identity, use: SignatureUse): Signature[] {
+  const first = assignedId(identity, use);
+  return [...library.filter((s) => s.id === first), ...library.filter((s) => s.id !== first)];
+}
+
+/** A name no other signature has yet: "Signature", "Signature 2", … */
+export function freeSignatureName(library: readonly Pick<Signature, "name">[], wanted: string): string {
+  const taken = new Set(library.map((s) => s.name.toLowerCase()));
+  if (!taken.has(wanted.toLowerCase())) return wanted;
+  let n = 2;
+  while (taken.has(`${wanted} ${n}`.toLowerCase())) n++;
+  return `${wanted} ${n}`;
+}
+
+/** The PATCH for one address after "Used by" changed: null when nothing does. */
+export function assignmentPatch(identity: Identity, id: ID, want: { new: boolean; reply: boolean }): Partial<Identity> | null {
+  const patch: Partial<Identity> = {};
+  for (const use of ["new", "reply"] as const) {
+    const has = assignedId(identity, use) === id;
+    if (want[use] === has) continue;
+    const value = want[use] ? id : "";
+    if (use === "new") patch.signatureNewId = value;
+    else patch.signatureReplyId = value;
+  }
+  return Object.keys(patch).length ? patch : null;
 }

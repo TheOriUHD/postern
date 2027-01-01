@@ -728,7 +728,7 @@ func (s *Service) connectOAuth(ctx context.Context, r *http.Request, userID stri
 		ts := oauth2.StaticTokenSource(tok)
 		c, err := s.checkConnection(ctx, provider.Config{Kind: kind, Email: email, Creds: provider.Credentials{OAuth: ts}, Logger: s.log, Now: s.now})
 		if err != nil {
-			return nil, connectError(err, "")
+			return nil, connectError(err, provider.Config{}, "")
 		}
 		caps = c
 	}

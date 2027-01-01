@@ -66,6 +66,8 @@ private final class PrintJob: NSObject, WKNavigationDelegate {
         let config = WKWebViewConfiguration()
         config.defaultWebpagePreferences.allowsContentJavaScript = false
         let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 612, height: 792), configuration: config)
+        // Paper is white: a mail's dark-mode styles must not reach it.
+        web.overrideUserInterfaceStyle = .light
         web.navigationDelegate = self
         self.web = web
         web.loadHTMLString(html, baseURL: base)
@@ -116,6 +118,8 @@ private final class PDFJob: NSObject, WKNavigationDelegate {
         let config = WKWebViewConfiguration()
         config.defaultWebpagePreferences.allowsContentJavaScript = false
         let web = WKWebView(frame: CGRect(x: 0, y: 0, width: 612, height: 792), configuration: config)
+        // Paper is white: a mail's dark-mode styles must not reach it.
+        web.overrideUserInterfaceStyle = .light
         web.navigationDelegate = self
         self.web = web
         let loaded: WKWebView? = await withCheckedContinuation { c in

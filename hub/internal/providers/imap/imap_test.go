@@ -475,7 +475,7 @@ func TestSendSubmitsAndAppendsToSent(t *testing.T) {
 		t.Fatalf("send result ref = %+v", res.Ref)
 	}
 	got, err := a.FetchRaw(context.Background(), *res.Ref)
-	if err != nil || !bytes.Equal(got, []byte(raw)) {
+	if err != nil || !bytes.Equal(got, []byte("Bcc: <carol@elsewhere.example>\r\n"+raw)) {
 		t.Fatalf("FetchRaw of sent copy: %v %q", err, got)
 	}
 }

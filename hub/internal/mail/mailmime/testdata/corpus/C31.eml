@@ -1,0 +1,11 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C31 white on white
+Date: Tue, 22 Dec 2026 08:42:00 +0100
+Message-ID: <c31@corpus.example>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<body bgcolor=3D"#000000" text=3D"#ffffff"><p>White text on black body attr=
+ibute.</p></body>

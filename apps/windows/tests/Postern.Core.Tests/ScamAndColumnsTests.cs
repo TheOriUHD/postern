@@ -95,6 +95,11 @@ public class ScamAndColumnsTests
         Assert.Equal(["flag", "attachment", "from", "subject", "date"], ColumnModel.Shown(ColumnModel.Default, 500));
         Assert.Equal(["flag", "attachment", "from", "subject", "tags", "date"], ColumnModel.Shown(ColumnModel.Default, 650));
         Assert.Equal(ColumnModel.Default, ColumnModel.Shown(ColumnModel.Default, 760));
+        // Narrower still, the marks move behind the subject; the list stays a table.
+        Assert.Equal(["flag", "from", "subject", "date"], ColumnModel.Shown(ColumnModel.Default, 460));
+        Assert.Equal(["from", "subject", "date"], ColumnModel.Shown(ColumnModel.Default, ColumnModel.RowsBelow));
+        Assert.Equal(["attachment", "flag"], ColumnModel.BesideSubject(ColumnModel.Default, 400).Order());
+        Assert.Empty(ColumnModel.BesideSubject(ColumnModel.Default, 480));
     }
 
     [Fact]
@@ -113,7 +118,9 @@ public class ScamAndColumnsTests
 
     /// <summary>At every width the columns appear at, the subject is the widest one.</summary>
     [Theory]
-    [InlineData(420)]
+    [InlineData(380)]
+    [InlineData(440)]
+    [InlineData(480)]
     [InlineData(600)]
     [InlineData(640)]
     [InlineData(680)]

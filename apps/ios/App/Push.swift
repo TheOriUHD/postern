@@ -188,6 +188,8 @@ extension PushCenter {
 final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUserNotificationCenterDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         WatchLink.shared.activate()
+        // Follows the app and its windows from the start, also when only a second window comes back.
+        _ = AppLock.shared
         let center = UNUserNotificationCenter.current()
         center.delegate = self
         // The actions change mail without opening the app, so they ask for Face ID, Touch ID or
@@ -303,12 +305,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, @preconcurrency UNUser
         }
         let m = ComposeModel(store: store, request: ComposeRequest(kind: .reply(mode: .reply, messageId: target.id, threadId: threadId)), owner: session.draftOwner(store))
         await m.load()
-        if case .failed(let e) = m.phase {
+        if case .unopened(let e) = m.phase {
             await notifyFailure(e)
             return
         }
         m.editor.setHTML(MailtoLink.textToHTML(text))
-        if await m.send() == nil {
+        // Nil with `.done`: the Hub had it already.
+        if await m.send() == nil, m.phase != .done {
             if case .failed(let e) = m.phase { await notifyFailure(e) } else { await notifyFailure(String(localized: "It is in your drafts.")) }
         } else {
             _ = try? await store.run([.markRead(threadIds: [threadId], read: true)])

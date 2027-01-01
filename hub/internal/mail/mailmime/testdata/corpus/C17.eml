@@ -1,0 +1,12 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C17 broken base64
+Date: Tue, 22 Dec 2026 08:22:00 +0100
+Message-ID: <c17@corpus.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: base64
+
+Zmlyc3QgYmxvY2sgb2YgdGV4dC4g
+!!!garbage***
+c2Vjb25kIGJsb2NrIGFmdGVyIHBhZGRpbmcu

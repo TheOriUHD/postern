@@ -196,7 +196,7 @@ struct AccountPane: View {
         .task { await session.refreshPlus() }
         .onChange(of: user) { reset() }
         .confirmationDialog("Sign out of your Hub on this Mac?", isPresented: $confirmSignOut) {
-            Button("Sign Out", role: .destructive) { Task { await session.signOut() } }
+            Button("Sign Out", role: .destructive) { DraftSafe.standard.removeAll(); Task { await session.signOut() } }
         } message: {
             Text("Mail stored on this Mac is deleted. Your mail stays on your mail servers and your settings stay on your Hub.")
         }
@@ -206,6 +206,7 @@ struct AccountPane: View {
                            confirm: String(localized: "Delete Account"), destructive: true) { pw in
                 do {
                     try await store.api.deleteAccount(password: pw)
+                    DraftSafe.standard.removeAll()
                     await session.signOut()
                     return nil
                 } catch {

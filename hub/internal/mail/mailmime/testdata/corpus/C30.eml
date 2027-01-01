@@ -1,0 +1,16 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C30 position fixed and huge
+Date: Tue, 22 Dec 2026 08:41:00 +0100
+Message-ID: <c30@corpus.example>
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<div style=3D"position:fixed;top:0;left:0;width:100%;height:100%;background=
+:#fff;z-index:99999">FIXEDOVERLAY</div><div style=3D"position:absolute;top:=
+-5000px">offscreen</div><table width=3D"4000"><tr><td>wide table 4000</td><=
+/tr></table><div style=3D"width:0;height:0;overflow:hidden">zerowidth-prehe=
+ader</div><p style=3D"font-size:0">tiny</p><p>Normal paragraph after.</p><d=
+iv style=3D"height:100000px"></div><p>after huge height</p><p style=3D"marg=
+in-top:-500px">negmargin</p>

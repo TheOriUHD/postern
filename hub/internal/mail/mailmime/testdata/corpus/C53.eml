@@ -1,0 +1,48 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C53 attachments to search
+Date: Tue, 22 Dec 2026 09:28:00 +0100
+Message-ID: <c53@corpus.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="=_mixed_94625820"
+
+--=_mixed_94625820
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+see files
+--=_mixed_94625820
+Content-Type: text/plain
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="Ünterlagen Haushalt.txt"
+
+U2NobMO8c3NlbHdvcnQgR2Viw6R1ZGV2ZXJzaWNoZXJ1bmcgc3RlaHQgaGllci4=
+--=_mixed_94625820
+Content-Type: application/pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="plan.pdf"
+
+JVBERi0xLjQKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZy9QYWdlcyAyIDAgUj4+ZW5kb2JqCjIgMCBv
+Ymo8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PmVuZG9iagozIDAgb2JqPDwvVHlw
+ZS9QYWdlL1BhcmVudCAyIDAgUi9NZWRpYUJveFswIDAgNTk1IDg0Ml0vQ29udGVudHMgNCAwIFIv
+UmVzb3VyY2VzPDwvRm9udDw8L0YxIDUgMCBSPj4+Pj4+ZW5kb2JqCjQgMCBvYmo8PC9MZW5ndGgg
+NTg+PnN0cmVhbQpCVCAvRjEgMTggVGYgNTAgNzAwIFRkIChGdd9ib2RlbmhlaXp1bmcgcGRmc3Vj
+aHdvcnQpIFRqIEVUCmVuZHN0cmVhbWVuZG9iago1IDAgb2JqPDwvVHlwZS9Gb250L1N1YnR5cGUv
+VHlwZTEvQmFzZUZvbnQvSGVsdmV0aWNhL0VuY29kaW5nL1dpbkFuc2lFbmNvZGluZz4+ZW5kb2Jq
+CnhyZWYKMCA2CjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAwOSAwMDAwMCBuIAowMDAwMDAw
+MDUyIDAwMDAwIG4gCjAwMDAwMDAxMDEgMDAwMDAgbiAKMDAwMDAwMDIxMSAwMDAwMCBuIAowMDAw
+MDAwMzE0IDAwMDAwIG4gCnRyYWlsZXI8PC9TaXplIDYvUm9vdCAxIDAgUj4+CnN0YXJ0eHJlZgo0
+MDAKJSVFT0Y=
+--=_mixed_94625820
+Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="angebot.docx"
+
+UEsDBBQAAAAAANY1m13HHBc8CAAAAAgAAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbDxUeXBlcy8+
+UEsDBBQAAAAAANY1m10XTQeGcgAAAHIAAAARAAAAd29yZC9kb2N1bWVudC54bWw8dzpkb2N1bWVu
+dCB4bWxuczp3PSJ4Ij48dzpib2R5Pjx3OnA+PHc6cj48dzp0PkRhY2hzYW5pZXJ1bmcgQW5nZWJv
+dHNzdW1tZTwvdzp0PjwvdzpyPjwvdzpwPjwvdzpib2R5Pjwvdzpkb2N1bWVudD5QSwECFAMUAAAA
+AADWNZtdxxwXPAgAAAAIAAAAEwAAAAAAAAAAAAAAgAEAAAAAW0NvbnRlbnRfVHlwZXNdLnhtbFBL
+AQIUAxQAAAAAANY1m10XTQeGcgAAAHIAAAARAAAAAAAAAAAAAACAATkAAAB3b3JkL2RvY3VtZW50
+LnhtbFBLBQYAAAAAAgACAIAAAADaAAAAAAA=
+--=_mixed_94625820--

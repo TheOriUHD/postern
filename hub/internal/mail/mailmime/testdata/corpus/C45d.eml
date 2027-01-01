@@ -1,0 +1,29 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C45d digest
+Date: Tue, 22 Dec 2026 09:09:00 +0100
+Message-ID: <c45d@corpus.example>
+MIME-Version: 1.0
+Content-Type: multipart/digest; boundary="=_digest_78043861"
+
+--=_digest_78043861
+Content-Type: message/rfc822
+
+From: you@work.test
+To: nobody@example.org
+Subject: original subject
+Date: Mon, 21 Dec 2026 10:00:00 +0100
+
+The original body origwort.
+
+--=_digest_78043861
+Content-Type: message/rfc822
+
+From: you@work.test
+To: nobody@example.org
+Subject: second
+Date: Mon, 21 Dec 2026 10:00:00 +0100
+
+The original body origwort.
+
+--=_digest_78043861--

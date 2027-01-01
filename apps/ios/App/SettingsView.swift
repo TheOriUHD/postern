@@ -187,6 +187,15 @@ struct SettingsView: View {
             .navigationDestination(isPresented: Binding(get: { DevShots.opensAI && model != nil }, set: { _ in })) {
                 if let model { AISettings(model: model) }
             }
+            .navigationDestination(isPresented: Binding(get: { DevShots.opensSignatures && model != nil }, set: { _ in })) {
+                if let model {
+                    if DevShots.signaturesTarget == "address" {
+                        AddressSettingsList(store: model.store, demo: session.isDemo)
+                    } else {
+                        SignatureLibraryList(store: model.store)
+                    }
+                }
+            }
             .navigationDestination(isPresented: Binding(get: { DevShots.opensAppearance && model != nil }, set: { _ in })) {
                 if let model { AppearanceSettings(model: model) }
             }
@@ -198,6 +207,7 @@ struct SettingsView: View {
             }
         }
         .tint(Color(hex: model?.account.accent ?? mail.store.settings.accent))
+        .environment(\.closeSheet, dismiss)
         .modifier(ToastOverlay())
         .task {
             let m = SettingsModel(store: mail.store, toasts: toasts)
@@ -250,7 +260,18 @@ struct SettingsView: View {
                 NavigationLink {
                     AddressSettingsList(store: model.store, demo: session.isDemo)
                 } label: {
-                    Label("Addresses & Signatures", systemImage: "signature")
+                    if mail.store.has(MailCapability.signatureLibrary) {
+                        Label("Addresses", systemImage: "at")
+                    } else {
+                        Label("Addresses & Signatures", systemImage: "signature")
+                    }
+                }
+                if mail.store.has(MailCapability.signatureLibrary) {
+                    NavigationLink {
+                        SignatureLibraryList(store: model.store)
+                    } label: {
+                        Label("Signatures", systemImage: "signature")
+                    }
                 }
                 NavigationLink {
                     SigningSettings(api: model.store.api)

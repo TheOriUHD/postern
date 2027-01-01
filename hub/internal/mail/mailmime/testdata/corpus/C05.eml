@@ -1,0 +1,34 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C05 Apple Mail mixed inline PDF
+Date: Tue, 22 Dec 2026 08:05:00 +0100
+Message-ID: <c05@corpus.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="=_mixed_6665057"
+
+--=_mixed_6665057
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<div>Before the pdf, wordbefore.</div>
+--=_mixed_6665057
+Content-Type: application/pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: inline; filename="Angebot März.pdf"
+
+JVBERi0xLjQKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZy9QYWdlcyAyIDAgUj4+ZW5kb2JqCjIgMCBv
+Ymo8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PmVuZG9iagozIDAgb2JqPDwvVHlw
+ZS9QYWdlL1BhcmVudCAyIDAgUi9NZWRpYUJveFswIDAgNTk1IDg0Ml0vQ29udGVudHMgNCAwIFIv
+UmVzb3VyY2VzPDwvRm9udDw8L0YxIDUgMCBSPj4+Pj4+ZW5kb2JqCjQgMCBvYmo8PC9MZW5ndGgg
+NDM+PnN0cmVhbQpCVCAvRjEgMTggVGYgNTAgNzAwIFRkIChhcHBsZXBkZndvcnQpIFRqIEVUCmVu
+ZHN0cmVhbWVuZG9iago1IDAgb2JqPDwvVHlwZS9Gb250L1N1YnR5cGUvVHlwZTEvQmFzZUZvbnQv
+SGVsdmV0aWNhL0VuY29kaW5nL1dpbkFuc2lFbmNvZGluZz4+ZW5kb2JqCnhyZWYKMCA2CjAwMDAw
+MDAwMDAgNjU1MzUgZiAKMDAwMDAwMDAwOSAwMDAwMCBuIAowMDAwMDAwMDUyIDAwMDAwIG4gCjAw
+MDAwMDAxMDEgMDAwMDAgbiAKMDAwMDAwMDIxMSAwMDAwMCBuIAowMDAwMDAwMjk5IDAwMDAwIG4g
+CnRyYWlsZXI8PC9TaXplIDYvUm9vdCAxIDAgUj4+CnN0YXJ0eHJlZgozODUKJSVFT0Y=
+--=_mixed_6665057
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<div>After the pdf, wordafter.</div>
+--=_mixed_6665057--

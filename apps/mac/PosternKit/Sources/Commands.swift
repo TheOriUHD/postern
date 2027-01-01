@@ -63,6 +63,19 @@ public enum MailCommand: Sendable, Hashable {
     case invitePropose(messageId: ID, start: Date, end: Date, comment: String? = nil, response: String? = nil)
     /// A cancelled invite: removes the event from the mailbox's provider calendar.
     case inviteRemoveEvent(messageId: ID)
+    /// Takes an earlier command back (capability "commandRestore"): the Hub puts every message
+    /// back where it was. `before` is what its conversations looked like, shown while it is on
+    /// its way; `read`: the command changed the read state.
+    case restore(commandId: String, before: [ThreadSummary], read: Bool)
+
+    /// Commands the Hub can take back exactly.
+    public var isRestorable: Bool {
+        switch self {
+        case .archive, .moveToInbox, .trash, .spam, .reportPhishing, .move, .markRead, .messageArchive, .messageMoveToInbox,
+             .messageTrash, .messageSpam, .messageMove, .messageMarkRead, .mute(_, true): true
+        default: false
+        }
+    }
 
     public var threadIds: [ID] {
         switch self {
@@ -70,6 +83,7 @@ public enum MailCommand: Sendable, Hashable {
              .move(let t, _), .tag(let t, _, _), .snooze(let t, _), .pin(let t, _), .mute(let t, _), .followUp(let t, _),
              .notifyReplies(let t, _), .reportPhishing(let t):
             return t
+        case .restore(_, let before, _): return before.map(\.id)
         case .unsubscribe(let t): return [t]
         default: return []
         }
@@ -112,6 +126,7 @@ public enum MailCommand: Sendable, Hashable {
         case .inviteRespond: "invite.respond"
         case .invitePropose: "invite.propose"
         case .inviteRemoveEvent: "invite.removeEvent"
+        case .restore: "command.restore"
         }
     }
 
@@ -174,6 +189,7 @@ public enum MailCommand: Sendable, Hashable {
             if let comment, !comment.isEmpty { o["comment"] = .string(comment) }
             if let response { o["response"] = .string(response) }
         case .inviteRemoveEvent(let m): o["messageId"] = .string(m)
+        case .restore(let c, _, _): o["commandId"] = .string(c)
         }
         return o
     }
@@ -220,6 +236,14 @@ public enum Optimistic {
         var t = t
         func uniq(_ a: [ID]) -> [ID] { var seen = Set<ID>(); return a.filter { seen.insert($0).inserted } }
         switch cmd {
+        case .restore(_, let before, let read):
+            if let was = before.first(where: { $0.id == t.id }) {
+                t.inInbox = was.inInbox
+                t.folderIds = was.folderIds
+                t.pinned = was.pinned
+                t.screened = was.screened
+                if read { t.unreadCount = was.unreadCount }
+            }
         case .markRead(_, let read): t.unreadCount = read ? 0 : max(1, t.unreadCount)
         case .flag(_, let f):
             t.flagged = f
@@ -407,7 +431,7 @@ public enum Inverse {
         case .messageFlag(let m, let f): return [.messageFlag(messageIds: m, flagged: !f)]
         case .messageArchive(let m): return [.messageMoveToInbox(messageIds: m)]
         case .messageSpam(let m, let spam): return [.messageSpam(messageIds: m, spam: !spam)]
-        case .delete, .messageTrash, .messageMoveToInbox, .messageMove, .viewEmpty, .folderMarkAllRead, .viewMarkAllRead, .unsubscribe, .inviteRespond, .invitePropose, .inviteRemoveEvent:
+        case .delete, .messageTrash, .messageMoveToInbox, .messageMove, .viewEmpty, .folderMarkAllRead, .viewMarkAllRead, .unsubscribe, .inviteRespond, .invitePropose, .inviteRemoveEvent, .restore:
             return nil
         }
     }

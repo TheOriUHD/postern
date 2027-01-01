@@ -2,6 +2,8 @@ using System.Net;
 using Postern.Core.Api;
 using Postern.Core.Models;
 
+using Postern.Core.Localization;
+
 namespace Postern.Core.Import;
 
 /// <summary>Where an import is: uploading bytes, then the Hub storing messages.</summary>
@@ -105,17 +107,33 @@ public sealed class MailImport(PosternApiClient api)
                     sentBefore += size;
                 }
                 job = await api.FinishImportAsync(job.Id, ct).ConfigureAwait(false);
+                var misses = 0;
                 while (!job.Finished)
                 {
                     progress?.Report(new ImportProgress { Phase = "processing", SentBytes = total, TotalBytes = total, Imported = imported + job.Imported, Failed = failed + localFailed + job.Failed, Total = job.Total });
                     await Task.Delay(PollInterval, ct).ConfigureAwait(false);
-                    job = await api.GetImportAsync(job.Id, ct).ConfigureAwait(false);
+                    // The Hub works on alone: a moment without an answer is no reason to say the import
+                    // failed (the person would start it again and get every message twice).
+                    try
+                    {
+                        job = await api.GetImportAsync(job.Id, ct).ConfigureAwait(false);
+                        misses = 0;
+                    }
+                    catch (PosternApiException e) when (IsPassing(e) && misses++ < 60)
+                    {
+                        // asked again
+                    }
                 }
                 imported += job.Imported;
                 failed += job.Failed + localFailed;
                 if (job.State == "failed") error = job.Error ?? job.State;
                 if (job.State == "cancelled") return new ImportOutcome(imported, failed, error, true);
                 progress?.Report(new ImportProgress { Phase = "processing", SentBytes = total, TotalBytes = total, Imported = imported, Failed = failed, Total = job.Total });
+            }
+            catch (PosternApiException e) when (e.Status == HttpStatusCode.NotFound)
+            {
+                // The job is gone: the Hub restarted while it ran.
+                return new ImportOutcome(imported, failed, Loc.Get("ImportExport_Interrupted"), false);
             }
             catch (OperationCanceledException)
             {
@@ -132,6 +150,9 @@ public sealed class MailImport(PosternApiClient api)
         }
         return new ImportOutcome(imported, failed, error, false);
     }
+
+    private static bool IsPassing(PosternApiException e) =>
+        e.Status is null || (int)e.Status == 429 || ((int)e.Status >= 500 && (int)e.Status != 501);
 
     private async Task UploadFileAsync(string jobId, string path, long size, Action<long> sent, CancellationToken ct)
     {

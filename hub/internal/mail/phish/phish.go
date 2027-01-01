@@ -30,6 +30,7 @@ const (
 	KindFirstTimeSender  = "first_time_sender"
 	KindReplyToMismatch  = "reply_to_mismatch"
 	KindImpersonation    = "impersonation"
+	KindDisguisedFile    = "disguised_file"
 )
 
 // Link is a hyperlink found in a message body.
@@ -93,6 +94,12 @@ func Check(in Input) []mailapi.SecurityWarning {
 		})
 	}
 	return out
+}
+
+// DisguisedFile is the warning for a program named to look like a document.
+func DisguisedFile(name string) mailapi.SecurityWarning {
+	return mailapi.SecurityWarning{Kind: KindDisguisedFile,
+		Message: fmt.Sprintf("%s is a program, not a document. Don't open it unless you know why it was sent.", name)}
 }
 
 func domainOf(email string) string {

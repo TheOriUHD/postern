@@ -189,7 +189,8 @@ public sealed partial class MailPage
     {
         if (m is null) return null;
         static string F(Address a) => string.IsNullOrWhiteSpace(a.Name) ? a.Email : $"{a.Name} <{a.Email}>";
-        return new MailDocument.PrintHeader(m.Subject, F(m.From), m.To.Count > 0 ? string.Join(", ", m.To.Select(F)) : null, m.Cc.Count > 0 ? string.Join(", ", m.Cc.Select(F)) : null, Ui.LongDate(m.Date));
+        return new MailDocument.PrintHeader(m.Subject, F(m.From), m.To.Count > 0 ? string.Join(", ", m.To.Select(F)) : null, m.Cc.Count > 0 ? string.Join(", ", m.Cc.Select(F)) : null, Ui.LongDate(m.Date),
+            m.Attachments.Where(a => !a.Inline && !(m.Invite is not null && IsCalendar(a))).Select(a => a.Filename).ToList());
     }
 
     /// <summary>The body document for a message, with this window's text size and its print header.</summary>

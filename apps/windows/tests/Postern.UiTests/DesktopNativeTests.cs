@@ -71,8 +71,9 @@ public partial class IntegrationTests
         FirstRow(app);
         var nav = app.Find("NavList");
         var row = nav.FindAllChildren(app.By.ByControlType(ControlType.ListItem))
-            .FirstOrDefault(r => (r.Name ?? "").Contains("Junk") || r.FindFirstDescendant(app.By.ByName("Junk")) is not null)
-            ?? throw new InvalidOperationException("no Junk folder in the sidebar");
+            // The mailbox's own folder, below the view of all mailboxes with the same name.
+            .LastOrDefault(r => (r.Name ?? "").Contains("Spam") || r.FindFirstDescendant(app.By.ByName("Spam")) is not null)
+            ?? throw new InvalidOperationException("no Spam folder in the sidebar");
         var from = App.LogText().Length;
         row.Patterns.ScrollItem.PatternOrDefault?.ScrollIntoView();
         App.Wait(400);

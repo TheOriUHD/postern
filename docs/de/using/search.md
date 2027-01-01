@@ -99,12 +99,14 @@ Papierkorb und Spam bleiben außen vor, außer die Abfrage verlangt sie mit `in:
 
 | Du tippst | Findet |
 |---|---|
-| `invoice` | Nachrichten mit einem Wort, das mit „invoice" beginnt (invoice, invoices, invoiced), im Betreff, im Namen oder in der Adresse des Absenders, bei den Empfängern, im Text, in einem Anhangsnamen oder im Text eines Anhangs (PDF, Word, Excel, PowerPoint, OpenDocument und Textdateien). |
+| `invoice` | Nachrichten mit einem Wort, das mit „invoice" beginnt (invoice, invoices, invoiced), im Betreff, im Namen oder in der Adresse des Absenders, bei den Empfängern, im Text, in einem Anhangsnamen oder im Text eines Anhangs (PDF, Word, Excel, PowerPoint, OpenDocument, Textdateien und angehängte E-Mails). |
 | `invoice march` | Nachrichten, die beide Wörter enthalten, irgendwo. |
 | `"march invoice"` | Genau diese Wortfolge. In Anführungszeichen ist `\"` ein Anführungszeichen und `\\` ein Backslash. |
 
 Wörter werden vom Anfang an gefunden: `voice` findet „invoice" nicht. Groß- und Kleinschreibung
-sowie Akzente spielen keine Rolle (`cafe` findet „Café"). Satzzeichen trennen Wörter.
+sowie Akzente spielen keine Rolle (`cafe` findet „Café"), auch mit `from:`, `to:`, `subject:`
+und `filename:`. Satzzeichen trennen Wörter. Chinesische, japanische und koreanische Wörter
+werden überall im Satz gefunden.
 
 ## Begriffe kombinieren
 

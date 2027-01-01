@@ -139,6 +139,7 @@ public enum EngineHost {
         values.isExcludedFromBackup = true
         try? url.setResourceValues(values)
         let json = String(decoding: try JSONEncoder().encode(config), as: UTF8.self)
+        ignoreBrokenPipes()
         let raw: String = try await withCheckedThrowingContinuation { cont in
             queue.async {
                 var err: NSError?
@@ -156,6 +157,11 @@ public enum EngineHost {
         throw EngineError.notLinked
         #endif
     }
+
+    /// A write to a closed connection must not raise a signal: one that reaches the main thread while
+    /// it waits for the window system hangs the app for good (iOS 27, macOS 27). The engine asks for
+    /// the same (hub/engine/engine.go); this holds should anything have set it back.
+    public static func ignoreBrokenPipes() { signal(SIGPIPE, SIG_IGN) }
 
     /// {"url": "http://127.0.0.1:PORT", "token": "…"}; the URL must be plain http on loopback.
     public static func parseEndpoint(_ raw: String) throws -> EngineEndpoint {

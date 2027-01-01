@@ -170,7 +170,7 @@ private struct FolderPicker: View {
 
     private var home: Mailbox? { mailboxes.first }
 
-    private func matches(_ f: Folder) -> Bool { filter.isEmpty || f.path.localizedCaseInsensitiveContains(filter) }
+    private func matches(_ f: Folder) -> Bool { f.matches(filter) }
 
     private var recentRows: [Row] {
         guard filter.isEmpty else { return [] }
@@ -246,7 +246,7 @@ private struct FolderPicker: View {
         return HStack(spacing: 6) {
             Image(systemName: FolderLabel.symbol(r.folder.role))
                 .foregroundStyle(r.folder.color.flatMap { Color(hex: $0) } ?? mb?.swiftColor ?? .secondary)
-            Text(filter.isEmpty && !r.id.hasPrefix("recent:") ? r.folder.name : r.folder.path)
+            Text(filter.isEmpty && !r.id.hasPrefix("recent:") ? r.folder.title : r.folder.shownPath)
             Spacer()
             if showMailbox { Text(mb?.title ?? "").font(.caption).foregroundStyle(.secondary) }
         }

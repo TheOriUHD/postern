@@ -166,6 +166,13 @@ export function formatRelative(date: Date | string, opts: DateFormatOptions = {}
   return rtf.format(Math.round(sec / (365 * 86400)), "year");
 }
 
+let numberLocale: string | undefined;
+
+/** The locale sizes are written in ("1,2 MB" in German): the interface language, set by the app. */
+export function setNumberLocale(locale: string | undefined): void {
+  numberLocale = locale;
+}
+
 export function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
   const units = ["KB", "MB", "GB", "TB"];
@@ -175,7 +182,8 @@ export function formatBytes(n: number): string {
     v /= 1024;
     i++;
   }
-  return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${units[i]}`;
+  const digits = v < 10 ? 1 : 0;
+  return `${v.toLocaleString(numberLocale ?? "en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: false })} ${units[i]}`;
 }
 
 function capitalize(s: string): string {

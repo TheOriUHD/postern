@@ -33,11 +33,23 @@ import (
 	"github.com/ncruces/go-sqlite3"
 	sqlitedriver "github.com/ncruces/go-sqlite3/driver"
 	"github.com/ncruces/go-sqlite3/ext/fts5"
+
 	_ "github.com/ncruces/go-sqlite3/vfs/adiantum" // registers the "adiantum" VFS
+	"postern/hub/internal/textfold"
 )
 
 func init() {
 	sqlite3.AutoExtension(fts5.Register)
+	// fold(text): text without accents, for search filters.
+	sqlite3.AutoExtension(func(c *sqlite3.Conn) error {
+		return c.CreateFunction("fold", 1, sqlite3.DETERMINISTIC|sqlite3.INNOCUOUS, func(ctx sqlite3.Context, arg ...sqlite3.Value) {
+			if arg[0].Type() == sqlite3.NULL {
+				ctx.ResultNull()
+				return
+			}
+			ctx.ResultText(textfold.Fold(arg[0].Text()))
+		})
+	})
 	// "sqlite" for code that opens a database file directly (backups, doctor).
 	sql.Register("sqlite", &sqlitedriver.SQLite{})
 }

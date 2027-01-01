@@ -1,6 +1,7 @@
 import AppKit
 import PosternKit
 import SwiftUI
+import UserNotifications
 
 private extension SettingsStore {
     func binding<V>(_ get: @escaping (SettingsAccount) -> V, _ key: SettingsAccount.CodingKeysPublic, _ encode: @escaping (V) -> JSONValue) -> Binding<V> {
@@ -21,6 +22,12 @@ private extension SettingsStore {
 /// What to notify about, quiet hours, this Mac, default mail app and alert channels (web NotificationSettings).
 struct NotificationsPane: View {
     @Environment(SettingsStore.self) private var store
+    /// macOS doesn't let Postern notify: the switch below can't bring anything.
+    @State private var blocked = false
+
+    private func checkPermission() {
+        Task { blocked = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied }
+    }
 
     var body: some View {
         Form {
@@ -64,6 +71,11 @@ struct NotificationsPane: View {
                     Text("Notifications on this Mac")
                     Text("Shown by macOS whenever Postern is not the window you're working in.")
                 }
+                .disabled(blocked)
+                if blocked {
+                    Label("Notifications are switched off for Postern in System Settings.", systemImage: "bell.slash")
+                        .foregroundStyle(.secondary)
+                }
                 Toggle(isOn: Binding(get: { store.deviceSettings.sound }, set: { v in Task { await store.setDevice("sound", .bool(v)) } })) {
                     Text("Sound")
                     Text("Play a sound with each notification.")
@@ -76,6 +88,8 @@ struct NotificationsPane: View {
                     Text("Banners and alerts")
                     Text("How macOS shows Postern's notifications.")
                 }
+                .onAppear(perform: checkPermission)
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in checkPermission() }
                 DefaultMailAppRow()
             } header: {
                 Text("This Mac")
@@ -292,6 +306,7 @@ private struct AlertChannelEditor: View {
 
 /// Theme, accent, density, reading pane, folding, time format (web AppearanceSettings).
 struct AppearancePane: View {
+    @AppStorage(ReadingHeader.key) private var readingHeader = ReadingHeader.scrolls
     @Environment(SettingsStore.self) private var store
     @Environment(AppSession.self) private var session
 
@@ -329,6 +344,12 @@ struct AppearancePane: View {
                     Text("Where an open conversation appears next to the list.")
                 }
                 .pickerStyle(.segmented)
+                Picker(selection: $readingHeader) {
+                    ForEach(ReadingHeader.allCases) { Text($0.title).tag($0) }
+                } label: {
+                    Text("Above the message")
+                    Text("What stays in view while you scroll a message. This choice is for this Mac.")
+                }
                 if session.store?.has("listColumns") ?? false {
                     Picker(selection: store.binding(\.listLayout, .listLayout)) {
                         Text("Rows").tag(ListLayout.rows)

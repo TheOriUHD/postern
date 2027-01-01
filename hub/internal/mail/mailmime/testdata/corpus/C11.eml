@@ -1,0 +1,10 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C11 =?iso-2022-jp?B?GyRCRnxLXDhsJE43b0w+GyhC?=
+Date: Tue, 22 Dec 2026 08:12:00 +0100
+Message-ID: <c11@corpus.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=iso-2022-jp
+Content-Transfer-Encoding: 7bit
+
+こんにちは世界。これは日本語のメールです。

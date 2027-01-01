@@ -68,6 +68,8 @@ struct SubscriptionsView: View {
                 }
                 .task { await load() }
                 .refreshable { await load() }
+                // After Undo (or mail moved elsewhere) the counts are read again.
+                .onChange(of: model.store.counts) { Task { await load() } }
                 .confirmationDialog(askTitle, isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), titleVisibility: .visible, presenting: asking) { list in
                     Button("Unsubscribe and Archive") { run(list, archive: true) }
                     Button("Unsubscribe") { run(list, archive: false) }
@@ -92,6 +94,10 @@ struct SubscriptionsView: View {
             }
         } else if subs.isEmpty {
             ContentUnavailableView("No mailing lists or newsletters in the last year.", systemImage: "newspaper")
+        } else if rows.isEmpty && query.isEmpty {
+            // Nothing passes the "Show" filter: that is no failed search.
+            ContentUnavailableView(filter == .unsubscribed ? String(localized: "Nothing unsubscribed yet") : String(localized: "No subscriptions left"),
+                                   systemImage: "newspaper")
         } else if rows.isEmpty {
             ContentUnavailableView.search(text: query)
         } else {

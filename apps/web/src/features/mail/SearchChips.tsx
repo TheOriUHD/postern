@@ -20,7 +20,7 @@ const ATTACHMENT_LABEL: Record<AttachmentChipValue, string> = {
 const SYSTEM_FOLDERS: Array<{ value: string; label: string }> = [
   { value: "inbox", label: N_("Inbox") },
   { value: "sent", label: N_("Sent") },
-  { value: "archive", label: N_("Archive") },
+  { value: "archive", label: N_("Archive|folder") },
   { value: "drafts", label: N_("Drafts") },
   { value: "trash", label: N_("Trash") },
   { value: "spam", label: N_("Spam") },

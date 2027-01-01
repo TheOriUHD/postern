@@ -441,11 +441,18 @@ dass sein Zustimmungsbildschirm veröffentlicht ist („In production“): Token
 
 | Meldung | Ursache und Lösung |
 |---|---|
-| „The server rejected the sign-in. Check the username and password. Gmail, iCloud, Yahoo and many others require an app-specific password when two-step verification is on.“ | Nimm ein App-Passwort deines Anbieters. Siehe die Seite deines Anbieters unter [Anbieter](providers.md). |
-| „Couldn't connect to imap.example.com: the connection timed out. Check the server name, port and security setting.“ | Falscher Host oder Port, oder eine Firewall blockiert ausgehende Verbindungen vom Hub. Teste vom Hub-Rechner aus: `nc -vz imap.example.com 993`. |
+| „Den Posteingangsserver imap.example.com gibt es nicht. Prüfe die Schreibweise des Servernamens.“ | Tippfehler im Servernamen, oder dein Hub hat kein funktionierendes DNS. Dieselbe Meldung gibt es für den Postausgangsserver. |
+| „… hat die Verbindung auf Port 993 abgelehnt …“ / „… hat auf Port 993 nicht geantwortet …“ | Falscher Port oder falsche Sicherheitseinstellung, oder eine Firewall blockiert ausgehende Verbindungen vom Hub. Teste vom Hub-Rechner aus: `nc -vz imap.example.com 993`. |
+| „Das Zertifikat des Posteingangsservers … gilt nicht für diesen Namen / ist abgelaufen / stammt von einem Aussteller, dem nicht vertraut wird.“ | Nimm den Servernamen, den dein Anbieter nennt; ein abgelaufenes Zertifikat muss der Anbieter erneuern. |
+| „… nutzt auf Port … kein TLS“ / „… bietet auf Port … kein STARTTLS an“ | Wechsle zwischen TLS und STARTTLS oder nimm den Port des Anbieters. |
+| „… ist gerade ausgelastet und hat die Anmeldung nicht angenommen. …“ | Der Anbieter begrenzt Anmeldungen oder hat eine kurze Störung. |
+| „… hat die Anmeldung abgelehnt …“ | Falscher Benutzername oder falsches Passwort, oder dein Anbieter verlangt ein App-Passwort. Siehe die Seite deines Anbieters unter [Anbieter](providers.md). |
+| „Der IMAP-Zugriff ist für dieses Postfach ausgeschaltet. …“ | Schalte IMAP in den Einstellungen deines Anbieters ein. |
 | „This mailbox is already connected. Update its credentials instead.“ | Es ist schon da. Nutze **Erneut verbinden** unter **Einstellungen → Postfächer**. |
 | „Gmail sign-in needs a Google OAuth client configured by the Hub admin (and an HTTPS address). You can use an app password with IMAP instead.“ | Siehe [Gmail](providers/gmail.md). |
 | „Google sign-in isn't set up on this Hub. An administrator can add a Google OAuth client in Settings → Providers.“ | Der Admin hat keinen Google-Client hinzugefügt. Bei Microsoft gilt dasselbe. |
+
+Die technische Ursache (die Antwort des Servers) steht im Protokoll des Hubs unter „connection check failed“.
 
 ### „Having trouble getting new mail. Trying again automatically.“
 

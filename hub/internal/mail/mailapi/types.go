@@ -61,6 +61,16 @@ type Signature struct {
 	HTML string `json:"html"`
 }
 
+// LibrarySignature is protocol LibrarySignature: one entry of a person's
+// signature library.
+type LibrarySignature struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	HTML      string `json:"html"`
+	SortOrder int    `json:"sortOrder"`
+	UpdatedAt string `json:"updatedAt"`
+}
+
 // Placement values.
 const (
 	SignatureAbove = "above"
@@ -381,6 +391,9 @@ type OutboxItem struct {
 	CreatedAt     string    `json:"createdAt"`
 	// Archive: the conversation is archived once this is sent.
 	Archive bool `json:"archive,omitempty"`
+	// MaybeSent (failed only): it may have been delivered; sending it again
+	// can deliver it twice.
+	MaybeSent bool `json:"maybeSent,omitempty"`
 }
 
 // Template is protocol Template.
@@ -483,14 +496,16 @@ type Command struct {
 	MessageID  string   `json:"messageId,omitempty"`
 	FolderID   string   `json:"folderId,omitempty"`
 	TagID      string   `json:"tagId,omitempty"`
-	Email      string   `json:"email,omitempty"`
-	Read       *bool    `json:"read,omitempty"`
-	Flagged    *bool    `json:"flagged,omitempty"`
-	Spam       *bool    `json:"spam,omitempty"`
-	Safe       *bool    `json:"safe,omitempty"` // thread.markSafe
-	Add        *bool    `json:"add,omitempty"`
-	Pinned     *bool    `json:"pinned,omitempty"`
-	Muted      *bool    `json:"muted,omitempty"`
+	// command.restore: the command to take back.
+	CommandID string `json:"commandId,omitempty"`
+	Email     string `json:"email,omitempty"`
+	Read      *bool  `json:"read,omitempty"`
+	Flagged   *bool  `json:"flagged,omitempty"`
+	Spam      *bool  `json:"spam,omitempty"`
+	Safe      *bool  `json:"safe,omitempty"` // thread.markSafe
+	Add       *bool  `json:"add,omitempty"`
+	Pinned    *bool  `json:"pinned,omitempty"`
+	Muted     *bool  `json:"muted,omitempty"`
 	// NotifyReplies: thread.notifyReplies.
 	NotifyReplies *bool   `json:"notifyReplies,omitempty"`
 	VIP           *bool   `json:"vip,omitempty"`

@@ -157,3 +157,14 @@ func TestTextAndLimits(t *testing.T) {
 		t.Errorf("not clipped: %d", len(got))
 	}
 }
+
+func TestAttachedMessageIsRead(t *testing.T) {
+	eml := "Subject: Inner subject\r\nFrom: c@example.test\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n" +
+		"--b\r\nContent-Type: text/plain; charset=utf-8\r\n\r\ninnerword\r\n--b\r\nContent-Type: text/plain\r\nContent-Disposition: attachment; filename=n.txt\r\n\r\nfileword\r\n--b--\r\n"
+	got := Extract("x.eml", "message/rfc822", []byte(eml))
+	for _, want := range []string{"Inner subject", "innerword", "n.txt", "fileword"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q missing in %q", want, got)
+		}
+	}
+}

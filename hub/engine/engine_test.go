@@ -9,7 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"os/signal"
 	"postern/hub/internal/clientmode/fakehub"
+	"syscall"
 )
 
 func status(t *testing.T) map[string]any {
@@ -138,4 +140,11 @@ func waitEmpty(t *testing.T, dir string) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	t.Fatal("data dir not wiped")
+}
+
+// A SIGPIPE on the main thread can hang the whole app (see init).
+func TestBrokenPipesRaiseNoSignal(t *testing.T) {
+	if !signal.Ignored(syscall.SIGPIPE) {
+		t.Fatal("SIGPIPE is not ignored in the app's process")
+	}
 }

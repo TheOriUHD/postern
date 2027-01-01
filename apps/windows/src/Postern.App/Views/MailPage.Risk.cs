@@ -37,8 +37,35 @@ public sealed partial class MailPage
 
     private void InitRisk()
     {
-        // The banner never takes the whole pane: with a low pane it scrolls and the text stays in reach.
-        Reader.SizeChanged += (_, e) => RiskScroll.MaxHeight = Math.Clamp(e.NewSize.Height - 250, 150, 420);
+        Reader.SizeChanged += (_, _) => FitLowPane();
+    }
+
+    /// <summary>Below this height (a pane under the list, a small window) the parts above the text give up height.</summary>
+    private const double ReaderFoldHeight = 640;
+    private bool _riskOpen;
+
+    /// <summary>The text and the reply bar always keep their room: in a low pane the box leaves its reasons to "Why?",
+    /// and attachments take one row that scrolls.</summary>
+    private void FitLowPane()
+    {
+        var height = Reader.ActualHeight;
+        if (height <= 0) return;
+        var low = height < ReaderFoldHeight;
+        var hasReasons = RiskReasons.Children.Count > 0;
+        var folded = low && hasReasons && !_riskOpen;
+        RiskReasons.Visibility = hasReasons && !folded ? Visibility.Visible : Visibility.Collapsed;
+        RiskSentFrom.Visibility = folded ? Visibility.Collapsed : Visibility.Visible;
+        RiskWhy.Visibility = folded ? Visibility.Visible : Visibility.Collapsed;
+        RiskScroll.MaxHeight = Math.Clamp(height - 330, 140, 420);
+        AttachmentThumbs.MaxHeight = low ? 104 : 200;
+        Attachments.MaxHeight = low ? 62 : 124;
+    }
+
+    private void OnRiskWhy(object sender, RoutedEventArgs e)
+    {
+        _riskOpen = true;
+        FitLowPane();
+        RiskSafe.Focus(FocusState.Programmatic);
     }
 
     /// <summary>The engine agrees now: stop overriding.</summary>
@@ -131,7 +158,8 @@ public sealed partial class MailPage
         if (reasons.Count > 0) reasons.AddRange(m.Warnings.Where(w => w.Kind == SecurityWarning.FirstTimeSender).Select(w => w.Message));
         foreach (var r in reasons) RiskReasons.Children.Add(Reason("•", r));
         if (ai is { IsLegit: false }) RiskReasons.Children.Add(Reason("\uE945", AiLine(ai)));
-        RiskReasons.Visibility = RiskReasons.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _riskOpen = false;
+        FitLowPane();
         RiskSpam.Visibility = _query.View == "spam" ? Visibility.Collapsed : Visibility.Visible;
         RiskSpam.Style = (Style)Application.Current.Resources[dangerous ? "AccentButtonStyle" : "DefaultButtonStyle"];
         RiskScroll.ChangeView(null, 0, null, true);

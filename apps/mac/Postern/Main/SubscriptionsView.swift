@@ -104,6 +104,10 @@ struct SubscriptionsSheet: View {
             }
         } else if subs.isEmpty {
             ContentUnavailableView("No mailing lists or newsletters in the last year.", systemImage: "newspaper")
+        } else if rows.isEmpty && query.isEmpty {
+            // Nothing passes the "Show" filter: that is no failed search.
+            ContentUnavailableView(filter == .unsubscribed ? String(localized: "Nothing unsubscribed yet") : String(localized: "No subscriptions left"),
+                                   systemImage: "newspaper")
         } else if rows.isEmpty {
             ContentUnavailableView.search(text: query)
         } else {

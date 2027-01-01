@@ -79,6 +79,7 @@ type Adapter struct {
 	gmail    bool
 	delim    rune
 	nsPrefix string // personal namespace prefix, e.g. "INBOX."
+	retrying bool   // Apply: this operation was begun before (apply.go, moveTo)
 	selected string // currently selected mailbox ("" = none)
 	readOnly bool
 
@@ -174,7 +175,7 @@ func (a *Adapter) Check(ctx context.Context) error {
 	if a.cfg.SMTP != nil && a.cfg.SMTP.Host != "" {
 		cl, err := a.dialSMTP(ctx)
 		if err != nil {
-			return err
+			return &provider.OutgoingError{Err: err}
 		}
 		_ = cl.Quit()
 		_ = cl.Close()
@@ -473,6 +474,9 @@ func mapError(err error) error {
 	}
 	if ie.Type == goimap.StatusResponseTypeBad {
 		return &provider.PermanentError{Err: err}
+	}
+	if ie.Type == goimap.StatusResponseTypeNo {
+		return &provider.RefusedError{Err: err}
 	}
 	return err
 }

@@ -183,10 +183,12 @@
 }
 
 .nav-heading-action {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
+  margin: -2px 0;
   border-radius: 5px;
   color: var(--faint);
 }
@@ -194,6 +196,18 @@
 .nav-heading-action:hover {
   background: var(--hover);
   color: var(--ink);
+}
+
+/* The picture stays small; the area that can be hit does not. */
+.nav-heading-action::after,
+.mb-toggle::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--hit);
+  height: var(--hit);
+  transform: translate(-50%, -50%);
 }
 
 .nav-heading-action svg {
@@ -297,10 +311,12 @@
 }
 
 .mb-toggle {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
+  margin: 0 -2px;
   border-radius: 5px;
   color: var(--faint);
   flex: none;
@@ -699,7 +715,8 @@ button.health-btn::after {
 .pane-bottom .list-pane {
   width: auto;
   height: 44%;
-  min-height: 220px;
+  /* Its head and five conversations (MailLayout); a lower window shows list or message, not both. */
+  min-height: var(--list-min, 220px);
   border-right: 0;
   border-bottom: 1px solid var(--line);
 }
@@ -790,9 +807,10 @@ button.health-btn::after {
   padding: 6px 0 6px 6px;
 }
 
+/* The title keeps its room; the controls beside it give way first. */
 .list-heading {
-  flex: 1;
-  min-width: 0;
+  flex: 1 0 auto;
+  max-width: 62%;
   display: grid;
 }
 
@@ -1459,6 +1477,36 @@ mark.hl {
   align-items: center;
 }
 
+/* The row's own words wrap; recipient, subject and reason are never squeezed out by the buttons. */
+.list-pane.is-wide .list-scroll {
+  container-type: inline-size;
+}
+
+@container (max-width: 560px) {
+  .local-row {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .local-row > .row-main {
+    flex: 1 1 100%;
+  }
+  .local-row > .row-actions-static {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+}
+
+.row-line3.outbox-tried {
+  color: color-mix(in oklab, var(--warn) 82%, var(--ink));
+  white-space: normal;
+}
+
+.local-row .row-line3.error-text {
+  white-space: normal;
+}
+
 .local-wrap + .local-wrap {
   margin-top: 0;
 }
@@ -1946,6 +1994,23 @@ mark.hl {
   padding: 2px 16px 14px;
 }
 
+/* A very long subject must not push the message off the screen: three lines, the rest on a
+   click. */
+.thread-subject.is-clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.thread-subject.can-open {
+  cursor: pointer;
+}
+@media print {
+  .thread-subject.is-clamped {
+    display: block;
+  }
+}
+
 .thread-subject {
   font-size: 25px;
   line-height: 1.18;
@@ -1953,6 +2018,51 @@ mark.hl {
   color: var(--ink);
   text-wrap: balance;
   overflow-wrap: anywhere;
+}
+
+/* "Subject stays" / "Subject and sender stay" (features/mail/readingHead.ts). */
+.reading-scroll:is([data-head="subject"], [data-head="sender"]) {
+  scroll-padding-top: calc(var(--stick-head) + 8px);
+}
+.reading-scroll:is([data-head="subject"], [data-head="sender"]) .reading-inner {
+  padding-top: 0;
+}
+.reading-scroll:is([data-head="subject"], [data-head="sender"]) .thread-head {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  margin: 0 -8px;
+  padding: 14px 24px 10px;
+  background: var(--surface);
+}
+.reading-scroll:is([data-head="subject"], [data-head="sender"]) .thread-subject.is-clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.thread-after {
+  padding: 0 16px 14px;
+}
+.reading-scroll[data-head="sender"] .msg-stick {
+  position: sticky;
+  top: var(--stick-head);
+  z-index: 5;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--raised);
+  /* The strip above it, between head and header, stays covered as the message passes under. */
+  box-shadow: 0 1px 0 var(--line);
+}
+.reading-scroll[data-head="sender"] .msg-stick .msg-privacy {
+  margin-bottom: 0;
+  padding-bottom: 8px;
+}
+/* On a very low window nothing may stay: there would be no room left to read. */
+@media (max-height: 480px) {
+  .reading-scroll[data-head] .thread-head,
+  .reading-scroll[data-head] .msg-stick {
+    position: static;
+  }
 }
 
 .thread-chips {
@@ -1976,7 +2086,7 @@ mark.hl {
 
 .chip-info {
   --chip-bg: var(--warn-soft);
-  --chip-fg: var(--warn);
+  --chip-fg: color-mix(in oklab, var(--warn) 82%, var(--ink));
 }
 
 .chip-action {
@@ -1995,7 +2105,7 @@ mark.hl {
 
 .chip-ok {
   --chip-bg: var(--ok-soft);
-  --chip-fg: var(--ok);
+  --chip-fg: color-mix(in oklab, var(--ok) 82%, var(--ink));
 }
 
 .ai-btn {
@@ -3098,10 +3208,19 @@ mark.hl {
   body.is-printing .banner,
   body.is-printing .msg-quote-toggle,
   body.is-printing .msg-more,
-  body.is-printing .atts,
   body.is-printing .drawer-scrim,
   body.is-printing [data-sonner-toaster] {
     display: none !important;
+  }
+  /* The files stay named on paper (and pictures shown); the buttons for them don't. */
+  body.is-printing .atts-all,
+  body.is-printing .att .icon-btn,
+  body.is-printing .att .btn {
+    display: none !important;
+  }
+  body.is-printing .att-grid,
+  body.is-printing .att {
+    break-inside: avoid;
   }
   body.is-printing .msg {
     box-shadow: none;
@@ -3185,6 +3304,7 @@ mark.hl {
     width: 100%;
     min-width: 0;
     height: auto;
+    min-height: 0;
     border: 0;
   }
   .reading-pane {
@@ -4518,7 +4638,9 @@ mark.hl {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 36px;
+  overflow: hidden;
   max-width: 9.5rem;
   height: 28px;
   margin-right: 4px;
@@ -4540,6 +4662,23 @@ mark.hl {
   background: var(--accent-soft);
   box-shadow: none;
   color: var(--accent-text);
+}
+
+.account-menu-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.account-menu-btn .account-menu-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.select-rest {
+  padding: 0 10px 8px;
+  text-align: center;
+  font-size: 12.5px;
 }
 
 .account-menu-btn svg {
@@ -4830,8 +4969,37 @@ mark.hl {
 
 /* ── Column layout: the list as a table ─────────────────────────────── */
 
+/* Beside a message: the width is worked out in MailLayout, and can be dragged. */
 .app.pane-right.is-columns .list-pane {
-  width: min(clamp(420px, 56%, 820px), calc(100% - 380px));
+  width: var(--list-split, clamp(380px, 56%, 820px));
+  min-width: 0;
+}
+
+/* The list pane draws the line itself; the handle lies over it. */
+.list-divider {
+  position: relative;
+  z-index: 4;
+  flex: none;
+  width: 9px;
+  margin: 0 -4px 0 -5px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.list-divider:hover::after,
+.list-divider:active::after,
+.list-divider:focus-visible::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 3px;
+  background: var(--accent);
+}
+
+.list-divider:focus-visible {
+  outline: none;
 }
 
 .col-head-group {
@@ -4903,11 +5071,73 @@ button.col-h-btn:hover {
 .col-h.col-size .col-h-btn {
   justify-content: flex-end;
 }
-.col-h.drop-before {
-  box-shadow: inset 2px 0 0 var(--accent);
+.col-h-dot {
+  justify-content: center;
+  align-items: center;
 }
-.col-h.drop-after {
-  box-shadow: inset -2px 0 0 var(--accent);
+.col-h-ring {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--muted);
+}
+/* A column can be held and moved; a finger on the header drags it, not the page. */
+.col-h[data-col] {
+  touch-action: none;
+}
+/* Only while one is held: the others slide to make room. */
+.col-head.is-moving .col-h[data-col] {
+  transition: transform 160ms var(--ease-out);
+}
+.col-head.is-moving .col-h::before,
+.col-head.is-moving .col-resize {
+  display: none;
+}
+/* The place it would take, tinted. The held title itself is on the chip. */
+.col-h.is-held {
+  background: var(--accent-soft);
+  border-radius: var(--radius-xs);
+}
+.col-h.is-held > * {
+  visibility: hidden;
+}
+.col-chip {
+  position: absolute;
+  left: 0;
+  top: 1px;
+  bottom: 2px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  border-radius: var(--radius-sm);
+  background: var(--raised);
+  box-shadow:
+    0 0 0 1px var(--line-strong),
+    var(--shadow-pop);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink);
+  pointer-events: none;
+}
+.col-chip svg {
+  width: 12px;
+  height: 12px;
+}
+.col-chip.is-dropping {
+  transition: transform 160ms var(--ease-out);
+}
+.is-moving-column,
+.is-moving-column * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .col-head.is-moving .col-h[data-col],
+  .col-chip.is-dropping {
+    transition: none;
+  }
 }
 .col-resize {
   position: absolute;

@@ -73,7 +73,8 @@ func TestBodiesAttachmentsAndSanitizing(t *testing.T) {
 	if code := e.getJSON("/api/v1/messages/"+m.ID, userA, &msgAPI); code != 200 {
 		t.Fatalf("GET message %d", code)
 	}
-	if len(msgAPI.Attachments) != 2 || msgAPI.Invite == nil || msgAPI.Invite.Summary != "Planning" || msgAPI.Invite.MyStatus != "needs-action" {
+	// The picture, the PDF and the invitation (listed so a forward carries it).
+	if len(msgAPI.Attachments) != 3 || msgAPI.Attachments[2].Filename != "invite.ics" || msgAPI.Invite == nil || msgAPI.Invite.Summary != "Planning" || msgAPI.Invite.MyStatus != "needs-action" {
 		t.Fatalf("message API: %s", jsonOf(msgAPI))
 	}
 	hasLinkWarn := false

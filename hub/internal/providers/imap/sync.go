@@ -49,6 +49,13 @@ func (a *Adapter) Sync(ctx context.Context, state []byte, sink provider.Sink, op
 		a.log.Debug("imap: slow folder list", "took", d.Round(time.Millisecond), "folders", len(infos))
 	}
 	folders := reported(infos)
+	for i, f := range folders {
+		// Unread mail that is marked \Deleted doesn't count (the server's
+		// UNSEEN includes it).
+		if fs := st.Folders[f.RemoteID]; fs != nil && f.Unread > 0 {
+			folders[i].Unread = max(f.Unread-fs.HiddenNew.Len(), 0)
+		}
+	}
 	now := a.now()
 	if h := folderHash(folders); h != st.FolderHash || now.Sub(st.FoldersAt) >= folderReportEvery {
 		if err := sink.Folders(ctx, folders, true); err != nil {
@@ -138,7 +145,7 @@ type syncStep struct {
 
 // needsSelect decides from LIST-STATUS data whether a folder can be skipped.
 func (a *Adapter) needsSelect(fi *folderInfo, fs *folderState, opts provider.SyncOptions, now time.Time, explicit bool) bool {
-	if fs.UIDValidity == 0 || !fs.Done || explicit || fi.status == nil {
+	if fs.UIDValidity == 0 || !fs.Done || !fs.HiddenChecked || explicit || fi.status == nil {
 		return true
 	}
 	s := fi.status
@@ -236,6 +243,7 @@ func (a *Adapter) syncFolder(ctx context.Context, fi *folderInfo, fs *folderStat
 			fs.FlagsAt, fs.FullAt, fs.ExpungeAt = now, now, now
 			fs.Known = nil
 			fs.RelistSince = opts.StartedAt
+			fs.HiddenChecked = true
 		}
 		uv := fs.UIDValidity
 
@@ -250,8 +258,14 @@ func (a *Adapter) syncFolder(ctx context.Context, fi *folderInfo, fs *folderStat
 			newCount = n
 		}
 
+		if !fs.HiddenChecked {
+			if err := a.findDeleted(ctx, c, name, fs, sink); err != nil {
+				return err
+			}
+		}
+
 		// 2. Flag changes for known messages.
-		if fs.Known.Len() > 0 {
+		if fs.Known.Len() > 0 || fs.Hidden.Len() > 0 {
 			if a.condstore() && fs.HighestModSeq != 0 && sel.HighestModSeq != 0 {
 				if sel.HighestModSeq != fs.HighestModSeq {
 					if err := a.condstoreFlags(ctx, c, name, fs, oldNext, sink); err != nil {
@@ -286,7 +300,7 @@ func (a *Adapter) syncFolder(ctx context.Context, fi *folderInfo, fs *folderStat
 		cs := a.condstore()
 		check := exists != fs.Count+uint32(newCount) ||
 			cs && (newCount > 0 || uint32(sel.UIDNext) != oldNext || now.Sub(fs.ExpungeAt) >= condstoreExpungeEvery)
-		if check && fs.Known.Len() > 0 {
+		if check && (fs.Known.Len() > 0 || fs.Hidden.Len() > 0) {
 			if err := a.detectExpunges(ctx, c, name, uv, fs, sink); err != nil {
 				return err
 			}
@@ -332,9 +346,12 @@ func (a *Adapter) fetchNew(ctx context.Context, c *imapclient.Client, fi *folder
 		n := min(len(uids), step.batch)
 		chunk := uids[:n]
 		uids = uids[n:]
-		msgs, err := a.fetchMessages(ctx, c, fi.RemoteID, fs.UIDValidity, chunk, true)
+		msgs, deleted, err := a.fetchMessages(ctx, c, fi.RemoteID, fs.UIDValidity, chunk, true)
 		if err != nil {
 			return total, err
+		}
+		for _, b := range deleted {
+			fs.hide(uint32(b.UID), parseFlags(b.Flags).seen)
 		}
 		if len(msgs) > 0 {
 			if err := step.sink.Upsert(ctx, msgs); err != nil {
@@ -347,7 +364,7 @@ func (a *Adapter) fetchNew(ctx context.Context, c *imapclient.Client, fi *folder
 			fs.Digest.add(uint32(uid), flagStringOf(m))
 		}
 		fs.UIDNext = uint32(chunk[len(chunk)-1]) + 1
-		total += len(msgs)
+		total += len(msgs) + len(deleted)
 		// New mail is never starved by backfill, but a huge influx (e.g.
 		// after weeks offline) is spread over several steps.
 		step.budget -= len(msgs)
@@ -398,16 +415,37 @@ func (a *Adapter) condstoreFlags(ctx context.Context, c *imapclient.Client, name
 		return mapError(err)
 	}
 	var ups []provider.FlagUpdate
+	var hidden []*imapclient.FetchMessageBuffer
+	var back []goimap.UID
 	for _, b := range bufs {
-		if !fs.Known.Contains(uint32(b.UID)) || uint32(b.UID) >= below {
+		u := uint32(b.UID)
+		if u >= below {
 			continue
 		}
-		ups = append(ups, flagUpdate(name, fs.UIDValidity, b))
+		deleted := parseFlags(b.Flags).deleted
+		switch {
+		case fs.Hidden.Contains(u):
+			if !deleted {
+				back = append(back, b.UID)
+			} else {
+				fs.hide(u, parseFlags(b.Flags).seen)
+			}
+		case !fs.Known.Contains(u):
+		case deleted:
+			hidden = append(hidden, b)
+		default:
+			ups = append(ups, flagUpdate(name, fs.UIDValidity, b))
+		}
 	}
 	if len(ups) > 0 {
-		return sink.Flags(ctx, ups)
+		if err := sink.Flags(ctx, ups); err != nil {
+			return err
+		}
 	}
-	return nil
+	if err := a.hideKnown(ctx, name, fs, hidden, sink); err != nil {
+		return err
+	}
+	return a.unhideUIDs(ctx, c, name, fs, back, sink)
 }
 
 func flagUpdate(name string, uv uint32, b *imapclient.FetchMessageBuffer) provider.FlagUpdate {
@@ -426,11 +464,11 @@ func flagUpdate(name string, uv uint32, b *imapclient.FetchMessageBuffer) provid
 // range) and reports every known message in buckets whose digest changed.
 // Known messages missing from the response were expunged.
 func (a *Adapter) resyncFlags(ctx context.Context, c *imapclient.Client, name string, fs *folderState, below uint32, full bool, sink provider.Sink) error {
-	if fs.Known.Len() == 0 || fs.Low >= below {
+	if fs.Known.Len() == 0 && fs.Hidden.Len() == 0 || fs.Low >= below {
 		return nil
 	}
 	lo := fs.Low
-	if !full {
+	if !full && fs.Known.Len() > 0 {
 		lo = fs.Known.NthFromTop(recentWindow) &^ (1<<bucketShift - 1)
 		if lo < fs.Low {
 			lo = fs.Low
@@ -446,9 +484,29 @@ func (a *Adapter) resyncFlags(ctx context.Context, c *imapclient.Client, name st
 	}
 	cur := map[uint32]*imapclient.FetchMessageBuffer{}
 	newDig := digests{}
+	var hidden []*imapclient.FetchMessageBuffer
+	var back []goimap.UID
+	present := map[uint32]bool{}
 	for _, b := range bufs {
 		u := uint32(b.UID)
-		if u < lo || u >= below || !fs.Known.Contains(u) {
+		if u < lo || u >= below {
+			continue
+		}
+		present[u] = true
+		deleted := parseFlags(b.Flags).deleted
+		if fs.Hidden.Contains(u) {
+			if !deleted {
+				back = append(back, b.UID)
+			} else {
+				fs.hide(u, parseFlags(b.Flags).seen)
+			}
+			continue
+		}
+		if !fs.Known.Contains(u) {
+			continue
+		}
+		if deleted {
+			hidden = append(hidden, b)
 			continue
 		}
 		cur[u] = b
@@ -458,7 +516,7 @@ func (a *Adapter) resyncFlags(ctx context.Context, c *imapclient.Client, name st
 	var gone []provider.MessageRef
 	var goneUIDs []uint32
 	fs.Known.Each(func(u uint32) {
-		if u >= lo && u < below && cur[u] == nil {
+		if u >= lo && u < below && !present[u] {
 			gone = append(gone, provider.MessageRef{RemoteID: remoteID(fs.UIDValidity, goimap.UID(u)), FolderRemoteID: name})
 			goneUIDs = append(goneUIDs, u)
 		}
@@ -499,7 +557,22 @@ func (a *Adapter) resyncFlags(ctx context.Context, c *imapclient.Client, name st
 			delete(fs.Digest, k)
 		}
 	}
-	return nil
+	fs.dropGoneHidden(lo, below, func(u uint32) bool { return present[u] })
+	if len(hidden) > 0 {
+		var refs []provider.MessageRef
+		for _, b := range hidden {
+			refs = append(refs, provider.MessageRef{RemoteID: remoteID(fs.UIDValidity, b.UID), FolderRemoteID: name})
+		}
+		if err := sink.Delete(ctx, refs); err != nil {
+			return err
+		}
+		for _, b := range hidden {
+			// Not in newDig: the bucket digest is already without it.
+			fs.hide(uint32(b.UID), parseFlags(b.Flags).seen)
+			fs.Known.Remove(uint32(b.UID))
+		}
+	}
+	return a.unhideUIDs(ctx, c, name, fs, back, sink)
 }
 
 // detectExpunges diffs the known set against UID SEARCH.
@@ -513,6 +586,7 @@ func (a *Adapter) detectExpunges(ctx context.Context, c *imapclient.Client, name
 		return mapError(err)
 	}
 	present := fromIMAPSet(data.All)
+	fs.dropGoneHidden(lo, ^uint32(0), present.Contains)
 	var gone []provider.MessageRef
 	var goneUIDs []uint32
 	fs.Known.Each(func(u uint32) {
@@ -602,7 +676,7 @@ func (a *Adapter) backfill(ctx context.Context, c *imapclient.Client, fi *folder
 		finished = lo == 1
 	}
 	if len(uids) > 0 {
-		msgs, err := a.fetchMessages(ctx, c, fi.RemoteID, fs.UIDValidity, uids, false)
+		msgs, deleted, err := a.fetchMessages(ctx, c, fi.RemoteID, fs.UIDValidity, uids, false)
 		if err != nil {
 			return err
 		}
@@ -615,6 +689,9 @@ func (a *Adapter) backfill(ctx context.Context, c *imapclient.Client, fi *folder
 			_, uid, _ := parseRemoteID(m.Ref.RemoteID)
 			fs.Known.Add(uint32(uid))
 			fs.Digest.add(uint32(uid), flagStringOf(m))
+		}
+		for _, b := range deleted {
+			fs.hide(uint32(b.UID), parseFlags(b.Flags).seen)
 		}
 		if low := uint32(uids[len(uids)-1]); low < fs.Low {
 			fs.Low = low
@@ -648,5 +725,18 @@ func (a *Adapter) countBelow(c *imapclient.Client, fs *folderState) (int, error)
 	if mb := c.Mailbox(); mb != nil {
 		exists = mb.NumMessages
 	}
-	return int(exists) - fs.Known.Len(), nil
+	return int(exists) - fs.Known.Len() - fs.Hidden.Len(), nil
+}
+
+// dropGoneHidden forgets hidden messages in [lo, below) that were expunged.
+func (fs *folderState) dropGoneHidden(lo, below uint32, present func(uint32) bool) {
+	var gone []uint32
+	fs.Hidden.Each(func(u uint32) {
+		if u >= lo && u < below && !present(u) {
+			gone = append(gone, u)
+		}
+	})
+	for _, u := range gone {
+		fs.unhide(u)
+	}
 }

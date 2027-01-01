@@ -16,6 +16,7 @@ import type {
   FolderRole,
   ID,
   Identity,
+  LibrarySignature,
   InboxCategory,
   Mailbox,
   Message,
@@ -88,6 +89,7 @@ export interface DemoData {
   mailboxes: Mailbox[];
   folders: Folder[];
   identities: Identity[];
+  signatures: LibrarySignature[];
   spaces: Space[];
   tags: Tag[];
   contacts: Contact[];
@@ -1060,8 +1062,23 @@ export function generateDemoData(now: Date = new Date(), seed = 7): DemoData {
       signaturePlacement: "below",
     },
     { id: "idn_family", mailboxId: mbId.family, email: mbDefs.family.email, name: "Jordan", signatureHtml: "", isDefault: true, sortOrder: 2 },
-    { id: "idn_hello", mailboxId: mbId.family, email: "hello@ellis.family", name: "The Ellises", signatureHtml: "<p>Jordan &amp; Jess</p>", isDefault: false, sortOrder: 3 },
+    {
+      id: "idn_hello",
+      mailboxId: mbId.family,
+      email: "hello@ellis.family",
+      name: "The Ellises",
+      signatureHtml: "<p>Jordan &amp; Jess</p>",
+      isDefault: false,
+      sortOrder: 3,
+      signatures: [{ id: "sig_home", name: "Household", html: "<p>Jordan &amp; Jess</p>" }],
+      signatureNewId: "sig_home",
+      signatureReplyId: "sig_home",
+      signatureReplyHtml: "<p>Jordan &amp; Jess</p>",
+      signaturePlacement: "above",
+    },
   ];
+  // The library is what the addresses hold, each entry once.
+  const signatures: LibrarySignature[] = identities.flatMap((i) => i.signatures ?? []).map((s, n) => ({ ...s, sortOrder: n, updatedAt: now.toISOString() }));
 
   const spaces: Space[] = [
     { id: "spc_work", name: "Work", color: "#4b63e6", icon: "briefcase", mailboxIds: [mbId.work], sortOrder: 0 },
@@ -1516,7 +1533,7 @@ export function generateDemoData(now: Date = new Date(), seed = 7): DemoData {
     msg.size += x.size;
   });
 
-  return { user, mailboxes, folders, identities, spaces, tags, contacts, rules, splits, templates, drafts, outbox, messages, threads, bodies, attachments, embedded };
+  return { user, mailboxes, folders, identities, signatures, spaces, tags, contacts, rules, splits, templates, drafts, outbox, messages, threads, bodies, attachments, embedded };
 }
 
 export const DEMO_PEOPLE = P;

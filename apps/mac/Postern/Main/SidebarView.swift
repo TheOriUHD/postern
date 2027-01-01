@@ -385,7 +385,7 @@ struct FolderLabel: View {
     var body: some View {
         Label {
             HStack(spacing: 4) {
-                Text(folder.name).lineLimit(1)
+                Text(folder.title).lineLimit(1)
                 if let mailbox {
                     Text(mailbox.title).font(.caption).foregroundStyle(.tertiary).lineLimit(1).truncationMode(.middle)
                 }

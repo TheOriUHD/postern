@@ -9,7 +9,7 @@ import { useConfirm } from "../../components/confirm";
 import { IconButton, Spinner } from "../../components/ui";
 import { errorText } from "../../lib/errors";
 import { outboxOwnerNote } from "../../lib/hubStatus";
-import { plural, t } from "../../lib/i18n";
+import { inSentence, plural, t } from "../../lib/i18n";
 import { discardDraft } from "../compose/actions";
 import { openCompose } from "../compose/store";
 import { SearchBar } from "./SearchBar";
@@ -107,6 +107,9 @@ export function DraftsList() {
   );
 }
 
+/** A reason that another sentence can follow. */
+const sentence = (s: string) => (/[.!?…]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
+
 function OutboxRow({ o, hubOffline }: { o: OutboxItem; hubOffline: boolean }) {
   const mc = useMC();
   const fmt = useDateFormat();
@@ -114,7 +117,9 @@ function OutboxRow({ o, hubOffline }: { o: OutboxItem; hubOffline: boolean }) {
   const [confirm, confirmDialog] = useConfirm();
   const failed = o.status === "failed";
   const note = outboxOwnerNote(o, hubOffline);
-  const sendNow = () => {
+  // Waiting with an error: it was already tried.
+  const tried = !failed && !!o.error;
+  const send = () => {
     setBusy("send");
     void mc.api.outbox
       .sendNow(o.id)
@@ -124,6 +129,10 @@ function OutboxRow({ o, hubOffline }: { o: OutboxItem; hubOffline: boolean }) {
       })
       .catch((e: unknown) => toast.error(t("Couldn't send it. {reason}", { reason: errorText(e) }), { id: `outbox-${o.id}` }))
       .finally(() => setBusy(null));
+  };
+  const sendNow = () => {
+    if (failed && o.maybeSent) confirm({ title: t("It may already have been delivered. Send it again?"), confirmLabel: t("Send again"), danger: false, run: send });
+    else send();
   };
   const edit = () => {
     setBusy("edit");
@@ -158,6 +167,11 @@ function OutboxRow({ o, hubOffline }: { o: OutboxItem; hubOffline: boolean }) {
           </div>
           <div className="row-subject">{o.subject || t("(no subject)")}</div>
           {failed && <div className="row-line3 error-text">{errorText(o.error, t("Your mail provider didn't accept it."))}</div>}
+          {tried && (
+            <div className="row-line3 outbox-tried">
+              {t("Not sent yet: {reason} Trying again {time}.", { reason: sentence(errorText(o.error, t("Your mail provider didn't accept it."))), time: inSentence(fmt.future(o.sendAt)) })}
+            </div>
+          )}
           {note && <div className="row-line3 owner-note">{note}</div>}
         </div>
         <div className="row-actions-static">

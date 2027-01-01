@@ -37,21 +37,21 @@ struct DraftsView: View {
         }
     }
 
+    /// Off the list at once; deleted when the Undo is over, or when the app leaves.
     private func delete(_ id: ID) {
-        Task {
-            do {
-                try await model.store.api.deleteDraft(id)
-                model.store.forgetDraft(id)
-            } catch {
-                model.toasts.show(String(localized: "Couldn’t delete the draft: \(error.localizedDescription)"))
-            }
+        let store = model.store, toasts = model.toasts
+        store.deleteDraft(id) { error in
+            toasts.show(String(localized: "Couldn’t delete the draft: \(error.localizedDescription)"))
         }
+        toasts.show(String(localized: "Draft deleted"), undo: { store.keepDraft(id) }, seconds: 6)
     }
 }
 
 struct ScheduledView: View {
     let model: MailModel
     @State private var chosen: ID?
+    /// A message that may already be out, asked about before it goes again.
+    @State private var again: ID?
 
     var body: some View {
         List {
@@ -63,19 +63,23 @@ struct ScheduledView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(item.to.map(\.displayName).joined(separator: ", ")).fontWeight(.medium).lineLimit(1)
                         Text(item.subject.isEmpty ? String(localized: "(no subject)") : item.subject).font(.subheadline).lineLimit(1)
-                        Text(item.status == .failed ? item.error ?? String(localized: "Couldn’t be sent") : String(localized: "Sends \(MailDate.long(item.sendAt))"))
+                        Text(item.status == .failed ? item.error ?? String(localized: "Couldn’t be sent") : SendRecovery.notSentYet(item) ?? String(localized: "Sends \(MailDate.long(item.sendAt))"))
                             .font(.footnote)
-                            .foregroundStyle(item.status == .failed ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
+                            .foregroundStyle(item.status == .failed ? AnyShapeStyle(.red) : item.error != nil ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
                     }
                 }
                 .foregroundStyle(.primary)
                 .confirmationDialog("Scheduled message", isPresented: Binding(get: { chosen == item.id }, set: { if !$0 { chosen = nil } }), titleVisibility: .hidden) {
                     Button("Edit") { cancel(item.id) }
-                    Button("Send Now") { sendNow(item.id) }
+                    Button("Send Now") { item.maybeSent ? (again = item.id) : sendNow(item.id) }
+                }
+                .alert(SendRecovery.sendAgainQuestion, isPresented: Binding(get: { again == item.id }, set: { if !$0 { again = nil } })) {
+                    Button("Send Again") { sendNow(item.id) }
+                    Button("Cancel", role: .cancel) {}
                 }
                 .swipeActions {
                     Button("Edit", systemImage: "pencil") { cancel(item.id) }
-                    Button("Send Now", systemImage: "paperplane") { sendNow(item.id) }.tint(.green)
+                    Button("Send Now", systemImage: "paperplane") { item.maybeSent ? (again = item.id) : sendNow(item.id) }.tint(.green)
                 }
             }
         }

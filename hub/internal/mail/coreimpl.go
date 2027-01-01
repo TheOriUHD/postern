@@ -22,6 +22,15 @@ import (
 // MessageContent implements mailapi.Core: it fetches the body when needed and
 // returns text, HTML sanitized with remote content blocked, headers and ICS.
 func (s *Service) MessageContent(ctx context.Context, userID, messageID string) (*mailapi.Content, error) {
+	return s.messageContent(ctx, userID, messageID, false)
+}
+
+// ForwardContent is a message as quoted in a forward or a reply: image references are kept for the recipient without loading them in the draft.
+func (s *Service) ForwardContent(ctx context.Context, userID, messageID string) (*mailapi.Content, error) {
+	return s.messageContent(ctx, userID, messageID, true)
+}
+
+func (s *Service) messageContent(ctx context.Context, userID, messageID string, forward bool) (*mailapi.Content, error) {
 	m, err := s.ensureBody(ctx, userID, messageID)
 	if err != nil && !errors.Is(err, errBodyUnavailable) {
 		return nil, err
@@ -46,7 +55,7 @@ func (s *Service) MessageContent(ctx context.Context, userID, messageID string) 
 	out.Text, out.ICS = content.Text, content.ICS
 	if content.HTML != "" {
 		_, cidURL := s.bodyURLs(userID, atts[m.ID])
-		out.HTML = sanitize.HTML(content.HTML, sanitize.Options{CIDURL: cidURL}).HTML
+		out.HTML = sanitize.HTML(content.HTML, sanitize.Options{CIDURL: cidURL, ForwardImages: forward}).HTML
 	}
 	return out, nil
 }
@@ -332,6 +341,10 @@ func (s *Service) routes(srv *api.Server) {
 		h("POST /api/v1/identities", a, s.hCreateIdentity)
 		h("PATCH /api/v1/identities/{id}", a, s.hPatchIdentity)
 		h("DELETE /api/v1/identities/{id}", a, s.hDeleteIdentity)
+		h("GET /api/v1/signatures", a, s.hListSignatures)
+		h("POST /api/v1/signatures", a, s.hCreateSignature)
+		h("PATCH /api/v1/signatures/{id}", a, s.hPatchSignature)
+		h("DELETE /api/v1/signatures/{id}", a, s.hDeleteSignature)
 		h("GET /api/v1/spaces", a, s.hListSpaces)
 		h("POST /api/v1/spaces", a, s.hCreateSpace)
 		h("PATCH /api/v1/spaces/{id}", a, s.hPatchSpace)
@@ -372,7 +385,13 @@ func (s *Service) routes(srv *api.Server) {
 		f, err := s.allFolders(ctx, p.UserID)
 		return nonNil(f), err
 	})
-	srv.AddBootstrap("identities", func(ctx context.Context, p *core.Principal) (any, error) { return s.Identities(ctx, p.UserID) })
+	srv.AddBootstrap("signatures", func(ctx context.Context, p *core.Principal) (any, error) { return s.Signatures(ctx, p.UserID) })
+	srv.AddBootstrap("identities", func(ctx context.Context, p *core.Principal) (any, error) {
+		if err := s.adoptSignatures(ctx, p.UserID); err != nil {
+			return nil, err
+		}
+		return s.Identities(ctx, p.UserID)
+	})
 	srv.AddBootstrap("spaces", func(ctx context.Context, p *core.Principal) (any, error) { return s.listSpaces(ctx, p.UserID) })
 	srv.AddBootstrap("tags", func(ctx context.Context, p *core.Principal) (any, error) { return s.listTags(ctx, p.UserID) })
 	srv.AddBootstrap("splits", func(ctx context.Context, p *core.Principal) (any, error) { return s.listSplits(ctx, p.UserID) })
@@ -438,7 +457,7 @@ func (s *Service) deleteUser(ctx context.Context, userID string) error {
 			`DELETE FROM mail_contact_emails WHERE user_id = ?`,
 		}
 		for _, t := range []string{"mail_attachments", "mail_messages", "mail_threads", "mail_thread_keys", "mail_folders",
-			"mail_contacts", "mail_identities", "mail_spaces", "mail_tags", "mail_splits", "mail_ops", "mail_commands",
+			"mail_contacts", "mail_identities", "mail_signature_library", "mail_spaces", "mail_tags", "mail_splits", "mail_ops", "mail_commands", "mail_undo", "mail_moves",
 			"mail_pending_followups", "mail_oauth_flows", "mail_sent_log", "mail_mailboxes", "mail_marks", "mail_senders",
 			"mail_folder_prefs", "mail_known_ids", "mail_unsubscribes", "mail_pgp_keys",
 			"mail_out_of_office", "mail_out_of_office_replied",

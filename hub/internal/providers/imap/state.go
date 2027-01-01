@@ -59,6 +59,12 @@ type folderState struct {
 	RelistSince time.Time `json:"rs,omitempty"`
 	// ExpungeAt: last full UID comparison under CONDSTORE (SY-03).
 	ExpungeAt time.Time `json:"xa,omitempty"`
+	// Hidden: messages marked \Deleted and not expunged (deleted.go);
+	// HiddenNew: the unread ones among them; HiddenChecked: what was synced
+	// before this was looked at has been checked.
+	Hidden        uidSet `json:"h,omitempty"`
+	HiddenNew     uidSet `json:"hn,omitempty"`
+	HiddenChecked bool   `json:"hc,omitempty"`
 }
 
 func parseState(b []byte) (*syncState, error) {

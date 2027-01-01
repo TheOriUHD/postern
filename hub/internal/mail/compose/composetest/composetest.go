@@ -212,6 +212,58 @@ type Adapter struct {
 	// OnSend, if set, runs before Send returns (e.g. to block).
 	OnSend func(msg provider.OutgoingMessage) error
 	Caps_  provider.Caps
+
+	// Found is what the Sent folder holds (FindSent); FindErr fails the lookup.
+	Found   []provider.SentMatch
+	FindErr error
+	Finds   int
+	// CopyErr is reported by successful sends (SendResult.CopyErr); ImportErrs
+	// are returned in order by Import, which otherwise records the copy.
+	CopyErr    error
+	ImportErrs []error
+	Imported   []Import
+	Created    []string
+}
+
+// Import is a message stored with Adapter.Import.
+type Import struct {
+	Folder string
+	Raw    []byte
+}
+
+// FindSent implements provider.SentFinder.
+func (a *Adapter) FindSent(context.Context, string, string) ([]provider.SentMatch, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.Finds++
+	return a.Found, a.FindErr
+}
+
+// SetFound changes what the Sent folder holds.
+func (a *Adapter) SetFound(m ...provider.SentMatch) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.Found = m
+}
+
+// Import implements provider.Importer.
+func (a *Adapter) Import(_ context.Context, folder string, raw []byte, _ provider.ImportOptions) (*provider.MessageRef, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if len(a.ImportErrs) > 0 {
+		err := a.ImportErrs[0]
+		a.ImportErrs = a.ImportErrs[1:]
+		return nil, err
+	}
+	a.Imported = append(a.Imported, Import{Folder: folder, Raw: raw})
+	return nil, nil
+}
+
+// Copies returns the stored copies.
+func (a *Adapter) Copies() []Import {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return append([]Import(nil), a.Imported...)
 }
 
 // SentCount returns the number of successful and failed Send calls.
@@ -241,8 +293,11 @@ func (a *Adapter) FetchRaw(context.Context, provider.MessageRef) ([]byte, error)
 func (a *Adapter) Apply(context.Context, provider.Operation) (provider.OperationResult, error) {
 	return provider.OperationResult{}, nil
 }
-func (a *Adapter) CreateFolder(context.Context, string, string) (provider.Folder, error) {
-	return provider.Folder{}, provider.ErrNotSupported
+func (a *Adapter) CreateFolder(_ context.Context, name, _ string) (provider.Folder, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.Created = append(a.Created, name)
+	return provider.Folder{RemoteID: name, Name: name}, nil
 }
 func (a *Adapter) Close() error { return nil }
 
@@ -262,6 +317,9 @@ func (a *Adapter) Send(_ context.Context, msg provider.OutgoingMessage) (provide
 		if err != nil {
 			return provider.SendResult{}, err
 		}
+	}
+	if a.CopyErr != nil {
+		return provider.SendResult{CopyErr: a.CopyErr}, nil
 	}
 	return provider.SendResult{Ref: &provider.MessageRef{RemoteID: "sent-" + msg.From.Email}}, nil
 }
@@ -476,6 +534,11 @@ func (c *Core) MessageContent(_ context.Context, userID, messageID string) (*mai
 	}
 	cc := m.content
 	return &cc, nil
+}
+
+// ForwardContent uses the same pre-rendered fixture as MessageContent.
+func (c *Core) ForwardContent(ctx context.Context, userID, messageID string) (*mailapi.Content, error) {
+	return c.MessageContent(ctx, userID, messageID)
 }
 
 // OpenAttachment implements mailapi.Core.

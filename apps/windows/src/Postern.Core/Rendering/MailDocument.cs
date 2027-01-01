@@ -59,7 +59,15 @@ public static partial class MailDocument
     public static bool HasQuoteMark(string? html) => html is not null && QuoteMark().IsMatch(html);
 
     /// <summary>The message's header lines, shown only when it is printed or saved as PDF from the reading pane.</summary>
-    public sealed record PrintHeader(string Subject, string From, string? To, string? Cc, string Date);
+    public sealed record PrintHeader(string Subject, string From, string? To, string? Cc, string Date, IReadOnlyList<string>? Attachments = null);
+
+    /// <summary>What an encrypted message says in place of its text ("" when it isn't).</summary>
+    private static string EncryptedNotice(MessageBody body) => body.Encrypted switch
+    {
+        "smime" => "<p class=\"mc-encrypted\">" + WebUtility.HtmlEncode(Loc.Get("Doc_EncryptedSmime")) + "</p>",
+        "pgp" => "<p class=\"mc-encrypted\">" + WebUtility.HtmlEncode(Loc.Get("Doc_EncryptedPgp")) + "</p>",
+        _ => "",
+    };
 
     /// <summary>The full document, or null when it would be too large for the WebView (show the text instead).</summary>
     /// <param name="zoom">Text size (1 = 100 %), from Ctrl+plus / Ctrl+minus.</param>
@@ -85,6 +93,7 @@ public static partial class MailDocument
                 fold = true;
             }
         }
+        inner = EncryptedNotice(body) + inner;
         var foldSelector = plain || HasQuoteMark(body.Html) ? MarkedQuote : FallbackQuote;
         var csp = ContentSecurityPolicy(engineOrigin);
         // Mail keeps its own look on a white sheet; plain text follows the app theme.
@@ -104,8 +113,8 @@ public static partial class MailDocument
         sb.Append("body{font-family:'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;font-size:14px;line-height:1.5;word-wrap:break-word;overflow-wrap:anywhere;padding:16px 24px;}");
         sb.Append("img{max-width:100%!important;height:auto!important;}table{max-width:100%!important;}");
         sb.Append("pre,code{white-space:pre-wrap;}blockquote{margin:0 0 0 .6em;padding-left:.8em;border-left:3px solid #d0d0d0;}");
-        sb.Append(".mc-text{font:inherit;margin:0;white-space:pre-wrap;}");
-        sb.Append(".mc-ph{display:none;}@media print{html,body{background:#fff!important;color:#000!important;} body{padding:0;} .mc-ph{display:block;font-size:12px;line-height:1.45;color:#000;border-bottom:1px solid #999;padding:0 0 8px;margin:0 0 12px;} .mc-ph h1{font-size:18px;margin:0 0 6px;}}");
+        sb.Append(".mc-text{font:inherit;margin:0;white-space:pre-wrap;}.mc-encrypted{opacity:.75;margin:0 0 12px;}");
+        sb.Append(".mc-ph{display:none;}@media print{html,body{background:#fff!important;color:#000!important;} a{color:#1a47c0!important;} body{padding:0;} .mc-ph{display:block;font-size:12px;line-height:1.45;color:#000;border-bottom:1px solid #999;padding:0 0 8px;margin:0 0 12px;} .mc-ph h1{font-size:18px;margin:0 0 6px;}}");
         if (fold) sb.Append(QuoteFoldCss(foldSelector, plain && dark));
         sb.Append("</style></head><body>");
         if (header is not null)
@@ -115,7 +124,9 @@ public static partial class MailDocument
             sb.Append("<b>").Append(E(header.From)).Append("</b><br>");
             if (!string.IsNullOrEmpty(header.To)) sb.Append(E(Loc.Get("Doc_To"))).Append(' ').Append(E(header.To)).Append("<br>");
             if (!string.IsNullOrEmpty(header.Cc)) sb.Append(E(Loc.Get("Doc_Cc"))).Append(' ').Append(E(header.Cc)).Append("<br>");
-            sb.Append(E(header.Date)).Append("</div>");
+            sb.Append(E(header.Date));
+            if (header.Attachments is { Count: > 0 } files) sb.Append("<br>").Append(E(Loc.Get("Doc_Attachments"))).Append(' ').Append(E(string.Join(", ", files)));
+            sb.Append("</div>");
         }
         if (fold) sb.Append("<input type=\"checkbox\" id=\"mc-q\" aria-hidden=\"true\">");
         sb.Append("<div id=\"mc-root\">").Append(inner).Append("</div>");
@@ -143,8 +154,8 @@ public static partial class MailDocument
         string Inner(MessageBody? b, bool textOnly)
         {
             if (b is null) return "<p class=\"mc-missing\">" + E(Loc.Get("Doc_MissingBody")).Replace("&#39;", "'") + "</p>";
-            if (!textOnly && !string.IsNullOrEmpty(b.Html)) return engineOrigin is null ? b.Html! : AbsolutizeApiUrls(b.Html!, engineOrigin);
-            return TextAsHtml(b.Text ?? "");
+            if (!textOnly && !string.IsNullOrEmpty(b.Html)) return EncryptedNotice(b) + (engineOrigin is null ? b.Html! : AbsolutizeApiUrls(b.Html!, engineOrigin));
+            return EncryptedNotice(b) + TextAsHtml(b.Text ?? "");
         }
         static string E(string s) => WebUtility.HtmlEncode(s);
         string Doc(bool textOnly)
@@ -194,8 +205,9 @@ public static partial class MailDocument
     /// <summary>Plain text as escaped HTML with http(s) links made clickable.</summary>
     public static string TextAsHtml(string text)
     {
-        var escaped = WebUtility.HtmlEncode(text);
-        var linked = UrlInText().Replace(escaped, m => $"<a href=\"{m.Value}\">{m.Value}</a>");
+        var linked = string.Concat(TextLinks.Split(text).Select(p => p.Href is null
+            ? WebUtility.HtmlEncode(p.Text)
+            : $"<a href=\"{WebUtility.HtmlEncode(p.Href)}\">{WebUtility.HtmlEncode(p.Text)}</a>"));
         return "<pre class=\"mc-text\" dir=\"auto\">" + linked + "</pre>";
     }
 
@@ -245,7 +257,4 @@ public static partial class MailDocument
 
     [GeneratedRegex("""\sdata-quote(?=[\s=/>])""", RegexOptions.IgnoreCase)]
     private static partial Regex QuoteMark();
-
-    [GeneratedRegex("""\bhttps?://[^\s<>"']*[^\s<>"'.,;:!?)\]]""")]
-    private static partial Regex UrlInText();
 }

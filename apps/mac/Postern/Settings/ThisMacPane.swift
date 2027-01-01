@@ -135,7 +135,7 @@ struct ThisMacPane: View {
             }
         }
         .confirmationDialog("Sign out of your Hub on this Mac?", isPresented: $confirmSignOut) {
-            Button("Sign Out", role: .destructive) { Task { await session.signOut() } }
+            Button("Sign Out", role: .destructive) { DraftSafe.standard.removeAll(); Task { await session.signOut() } }
         } message: {
             Text("Mail stored on this Mac is deleted. Your mail stays on your mail servers and your settings stay on your Hub.")
         }

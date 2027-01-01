@@ -33,6 +33,14 @@ struct OutOfOfficeScreen: View {
     @State private var problem: String?
     @Environment(\.openURL) private var openURL
     @Environment(Toasts.self) private var toasts
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.closeSheet) private var closeSheet
+    @State private var confirmDiscard = false
+
+    private var dirty: Bool {
+        guard let o = state else { return false }
+        return input != o.input || useStart != (o.start != nil) || useEnd != (o.end != nil)
+    }
 
     var body: some View {
         Form {
@@ -78,7 +86,18 @@ struct OutOfOfficeScreen: View {
         }
         .navigationTitle(mailbox.email)
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(dirty)
+        .asksBeforeDiscarding(dirty) { closeSheet?() }
         .toolbar {
+            if dirty {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { confirmDiscard = true }
+                        .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                            Button("Discard Changes", role: .destructive) { dismiss() }
+                            Button("Keep Editing", role: .cancel) {}
+                        }
+                }
+            }
             ToolbarItem(placement: .confirmationAction) {
                 if busy { ProgressView() } else { Button("Save") { save() }.disabled(state == nil) }
             }

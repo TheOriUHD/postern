@@ -18,7 +18,8 @@ import { FormatBar, MailEditor, type EditorHandle } from "./Editor";
 import { hasFormatting, toPlainText } from "./composeHtml";
 import { RecipientField, type RecipientHandle } from "./Recipients";
 import { useShownSignature } from "./signaturePictures";
-import { identitySignatures } from "./signatures";
+import { identitySignatures, signatureChoices } from "./signatures";
+import { useSignatureLibrary } from "./useSignatureLibrary";
 import { certificateFor, useCertificates } from "./certificates";
 import { bodyHasContent, type ComposeSession, type EditorPort, type SessionView } from "./session";
 import { dropCompose, sessionFor, setComposeNotifier, updateCompose, type ComposeWindow } from "./store";
@@ -33,6 +34,10 @@ const DEFAULT_MAX_UPLOAD = 25 * 1024 * 1024;
 // A file that could not be attached is said once, wherever the window is at that moment.
 setComposeNotifier((n) => {
   if (n.kind === "uploadFailed") toast.error(t("Couldn't attach {name}", { name: n.name }), { description: n.message });
+  if (n.kind === "alreadySent") {
+    const i = n.item;
+    toast(i.status === "sent" ? t("This message was already sent.") : i.status === "scheduled" && !i.isUndoWindow ? t("This message is scheduled to be sent.") : t("This message is being sent."), { id: `send:${i.draftId}` });
+  }
 });
 
 
@@ -153,6 +158,9 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
   const identities = useSorted("identity");
   const mailboxes = useCollection("mailbox");
   const templates = useSorted("template");
+  const library = useSorted("signature");
+  const hasSignatureLibrary = useHasCapability("signatureLibrary");
+  useSignatureLibrary();
   const contacts = useCollection("contact");
   const aiAvailable = useHasCapability("ai") && settings.aiEnabled;
   const hub = useSingleton("hub");
@@ -563,7 +571,8 @@ function ComposerForm({ win, inline, session, v }: { win: ComposeWindow; inline?
               </span>
             </div>
   ) : null;
-  const sigChoices = identity ? identitySignatures(identity) : [];
+  // The whole library, the one assigned to this kind of message first (an older Hub: the sender's own).
+  const sigChoices = !identity ? [] : hasSignatureLibrary ? signatureChoices(library, identity, v.fields.replyMode ? "reply" : "new") : identitySignatures(identity);
   // Which of the sender's signatures this message has: "" none, "custom" one changed for it.
   const currentSig = v.signatureRemoved || !v.signature ? "" : (sigChoices.find((s) => s.html === v.signature)?.id ?? "custom");
 

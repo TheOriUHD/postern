@@ -335,6 +335,7 @@ public class InstalledUpdateTests
         json["theme"] = theme;
         json["updateChannel"] = channel;
         json["autoUpdate"] = true;
+        json["language"] = "en"; // the test reads English text, also on a German Windows
         File.WriteAllText(file, json.ToJsonString());
     }
 
@@ -456,23 +457,28 @@ public class InstalledUpdateTests
             Step("update ready (sidebar)");
         }
 
-        /// <summary>Opens Settings › Updates from the account menu; returns the settings window.</summary>
+        /// <summary>Opens Settings › Updates from the account menu; the settings open in the main window.</summary>
         public Window OpenUpdates()
         {
-            WaitForMail();
-            var settings = _app.GetAllTopLevelWindows(_automation).FirstOrDefault(w => w.Title.StartsWith("Settings", StringComparison.Ordinal));
-            if (settings is null)
+            if (Window.FindFirstDescendant(_automation.ConditionFactory.ByAutomationId("settings-nav")) is null)
             {
-                var account = Retry.WhileNull(() => Window.FindFirstDescendant(_automation.ConditionFactory.ByName("Account")), TimeSpan.FromSeconds(30)).Result!;
-                account.Click();
-                Find("SettingsMenuItem", seconds: 10).Click();
-                settings = Retry.WhileNull(() => _app.GetAllTopLevelWindows(_automation).FirstOrDefault(w => w.Title.StartsWith("Settings", StringComparison.Ordinal)),
-                    TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(250)).Result ?? throw new InvalidOperationException("no settings window");
+                WaitForMail();
+                // The menu closes again when the list still settles under it: open it once more then.
+                AutomationElement? item = null;
+                for (var i = 0; i < 4 && item is null; i++)
+                {
+                    Window.SetForeground();
+                    Find("AccountButton", seconds: 30).Click();
+                    item = Retry.WhileNull(() => Window.FindFirstDescendant(_automation.ConditionFactory.ByAutomationId("SettingsMenuItem")),
+                        TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(200), ignoreException: true).Result;
+                }
+                (item ?? Find("SettingsMenuItem", seconds: 1)).Click();
+                Find("settings-nav", seconds: 60);
             }
-            Invoke(Find("nav-updates", settings, 30));
-            Find("updates-status", settings, 30);
+            Invoke(Find("nav-updates", seconds: 30));
+            Find("updates-status", seconds: 30);
             Thread.Sleep(1000);
-            return settings;
+            return Window;
         }
 
         public void WaitForStatus(AutomationElement root, string contains, double seconds = 60)
@@ -501,8 +507,6 @@ public class InstalledUpdateTests
         /// <summary>Closes the main window: Postern quits (Keep running is off).</summary>
         public void Close()
         {
-            foreach (var w in _app.GetAllTopLevelWindows(_automation).Where(w => w.Title.StartsWith("Settings", StringComparison.Ordinal))) w.Close();
-            Thread.Sleep(500);
             try
             {
                 Window.Close();

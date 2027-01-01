@@ -54,3 +54,26 @@ extension VerticalAlignment {
 
     public static let nameLine = VerticalAlignment(NameLine.self)
 }
+
+/// What stays in view above a message while it scrolls (Settings ▸ Appearance). Kept on the
+/// device: a large screen has room for what a phone needs for the text.
+public enum ReadingHeader: String, CaseIterable, Identifiable, Sendable {
+    /// Everything scrolls.
+    case scrolls
+    /// The subject and the mailbox stay.
+    case subject
+    /// Subject, sender and notes stay; only the message scrolls.
+    case everything
+
+    public static let key = "readingHeader"
+
+    public var id: Self { self }
+
+    public var title: LocalizedStringKey {
+        switch self {
+        case .scrolls: "Scrolls with the message"
+        case .subject: "Subject stays"
+        case .everything: "Subject and sender stay"
+        }
+    }
+}

@@ -33,7 +33,7 @@ public sealed partial class MailPage
     private string? _dragColumn;
     private double _dragStart, _dragStartWidth, _dragAt;
     private bool _dragged;
-    private Rectangle? _dropLine;
+    private Border? _dropPlace;
     private string? _resizing;
 
     private bool HasColumns => _s.Has(ColumnModel.Capability);
@@ -100,13 +100,19 @@ public sealed partial class MailPage
         SizeListColumn();
     }
 
-    /// <summary>The list's width: the usual 380, or for the table five ninths of what the sidebar leaves,
-    /// as long as the reading pane keeps a width that can be read.</summary>
+    /// <summary>The list's width: as divided by hand, else the usual 380, or for the table five ninths
+    /// of what the sidebar leaves; the reading pane always keeps a width that can be read.</summary>
     private void SizeListColumn()
     {
         var width = 380.0;
-        var room = RootGrid.ActualWidth - RootGrid.ColumnDefinitions[0].Width.Value;
-        if (_columnsPane == true && room > 0) width = Math.Max(280, Math.Min(room * 5 / 9, room - MinReader));
+        var room = PanesWidth;
+        var table = _columnsPane == true;
+        if (room > 0)
+        {
+            var least = table ? ColumnModel.RowsBelow + 4 : MinRows; // with the pane's margin
+            var wish = _division.TryGetValue(DivisionKey, out var share) && _paneMode == "right" ? room * share : table ? room * 5 / 9 : width;
+            width = Math.Max(least, Math.Min(wish, room - MinReader));
+        }
         RootGrid.ColumnDefinitions[1].Width = new GridLength(width);
     }
 
@@ -142,6 +148,7 @@ public sealed partial class MailPage
         }
         var shown = ColumnModel.Shown(_ls.Columns, width);
         _columnLayout.Slots = ColumnModel.Layout(shown, ColumnWidths, _rowWidth);
+        _columnLayout.Beside = ColumnModel.BesideSubject(_ls.Columns, width);
         foreach (var c in VisibleCells()) c.Layout = _columnLayout;
         UpdateColumnHeader();
     }
@@ -192,7 +199,8 @@ public sealed partial class MailPage
         var keep = focused is not null && ColumnHeaderCells.Children.Contains(focused) ? (Id: focused.Tag as string, focused.FocusState) : default;
         if (keep.Id is not null) ThreadList.Focus(FocusState.Programmatic);
         ColumnHeaderCells.Children.Clear();
-        _dropLine = null;
+        _dropPlace = null;
+        ColumnHeaderCells.Children.Add(DotHeader());
         foreach (var slot in _columnLayout.Slots.Where(s => s.Id != ColumnModel.Dot))
             ColumnHeaderCells.Children.Add(HeaderCell(slot.Id));
         for (var i = 0; i < shown.Count; i++)
@@ -213,9 +221,30 @@ public sealed partial class MailPage
                 Canvas.SetLeft(e, _rowInset + s.X);
                 e.Width = s.Width;
             }
+            else if (Equals(e.Tag, ColumnModel.Dot) && slots.TryGetValue(ColumnModel.Dot, out var d))
+            {
+                Canvas.SetLeft(e, _rowInset + d.X);
+                e.Width = d.Width;
+            }
             else if (e is ColumnGrip { Tag: string left } && slots.TryGetValue(left, out var l))
                 Canvas.SetLeft(e, _rowInset + l.X + l.Width - 4);
         }
+    }
+
+    /// <summary>The unread dots have a column too: a hollow one names it.</summary>
+    private Grid DotHeader()
+    {
+        var g = new Grid { Tag = ColumnModel.Dot, Height = 26, Background = Ui.Transparent };
+        g.Children.Add(new Ellipse
+        {
+            Width = 8, Height = 8, StrokeThickness = 1.2, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            Stroke = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+        });
+        var name = Loc.Get("Column_Unread");
+        AutomationProperties.SetName(g, name);
+        AutomationProperties.SetAutomationId(g, "Column-dot");
+        ToolTipService.SetToolTip(g, name);
+        return g;
     }
 
     private Button HeaderCell(string id)
@@ -263,11 +292,14 @@ public sealed partial class MailPage
         {
             if (_dragColumn != id) return;
             var x = e.GetCurrentPoint(ColumnHeaderCells).Position.X;
-            if (!_dragged && Math.Abs(x - _dragStart) < 6) return;
-            _dragged = true;
+            if (!_dragged)
+            {
+                if (Math.Abs(x - _dragStart) < 6) return;
+                _dragged = true;
+                Lift(b);
+            }
             _dragAt = x;
-            b.Opacity = 0.55;
-            ShowDropLine(x);
+            CarryColumn(b, x);
         }), true);
         // The button gives up its capture before "released" arrives, so either one ends the drag.
         b.AddHandler(PointerReleasedEvent, new PointerEventHandler((_, _) => EndColumnDrag(b)), true);
@@ -275,37 +307,78 @@ public sealed partial class MailPage
         return b;
     }
 
-    /// <summary>The column the dragged one would go in front of at this position (null: the end), and where the line goes.</summary>
-    private (string? Before, double X) DropPlace(double x)
+    /// <summary>The order the columns on screen would have if the held one were let go at this position:
+    /// behind every column whose middle the pointer has passed.</summary>
+    private List<string> DropOrder(string id, double x)
     {
-        var slots = _columnLayout.Slots.Where(s => s.Id != ColumnModel.Dot).ToList();
-        foreach (var s in slots)
-            if (x < _rowInset + s.X + s.Width / 2) return (s.Id, _rowInset + s.X);
-        var last = slots[^1];
-        return (null, _rowInset + last.X + last.Width - 2);
+        var rest = _columnLayout.Slots.Where(s => s.Id != ColumnModel.Dot && s.Id != id).ToList();
+        var edge = _rowInset + ColumnModel.DotWidth;
+        var at = 0;
+        foreach (var s in rest)
+        {
+            if (x > edge + s.Width / 2) at++;
+            edge += s.Width;
+        }
+        var order = rest.Select(s => s.Id).ToList();
+        order.Insert(at, id);
+        return order;
     }
 
-    private void ShowDropLine(double x)
+    /// <summary>The header in the hand: a raised card, and the others can glide aside.</summary>
+    private void Lift(Button b)
     {
-        if (_dropLine is null)
+        ColumnHeaderCells.ChildrenTransitions = [new Microsoft.UI.Xaml.Media.Animation.RepositionThemeTransition { IsStaggeringEnabled = false }];
+        _dropPlace = new Border
         {
-            _dropLine = new Rectangle { Width = 2, Height = 26, Fill = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"], IsHitTestVisible = false };
-            Canvas.SetZIndex(_dropLine, 10);
-            ColumnHeaderCells.Children.Add(_dropLine);
+            Height = 24, CornerRadius = new CornerRadius(4), IsHitTestVisible = false, Opacity = 0.35,
+            Background = (Brush)Application.Current.Resources["AccentFillColorTertiaryBrush"],
+        };
+        Canvas.SetTop(_dropPlace, 1);
+        ColumnHeaderCells.Children.Insert(0, _dropPlace);
+        foreach (var g in ColumnHeaderCells.Children.OfType<ColumnGrip>()) g.Visibility = Visibility.Collapsed;
+        b.Background = (Brush)Application.Current.Resources["SolidBackgroundFillColorTertiaryBrush"];
+        b.BorderBrush = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
+        b.BorderThickness = new Thickness(1);
+        b.Transitions = []; // it follows the pointer, not an animation
+        b.Width = Math.Min(b.Width, 160);
+        Canvas.SetZIndex(b, 20);
+    }
+
+    private void CarryColumn(Button b, double x)
+    {
+        if (b.Tag is not string id) return;
+        var width = _columnLayout.Slots.FirstOrDefault(s => s.Id == id).Width;
+        Canvas.SetLeft(b, x - b.Width / 2);
+        var widths = _columnLayout.Slots.ToDictionary(s => s.Id, s => s.Width);
+        var cells = ColumnHeaderCells.Children.OfType<Button>().ToDictionary(c => (string)c.Tag);
+        var at = _rowInset + ColumnModel.DotWidth;
+        foreach (var c in DropOrder(id, x))
+        {
+            if (c == id && _dropPlace is not null)
+            {
+                Canvas.SetLeft(_dropPlace, at + 1);
+                _dropPlace.Width = Math.Max(0, width - 2);
+            }
+            else if (cells.TryGetValue(c, out var cell)) Canvas.SetLeft(cell, at);
+            at += widths[c];
         }
-        Canvas.SetLeft(_dropLine, DropPlace(x).X);
     }
 
     private void EndColumnDrag(Button b)
     {
         if (_dragColumn is not { } id || !Equals(b.Tag, id)) return;
         _dragColumn = null;
-        b.Opacity = 1;
-        if (_dropLine is not null) ColumnHeaderCells.Children.Remove(_dropLine);
-        _dropLine = null;
         if (!_dragged) return;
-        var order = ColumnModel.Move(_ls.Columns, id, DropPlace(_dragAt).Before);
+        var shown = DropOrder(id, _dragAt);
+        if (_dropPlace is not null) ColumnHeaderCells.Children.Remove(_dropPlace);
+        _dropPlace = null;
+        ColumnHeaderCells.ChildrenTransitions = null;
+        // Columns the narrow list leaves out keep their places.
+        var next = shown.IndexOf(id) + 1;
+        var order = ColumnModel.Move(_ls.Columns, id, next < shown.Count ? shown[next] : null);
+        _headerKey = ""; // the lifted header is made anew
         if (!order.SequenceEqual(_ls.Columns)) _ = SaveColumnsAsync(order);
+        UpdateColumnHeader();
     }
 
     private ColumnGrip Grip(string leftOf, string column, int sign)

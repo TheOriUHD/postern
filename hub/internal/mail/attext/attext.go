@@ -45,6 +45,8 @@ func Kind(filename, contentType string) string {
 		return "pptx"
 	case ext == ".odt" || ext == ".ods" || ext == ".odp" || strings.HasPrefix(ct, "application/vnd.oasis.opendocument."):
 		return "odf"
+	case ct == "message/rfc822" || ext == ".eml":
+		return "eml"
 	case ct == "text/html" || ext == ".html" || ext == ".htm":
 		return "html"
 	case ct == "text/plain" || ct == "text/csv" || ct == "text/markdown" || ct == "text/tab-separated-values" ||
@@ -57,6 +59,13 @@ func Kind(filename, contentType string) string {
 // Extract returns the text of an attachment ("" when the type is not
 // supported, the file is too large, encrypted or unreadable).
 func Extract(filename, contentType string, data []byte) (out string) {
+	return extract(filename, contentType, data, 0)
+}
+
+// maxNested is how deep attached messages are read: a forward of a forward.
+const maxNested = 2
+
+func extract(filename, contentType string, data []byte, depth int) (out string) {
 	if len(data) == 0 || len(data) > MaxInput {
 		return ""
 	}
@@ -88,8 +97,46 @@ func Extract(filename, contentType string, data []byte) (out string) {
 		text = mailmime.HTMLToText(validUTF8(data))
 	case "text":
 		text = validUTF8(data)
+	case "eml":
+		if depth < maxNested {
+			text = messageText(data, depth)
+		}
 	}
 	return clip(collapse(text), MaxText)
+}
+
+// messageText is what an attached message says: its header lines, its body
+// and the text of its own files.
+func messageText(data []byte, depth int) string {
+	p, err := mailmime.Parse(data)
+	if err != nil {
+		return ""
+	}
+	var b strings.Builder
+	for _, k := range []string{"Subject", "From", "To"} {
+		b.WriteString(p.Headers.Get(k))
+		b.WriteByte('\n')
+	}
+	body := p.Text
+	if body == "" {
+		body = mailmime.HTMLToText(p.HTML)
+	}
+	b.WriteString(clip(body, MaxText))
+	for _, a := range p.Attachments {
+		if b.Len() >= MaxText {
+			break
+		}
+		if a.Inline || a.Size > MaxInput || Kind(a.Filename, a.ContentType) == "" {
+			continue
+		}
+		if _, d, err := mailmime.OpenPart(data, a.Index); err == nil {
+			b.WriteByte('\n')
+			b.WriteString(a.Filename)
+			b.WriteByte('\n')
+			b.WriteString(extract(a.Filename, a.ContentType, d, depth+1))
+		}
+	}
+	return b.String()
 }
 
 func validUTF8(b []byte) string {

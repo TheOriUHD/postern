@@ -373,7 +373,7 @@ func kindCond(kind string) (string, []any, error) {
 }
 
 func (s *Service) listAttachments(ctx context.Context, userID string, aq attachmentQuery) (*AttachmentPage, error) {
-	where := []string{`a.user_id = ?`, `a.inline = 0`, `m.deleting = 0`, `m.in_trash = 0`, `m.in_spam = 0`, `m.draft = 0`}
+	where := []string{`a.user_id = ?`, `a.inline = 0`, notInvite, `m.deleting = 0`, `m.in_trash = 0`, `m.in_spam = 0`, `m.draft = 0`}
 	args := []any{userID}
 	kc, ka, err := kindCond(aq.Kind)
 	if err != nil {

@@ -44,6 +44,16 @@ Gut zu wissen:
   laufenden Import; bis dahin gespeicherte Nachrichten bleiben, importiere also nur den Rest oder
   die ganze Datei noch einmal (und entferne die doppelten).
 
+Startet dein Hub während eines Imports neu, sagt die App das: Was schon importiert ist, bleibt im
+Ordner. Sieh dort nach, bevor du noch einmal importierst.
+
+### Aus Apple Mail
+
+Wähle das Postfach aus und dann **Postfach → Postfach exportieren**. Apple Mail speichert einen
+Ordner, der auf `.mbox` endet und eine Datei namens `mbox` enthält. In den Apps für Mac, iPhone
+und iPad wählst du diesen Ordner (oder einen Ordner mit mehreren Exporten). In der Web-App und
+unter Windows öffnest du ihn und wählst die Datei `mbox` darin.
+
 ### Outlook-.pst-Dateien
 
 Postern importiert `.pst`-Dateien nicht direkt. Eine `.pst` ist Outlooks interne Datenbank und

@@ -9,7 +9,14 @@ import { matchesQuery } from "./views";
 /** A command without its id (the outbox assigns one). */
 export type CommandInput = Command extends infer C ? (C extends Command ? Omit<C, "id"> : never) : never;
 
+/** How things looked before a command: what "command.restore" shows while it is on its way. */
+export interface Before {
+  threads: Array<Pick<ThreadSummary, "id" | "inInbox" | "folderIds" | "pinned"> & { screened?: boolean; unreadCount?: number }>;
+  messages: Array<{ id: ID; folderIds?: ID[]; seen?: boolean }>;
+}
+
 export interface PendingCommand {
+  before?: Before;
   command: Command;
   createdAt: number;
   attempts: number;
@@ -74,8 +81,57 @@ function uniq<T>(xs: T[]): T[] {
   return [...new Set(xs)];
 }
 
+/** Commands the Hub can take back exactly (capability "commandRestore"). */
+function restorable(cmd: Command): boolean {
+  switch (cmd.type) {
+    case "thread.archive":
+    case "thread.moveToInbox":
+    case "thread.trash":
+    case "thread.spam":
+    case "thread.reportPhishing":
+    case "thread.move":
+    case "thread.markRead":
+    case "message.archive":
+    case "message.moveToInbox":
+    case "message.trash":
+    case "message.spam":
+    case "message.move":
+    case "message.markRead":
+      return true;
+    case "thread.mute":
+      return cmd.muted; // muting archives
+    default:
+      return false;
+  }
+}
+
+function beforeOf(cmd: Command, store: EntityStore): Before {
+  const read = cmd.type === "thread.markRead" || cmd.type === "message.markRead";
+  const threads: Before["threads"] = [];
+  const messages: Before["messages"] = [];
+  if ("threadIds" in cmd) {
+    for (const id of cmd.threadIds) {
+      const t = store.get("thread", id);
+      if (!t) continue;
+      threads.push({ id, inInbox: t.inInbox, folderIds: t.folderIds, pinned: t.pinned, screened: t.screened, ...(read ? { unreadCount: t.unreadCount } : {}) });
+    }
+  }
+  if ("messageIds" in cmd) {
+    for (const id of cmd.messageIds) {
+      const m = store.get("message", id);
+      if (m) messages.push(read ? { id, seen: m.seen } : { id, folderIds: m.folderIds });
+    }
+  }
+  return { threads, messages };
+}
+
+/** Whether the Hub in use takes commands back itself. */
+export function canRestore(store: EntityStore): boolean {
+  return !!store.getSingleton("hub")?.capabilities.includes("commandRestore");
+}
+
 /** Build the optimistic overlay for a command from current store state. */
-export function overlayFor(cmd: Command, store: EntityStore): Overlay | null {
+export function overlayFor(cmd: Command, store: EntityStore, before?: Before): Overlay | null {
   const T = (threadIds: ID[], thread: (t: ThreadSummary) => ThreadSummary | null, message?: (m: Message) => Message | null): Overlay => ({
     id: cmd.id,
     threadIds,
@@ -83,6 +139,26 @@ export function overlayFor(cmd: Command, store: EntityStore): Overlay | null {
     message,
   });
   switch (cmd.type) {
+    case "command.restore": {
+      if (!before) return null;
+      const threads = new Map(before.threads.map((t) => [t.id, t]));
+      const messages = new Map(before.messages.map((m) => [m.id, m]));
+      return {
+        id: cmd.id,
+        threadIds: [...threads.keys()],
+        messageIds: [...messages.keys()],
+        thread: (t) => {
+          const was = threads.get(t.id);
+          if (!was) return t;
+          const { id: _id, screened, ...rest } = was;
+          return { ...t, ...rest, ...(screened === undefined ? {} : { screened }) };
+        },
+        message: (m) => {
+          const was = messages.get(m.id);
+          return was ? { ...m, ...was } : m;
+        },
+      };
+    }
     case "thread.markRead":
       return T(
         cmd.threadIds,
@@ -541,7 +617,7 @@ export class Outbox {
       for (const p of saved) {
         if (this.queue.some((q) => q.command.id === p.command.id)) continue;
         this.queue.push(p);
-        const o = overlayFor(p.command, this.store);
+        const o = overlayFor(p.command, this.store, p.before);
         if (o) this.store.addOverlay(o);
       }
     });
@@ -554,16 +630,24 @@ export class Outbox {
   }
 
   /** Apply optimistically, queue, and return a handle with done/undo. */
-  enqueue(input: CommandInput, opts: { undoable?: boolean } = {}): CommandHandle {
+  enqueue(input: CommandInput, opts: { undoable?: boolean; before?: Before } = {}): CommandHandle {
     const command = { ...input, id: uuid() } as Command;
-    const inverse = opts.undoable === false ? null : inverseOf(command, this.store);
-    const overlay = overlayFor(command, this.store);
+    // A Hub that keeps what a command changed takes it back exactly; an older one gets the
+    // inverse commands.
+    const restore = opts.undoable !== false && canRestore(this.store) && restorable(command);
+    const before = restore ? beforeOf(command, this.store) : undefined;
+    let inverse: CommandInput[] | null = null;
+    if (restore) {
+      inverse = [{ type: "command.restore", commandId: command.id }];
+      if (command.type === "thread.mute") inverse.unshift({ type: "thread.mute", threadIds: command.threadIds, muted: false });
+    } else if (opts.undoable !== false) inverse = inverseOf(command, this.store);
+    const overlay = overlayFor(command, this.store, opts.before);
     this.store.transaction(() => {
       if (overlay) this.store.addOverlay(overlay);
       const unpatch = patchSender(command, this.store);
       if (unpatch) this.patches.set(command.id, unpatch);
     });
-    this.queue.push({ command, createdAt: Date.now(), attempts: 0 });
+    this.queue.push({ command, createdAt: Date.now(), attempts: 0, ...(opts.before ? { before: opts.before } : {}) });
     this.pendingCount.set(this.queue.length);
     void this.persist();
     const done = new Promise<CommandResult>((resolve) => this.waiters.set(command.id, { resolve }));
@@ -577,7 +661,7 @@ export class Outbox {
         if (undone) return;
         undone = true;
         if (this.cancel(command.id)) return;
-        for (const inv of inverse ?? []) this.enqueue(inv, { undoable: false });
+        for (const inv of inverse ?? []) this.enqueue(inv, { undoable: false, ...(inv.type === "command.restore" ? { before } : {}) });
       },
     };
     this.events.emit("enqueued", { command, handle, undoable: opts.undoable !== false });
@@ -819,11 +903,12 @@ export class Commands {
   /** "This is safe" on risky mail (Hubs with "scamCheck"); safe: false takes it back. */
   markSafe = (threadIds: ID[], safe = true) => this.outbox.enqueue({ type: "thread.markSafe", threadIds, safe });
   archive = (threadIds: ID[]) => this.outbox.enqueue({ type: "thread.archive", threadIds });
-  moveToInbox = (threadIds: ID[]) => this.outbox.enqueue({ type: "thread.moveToInbox", threadIds });
+  /** view: "trash" or "spam" when the command comes from that list. */
+  moveToInbox = (threadIds: ID[], view?: string) => this.outbox.enqueue({ type: "thread.moveToInbox", threadIds, ...(view ? { view } : {}) });
   trash = (threadIds: ID[]) => this.outbox.enqueue({ type: "thread.trash", threadIds });
   spam = (threadIds: ID[], spam = true) => this.outbox.enqueue({ type: "thread.spam", threadIds, spam });
   deleteForever = (threadIds: ID[]) => this.outbox.enqueue({ type: "thread.delete", threadIds });
-  move = (threadIds: ID[], folderId: ID) => this.outbox.enqueue({ type: "thread.move", threadIds, folderId });
+  move = (threadIds: ID[], folderId: ID, view?: string) => this.outbox.enqueue({ type: "thread.move", threadIds, folderId, ...(view ? { view } : {}) });
   tag = (threadIds: ID[], tagId: ID, add = true) => this.outbox.enqueue({ type: "thread.tag", threadIds, tagId, add });
   snooze = (threadIds: ID[], until: Date | ISODate | null) =>
     this.outbox.enqueue({ type: "thread.snooze", threadIds, until: until instanceof Date ? until.toISOString() : until });
@@ -851,6 +936,8 @@ export class Commands {
   block = (email: string, blocked = true) => this.outbox.enqueue({ type: "sender.block", email, blocked });
   allowImages = (email: string, allow = true) => this.outbox.enqueue({ type: "sender.allowImages", email, allow });
   screen = (email: string, decision: "allow" | "block") => this.outbox.enqueue({ type: "sender.screen", email, decision });
+  /** Take a command back (capability "commandRestore"). */
+  restore = (commandId: string) => this.outbox.enqueue({ type: "command.restore", commandId }, { undoable: false });
   /** comment: a note to the organizer; sendResponse false: record the answer without telling the organizer. */
   respondInvite = (messageId: ID, response: "accepted" | "tentative" | "declined", opts: { comment?: string; sendResponse?: boolean } = {}) =>
     this.outbox.enqueue({

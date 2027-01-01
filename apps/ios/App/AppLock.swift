@@ -5,7 +5,8 @@ import SwiftUI
 import UIKit
 
 /// App Lock (this device's `appLock` setting): Face ID, Touch ID or the passcode. The lock and
-/// the privacy cover live in their own window above everything, sheets and alerts included.
+/// the privacy cover live in windows of their own, one in every scene (iPad windows too), above
+/// everything, sheets and alerts included.
 @MainActor
 @Observable
 final class AppLock {
@@ -34,7 +35,7 @@ final class AppLock {
     private(set) var covered = false
     private(set) var problem: String?
 
-    @ObservationIgnored private var window: UIWindow?
+    @ObservationIgnored private var covers: [ObjectIdentifier: UIWindow] = [:]
     @ObservationIgnored private var leftAt: Date?
     @ObservationIgnored private var authenticating = false
     /// The unlock prompt on screen, if any.
@@ -42,6 +43,24 @@ final class AppLock {
 
     private init() {
         locked = UserDefaults.standard.bool(forKey: "appLock")
+        let center = NotificationCenter.default
+        // The app as a whole, not one window's scene: the main window may be closed.
+        let phases: [(Notification.Name, ScenePhase)] = [
+            (UIApplication.willResignActiveNotification, .inactive),
+            (UIApplication.didEnterBackgroundNotification, .background),
+            (UIApplication.didBecomeActiveNotification, .active),
+        ]
+        for (name, phase) in phases {
+            center.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { AppLock.shared.phase(phase) }
+            }
+        }
+        // Windows opened or closed while locked get their cover, or take it with them.
+        for name in [UIScene.willConnectNotification, UIScene.didDisconnectNotification, UIScene.didActivateNotification] {
+            center.addObserver(forName: name, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { AppLock.shared.show() }
+            }
+        }
     }
 
     /// The device setting arrived or changed (also from another device).
@@ -59,7 +78,7 @@ final class AppLock {
         UserDefaults.standard.set(on, forKey: "appLock")
     }
 
-    func phase(_ phase: ScenePhase) {
+    private func phase(_ phase: ScenePhase) {
         guard enabled else { return }
         switch phase {
         case .background:
@@ -138,19 +157,26 @@ final class AppLock {
 
     func show() {
         let wanted = enabled && (locked || covered)
-        if wanted, window == nil, let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first {
-            let w = UIWindow(windowScene: scene)
-            w.windowLevel = .alert + 1
-            w.rootViewController = UIHostingController(rootView: LockView(lock: self))
-            window = w
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.filter { $0.session.role == .windowApplication }
+        let open = Set(scenes.map(ObjectIdentifier.init))
+        for (id, cover) in covers where !open.contains(id) {
+            cover.isHidden = true
+            covers[id] = nil
         }
-        if wanted {
-            // The keyboard would otherwise stay up over the lock.
-            for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
-                for w in scene.windows where w !== window { w.endEditing(true) }
+        for scene in scenes {
+            let id = ObjectIdentifier(scene)
+            if wanted, covers[id] == nil {
+                let w = UIWindow(windowScene: scene)
+                w.windowLevel = .alert + 1
+                w.rootViewController = UIHostingController(rootView: LockView(lock: self))
+                covers[id] = w
             }
+            // The keyboard would otherwise stay up over the lock.
+            if wanted {
+                for w in scene.windows where w !== covers[id] { w.endEditing(true) }
+            }
+            covers[id]?.isHidden = !wanted
         }
-        window?.isHidden = !wanted
     }
 }
 

@@ -1,0 +1,50 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C45c deep nesting
+Date: Tue, 22 Dec 2026 09:08:00 +0100
+Message-ID: <c45c@corpus.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="=_mixed_59690104"
+
+--=_mixed_59690104
+Content-Type: multipart/alternative; boundary="=_alternative_56772608"
+
+--=_alternative_56772608
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+deep plain
+--=_alternative_56772608
+Content-Type: multipart/related; boundary="=_related_19421278"
+
+--=_related_19421278
+Content-Type: multipart/alternative; boundary="=_alternative_4917902"
+
+--=_alternative_4917902
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+deeper plain
+--=_alternative_4917902
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<p>deeper html deepwort</p>
+--=_alternative_4917902--
+
+--=_related_19421278--
+
+--=_alternative_56772608--
+
+--=_mixed_59690104
+Content-Type: multipart/mixed; boundary="=_mixed_21386230"
+
+--=_mixed_21386230
+Content-Type: text/plain
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="deep.txt"
+
+ZGVlcGZpbGU=
+--=_mixed_21386230--
+
+--=_mixed_59690104--

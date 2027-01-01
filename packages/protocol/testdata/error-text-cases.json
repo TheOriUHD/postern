@@ -1,0 +1,32 @@
+{
+  "readable": [
+    "permanent failure: the connection to the mail server was lost after the whole message was sent, so it may already have been delivered. Check your Sent folder (or ask a recipient) before sending it again (EOF)",
+    "The mail provider rejected the mailbox credentials. Reconnect the mailbox and send again.",
+    "The mail provider no longer accepts the sign-in for this mailbox. Reconnect it to keep receiving mail.",
+    "Reconnect this mailbox by signing in with the provider again.",
+    "Uploads can be at most 500 MB.",
+    "WEB.DE rejected the sign-in. Check that POP3/IMAP access is switched on at web.de (E-Mail-Einstellungen → POP3/IMAP) and that you solved the security question there: without it, a correct app password is rejected too. WEB.DE switches it off again when it isn't used for a while. With two-factor authentication you need an app password.",
+    "The message to <anna@example.com> wasn't delivered.",
+    "Der Server hat die Anmeldung abgelehnt. Verbinde das Postfach neu."
+  ],
+  "technical": [
+    "invalid_request",
+    "imap: i/o timeout",
+    "smtp: recipient rejected: SMTP error 550: no such user",
+    "permanent failure: SMTP error 552: Message size exceeds fixed maximum message size",
+    "Couldn't connect to mail.example.com: imap: connect mail.example.com:993: dial tcp: lookup mail.example.com: no such host",
+    "tls: failed to verify certificate: x509: certificate signed by unknown authority",
+    "Failed to fetch",
+    "TypeError: Cannot read properties of undefined",
+    "HTTP 502",
+    "<html><body>Bad gateway</body></html>",
+    "{\"error\":\"nope\"}"
+  ],
+  "answers": [
+    { "name": "a sentence the Hub wrote for the person, however long", "status": 422, "code": "provider_error", "userText": true, "message": "The certificate of the incoming mail server mail.example.com isn't valid for this name. Use the server name your mail provider gives.", "shown": true },
+    { "name": "a sentence the Hub wrote, with a 502", "status": 502, "code": "provider_error", "userText": true, "message": "The folder wasn't created: the mail server didn't answer. Try again in a moment.", "shown": true },
+    { "name": "an older Hub's provider error may carry a Go error", "status": 502, "code": "provider_error", "userText": false, "message": "Couldn't create the folder: imap: NO [CANNOT] not allowed", "shown": false },
+    { "name": "an older Hub's own refusal", "status": 400, "code": "invalid_request", "userText": false, "message": "Enter a valid email address.", "shown": true },
+    { "name": "an internal error", "status": 500, "code": "internal", "userText": false, "message": "Internal server error", "shown": false }
+  ]
+}

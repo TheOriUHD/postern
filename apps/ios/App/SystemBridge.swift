@@ -118,9 +118,9 @@ struct LinkHandling: ViewModifier {
         case .compose:
             model.compose()
         case .share(let id):
-            model.composing = ComposeRequest.shared(id)
+            model.present(ComposeRequest.shared(id))
         case .thread(let id):
-            model.composing = nil
+            model.present(nil)
             model.openThread = id
             showConversation()
         case .search(let q):

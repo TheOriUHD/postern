@@ -30,8 +30,8 @@ var testResolver = mapResolver{
 
 func TestCompile(t *testing.T) {
 	const fts = "m.n IN (SELECT rowid FROM mail_fts WHERE mail_fts MATCH ?)"
-	const fromLike = `(m.from_email LIKE ? ESCAPE '\' OR m.from_name LIKE ? ESCAPE '\')`
-	const toLike = `(m.to_json LIKE ? ESCAPE '\' OR m.cc_json LIKE ? ESCAPE '\' OR m.bcc_json LIKE ? ESCAPE '\')`
+	const fromLike = `(m.from_email LIKE ? ESCAPE '\' OR iif(length(CAST(m.from_name AS BLOB)) = length(m.from_name), m.from_name, fold(m.from_name)) LIKE ? ESCAPE '\')`
+	const toLike = `(iif(length(CAST(m.to_json AS BLOB)) = length(m.to_json), m.to_json, fold(m.to_json)) LIKE ? ESCAPE '\' OR iif(length(CAST(m.cc_json AS BLOB)) = length(m.cc_json), m.cc_json, fold(m.cc_json)) LIKE ? ESCAPE '\' OR iif(length(CAST(m.bcc_json AS BLOB)) = length(m.bcc_json), m.bcc_json, fold(m.bcc_json)) LIKE ? ESCAPE '\')`
 	const cat = "(CASE WHEN m.category_override <> '' THEN m.category_override ELSE m.category END) = ?"
 	cases := []struct {
 		q    string
@@ -55,12 +55,12 @@ func TestCompile(t *testing.T) {
 		{`from:"Alice Smith"`, fromLike, []any{"%Alice Smith%", "%Alice Smith%"}},
 		{"to:bob", toLike, []any{"%bob%", "%bob%", "%bob%"}},
 		{"to:@acme.com", toLike, []any{`%@acme.com"%`, `%@acme.com"%`, `%@acme.com"%`}},
-		{"cc:carol", `m.cc_json LIKE ? ESCAPE '\'`, []any{"%carol%"}},
-		{`cc:"Tom & Jerry"`, `(m.cc_json LIKE ? ESCAPE '\' OR m.cc_json LIKE ? ESCAPE '\')`, []any{`%Tom \\u0026 Jerry%`, `%Tom & Jerry%`}},
-		{`cc:"O\"Neil"`, `m.cc_json LIKE ? ESCAPE '\'`, []any{`%O\\"Neil%`}},
-		{"bcc:dave", `m.bcc_json LIKE ? ESCAPE '\'`, []any{"%dave%"}},
-		{"subject:Report", `m.subject LIKE ? ESCAPE '\'`, []any{"%Report%"}},
-		{"filename:Report.PDF", `m.attachment_names LIKE ? ESCAPE '\'`, []any{"%report.pdf%"}},
+		{"cc:carol", `iif(length(CAST(m.cc_json AS BLOB)) = length(m.cc_json), m.cc_json, fold(m.cc_json)) LIKE ? ESCAPE '\'`, []any{"%carol%"}},
+		{`cc:"Tom & Jerry"`, `(iif(length(CAST(m.cc_json AS BLOB)) = length(m.cc_json), m.cc_json, fold(m.cc_json)) LIKE ? ESCAPE '\' OR iif(length(CAST(m.cc_json AS BLOB)) = length(m.cc_json), m.cc_json, fold(m.cc_json)) LIKE ? ESCAPE '\')`, []any{`%Tom \\u0026 Jerry%`, `%Tom & Jerry%`}},
+		{`cc:"O\"Neil"`, `iif(length(CAST(m.cc_json AS BLOB)) = length(m.cc_json), m.cc_json, fold(m.cc_json)) LIKE ? ESCAPE '\'`, []any{`%O\\"Neil%`}},
+		{"bcc:dave", `iif(length(CAST(m.bcc_json AS BLOB)) = length(m.bcc_json), m.bcc_json, fold(m.bcc_json)) LIKE ? ESCAPE '\'`, []any{"%dave%"}},
+		{"subject:Report", `iif(length(CAST(m.subject AS BLOB)) = length(m.subject), m.subject, fold(m.subject)) LIKE ? ESCAPE '\'`, []any{"%Report%"}},
+		{"filename:Report.PDF", `iif(length(CAST(m.attachment_names AS BLOB)) = length(m.attachment_names), m.attachment_names, fold(m.attachment_names)) LIKE ? ESCAPE '\'`, []any{"%report.pdf%"}},
 		{"list:<News.Example.com>", `m.list_id LIKE ? ESCAPE '\'`, []any{"%news.example.com%"}},
 		{"has:attachment", "m.has_attachments = 1", nil},
 		{"has:invite", "m.has_invite = 1", nil},

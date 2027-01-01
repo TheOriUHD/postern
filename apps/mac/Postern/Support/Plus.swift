@@ -197,6 +197,7 @@ struct PlusAccountSection: View {
     private func signOut() {
         guard finished != nil else { return }
         finished = nil
+        DraftSafe.standard.removeAll()
         Task { await session.signOut() }
     }
 }

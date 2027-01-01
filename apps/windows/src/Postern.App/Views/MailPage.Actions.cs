@@ -44,6 +44,7 @@ public sealed partial class MailPage : ICommandContext
     Message? ICommandContext.Message(string id) => _detail?.Messages.FirstOrDefault(m => m.Id == id);
     Folder? ICommandContext.Folder(string id) => _s.State.Folder(id);
     IEnumerable<Folder> ICommandContext.Folders => _s.State.AllFolders;
+    bool ICommandContext.CanRestore => _s.State.Hub?.Capabilities.Contains("commandRestore") == true;
     private ICommandContext Ctx => this;
 
     /// <summary>Reader bar buttons shown as an icon only while they sit in the bar.</summary>
@@ -161,6 +162,10 @@ public sealed partial class MailPage : ICommandContext
     private bool InTrashOrSpam => _query.View is "trash" or "spam"
         || (_query.View.StartsWith("folder:", StringComparison.Ordinal) && _s.State.Folder(_query.View[7..])?.Role is FolderRoles.Trash or FolderRoles.Spam);
 
+    /// <summary>"trash" or "spam" when the list on screen is one of them: moving from it moves what is there.</summary>
+    private string? DiscardedRole => !InTrashOrSpam ? null
+        : _query.View is "trash" or "spam" ? _query.View : _s.State.Folder(_query.View[7..])?.Role;
+
     private static string Count(int n, string key) => Loc.Plural(key, n);
 
     // ───────────────────────────────────────────── actions ──
@@ -182,7 +187,7 @@ public sealed partial class MailPage : ICommandContext
 
     public Task MoveToInbox(IReadOnlyList<string> ids) => AreMessages(ids)
         ? RunOnMessagesAsync(Count(ids.Count, "MailAct_MovedInboxMessages"), MailCommand.MessagesToInbox(ids), removes: _query.View != "inbox", undoable: false)
-        : RunAsync(Count(ids.Count, "MailAct_MovedInbox"), [MailCommand.MoveToInbox(ids)]);
+        : RunAsync(Count(ids.Count, "MailAct_MovedInbox"), [MailCommand.MoveToInbox(ids) with { View = DiscardedRole }]);
 
     public Task Trash(IReadOnlyList<string> ids) => ids.Count == 0 ? Task.CompletedTask
         : AreMessages(ids) ? RunOnMessagesAsync(Count(ids.Count, "MailAct_MovedTrashMessages"), MailCommand.TrashMessages(ids), removes: true, undoable: false)
@@ -273,13 +278,13 @@ public sealed partial class MailPage : ICommandContext
     public Task Move(IReadOnlyList<string> ids, Folder folder)
     {
         if (ids.Count == 0) return Task.CompletedTask;
-        if (AreMessages(ids)) return RunOnMessagesAsync(Loc.Format("MailAct_MovedTo", folder.Name), MailCommand.MoveMessages(ids, folder.Id), removes: true, undoable: false);
+        if (AreMessages(ids)) return RunOnMessagesAsync(Loc.Format("MailAct_MovedTo", folder.Title), MailCommand.MoveMessages(ids, folder.Id), removes: true, undoable: false);
         RememberMoveTarget(folder.Id);
         // Another mailbox: the Hub copies the mail there and trashes the originals. No undo for that (web actions.move).
         var across = ids.Any(id => Summary(id) is { } t && !t.MailboxIds.Contains(folder.MailboxId));
         return across
-            ? RunAsync(Loc.Format("MailAct_MovedAcross", folder.Name, _s.State.Mailbox(folder.MailboxId)?.Email ?? ""), [MailCommand.Move(ids, folder.Id)], undoable: false)
-            : RunAsync(Loc.Format("MailAct_MovedTo", folder.Name), [MailCommand.Move(ids, folder.Id)]);
+            ? RunAsync(Loc.Format("MailAct_MovedAcross", folder.Title, _s.State.Mailbox(folder.MailboxId)?.Email ?? ""), [MailCommand.Move(ids, folder.Id)], undoable: false)
+            : RunAsync(Loc.Format("MailAct_MovedTo", folder.Title), [MailCommand.Move(ids, folder.Id) with { View = DiscardedRole }]);
     }
 
     public Task TagThreads(IReadOnlyList<string> ids, Tag tag, bool? add = null)
@@ -325,7 +330,8 @@ public sealed partial class MailPage : ICommandContext
 
     public async Task Screen(string email, string decision, IReadOnlyList<string> ids)
     {
-        await _runner.RunAsync("", [MailCommand.Screen(email, decision)], undoable: false);
+        var screened = MailCommand.Screen(email, decision);
+        await _runner.RunAsync("", [screened], undoable: false);
         var left = ids.Contains(_shownThreadId ?? "") ? _shownThreadId : null;
         RemoveFromList(ids);
         if (decision == "allow")
@@ -338,7 +344,9 @@ public sealed partial class MailPage : ICommandContext
         // (letting them in alone would leave the mail in Spam).
         var undo = _runner.PushCustom(Loc.Format("MailAct_ScreenedOut", email), async () =>
         {
-            await _runner.RunAsync("", [MailCommand.Screen(email, "allow"), MailCommand.Block(email, false), MailCommand.Spam(ids, false)], undoable: false);
+            // Their mail comes back from where it was, not all of it into the Inbox.
+            var mail = Ctx.CanRestore ? MailCommand.Restore(screened.Id, []) : MailCommand.Spam(ids, false);
+            await _runner.RunAsync("", [MailCommand.Screen(email, "allow"), MailCommand.Block(email, false), mail], undoable: false);
             OnUi(() =>
             {
                 _ = ReloadListAsync(keepSelection: true);
@@ -1023,7 +1031,7 @@ public sealed partial class MailPage : ICommandContext
         _shownMessage = null;
         Reader.Visibility = Visibility.Collapsed;
         ReaderEmpty.Visibility = Visibility.Visible;
-        ReaderEmptyText.Text = Loc.Format("MailBulk_ReaderSelected", n);
+        ReaderEmptyText.Text = Loc.Plural("MailBulk_ReaderSelected", n);
         _selectionShown = true;
         UpdatePaneVisibility();
     }

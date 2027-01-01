@@ -24,7 +24,7 @@ struct MailRoot: View {
                     // not in the phone's default mail app.
                     .environment(\.openURL, OpenURLAction { url in
                         guard url.scheme?.lowercased() == "mailto", let link = MailtoLink.parse(url.absoluteString) else { return .systemAction }
-                        model.composing = ComposeRequest(kind: .mailto(link))
+                        model.present(ComposeRequest(kind: .mailto(link)))
                         return .handled
                     })
             } else {
@@ -38,6 +38,8 @@ struct MailRoot: View {
             model = m
             QuickStepCenter.shared.attach(store.api)
             takeMailto()
+            // The first message opened doesn't wait for its web process.
+            MailWebViews.prepare()
         }
         .onChange(of: pendingMailto) { takeMailto() }
         .tint(Color(hex: store.settings.accent))
@@ -48,7 +50,7 @@ struct MailRoot: View {
     private func takeMailto() {
         guard let link = pendingMailto, let model else { return }
         pendingMailto = nil
-        model.composing = ComposeRequest(kind: .mailto(link))
+        model.present(ComposeRequest(kind: .mailto(link)))
     }
 }
 
@@ -68,10 +70,22 @@ private struct MailColumns: View {
     /// column instead of lying over it (the sidebar button swaps the two).
     @State private var placesInList = false
 
-    /// Columns with the reading pane below or off: the list takes the whole width beside Mailboxes.
-    private var stacked: String? {
-        let pane = model.store.settings.readingPane
-        return width == .regular && model.showsColumns && pane != "right" ? pane : nil
+    /// Too little room beside Mailboxes for a table and a message next to each other.
+    @State private var tight = false
+
+    /// The column layout: Mailboxes, and one wide column that the list and the message share.
+    private var stacked: ReadingPlace? {
+        guard width == .regular, model.showsColumns else { return nil }
+        // Drafts, Scheduled and Attachments have no message to show.
+        switch model.shown {
+        case .drafts, .scheduled, .attachments: return .instead
+        default: break
+        }
+        return switch model.store.settings.readingPane {
+        case "bottom": .below
+        case "off": .instead
+        default: tight ? .instead : .beside
+        }
     }
 
     var body: some View {
@@ -139,16 +153,19 @@ private struct MailColumns: View {
         .sheet(isPresented: $model.showingShortcuts) {
             ShortcutsHelp(model: model)
         }
-        .sheet(item: $model.composing) { request in
+        .sheet(item: $model.composing, onDismiss: model.composeClosed) { request in
             ComposeSheet(mail: model, request: request, owner: session.draftOwner(model.store))
+                .modifier(ToastOverlay())
         }
         .sheet(item: $model.personCard) { p in
             SenderCard(model: model, person: p.address, message: p.message)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+                .modifier(ToastOverlay())
         }
         .sheet(item: $model.picker) { picker in
             PickerSheet(model: model, picker: picker)
+                .modifier(ToastOverlay())
         }
         .folderDialogs(model)
         .sheet(isPresented: $model.showingSettings) {
@@ -156,6 +173,7 @@ private struct MailColumns: View {
         }
         .sheet(isPresented: $model.showingSubscriptions) {
             SubscriptionsView(model: model)
+                .modifier(ToastOverlay())
         }
         .confirmationDialog("Delete forever?", isPresented: Binding(get: { model.confirmDelete != nil }, set: { if !$0 { model.confirmDelete = nil } }), titleVisibility: .visible) {
             Button("Delete Forever", role: .destructive) {
@@ -183,28 +201,22 @@ private struct MailColumns: View {
     private var adaptiveSplit: some View {
         if let stacked {
             NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: $compactColumn) {
-                MailboxesView(model: model, wide: true)
+                MailboxesView(model: model, wide: true).modifier(SwipeAway { columns = .detailOnly })
             } detail: {
-                if stacked == "bottom" {
-                    NavigationStack {
-                        BottomSplit { listColumn } bottom: { conversation }
-                    }
-                } else {
-                    NavigationStack {
-                        listColumn
-                            .navigationDestination(isPresented: Binding(get: { model.openThread != nil },
-                                                                        set: { if !$0 { model.selectedRow = nil; model.openThread = nil } })) {
-                                conversation
-                            }
-                    }
+                NavigationStack {
+                    ReadingSplit(place: stacked) { listColumn } message: { conversation }
+                        .onGeometryChange(for: Bool.self) { $0.size.width < ReadingSplitSize.besideMin } action: { tight = $0 }
+                        .navigationDestination(isPresented: Binding(get: { stacked == .instead && model.openThread != nil },
+                                                                    set: { if !$0, stacked == .instead { model.selectedRow = nil; model.openThread = nil } })) {
+                            conversation
+                        }
                 }
             }
         } else {
             NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: $compactColumn) {
-                MailboxesView(model: model, wide: width == .regular)
+                MailboxesView(model: model, wide: width == .regular).modifier(SwipeAway(enabled: width == .regular) { columns = .doubleColumn })
             } content: {
-                // A table needs a wide column.
-                listColumn.modifier(WideColumn(wide: width == .regular && model.showsColumns))
+                listColumn
             } detail: {
                 conversation
             }
@@ -225,7 +237,7 @@ private struct MailColumns: View {
                 if relaying {
                     Color.clear.navigationTitle(model.title)
                 } else {
-                    ThreadListView(model: model, wide: width == .regular)
+                    ThreadListView(model: model, wide: width == .regular, place: stacked)
                 }
             }
             }
@@ -267,10 +279,16 @@ private struct MailColumns: View {
     }
 }
 
-private struct WideColumn: ViewModifier {
-    let wide: Bool
+/// Mailboxes swiped to the left makes room, as in every app with a sidebar. (From the left edge it
+/// comes back: iOS does that.)
+private struct SwipeAway: ViewModifier {
+    var enabled = true
+    let hide: () -> Void
 
     func body(content: Content) -> some View {
-        if wide { content.navigationSplitViewColumnWidth(min: 320, ideal: 640, max: 900) } else { content }
+        content.simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
+            let t = value.translation, far = value.predictedEndTranslation.width
+            if t.width < -40, far < -120, abs(t.height) < abs(t.width) / 2 { withAnimation { hide() } }
+        }, isEnabled: enabled)
     }
 }

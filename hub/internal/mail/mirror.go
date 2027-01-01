@@ -79,6 +79,16 @@ func (s *Service) ApplyControl(ctx context.Context, userID, entity, op, id strin
 	}
 	return s.d.Store.Tx(ctx, func(tx *store.Tx) error {
 		switch entity {
+		case entSignature:
+			if del {
+				return s.removeSignature(ctx, tx, userID, id)
+			}
+			var sg mailapi.LibrarySignature
+			if err := decode(&sg); err != nil {
+				return err
+			}
+			sg.ID = id
+			return s.mirrorSignature(ctx, tx, userID, sg)
 		case entIdentity:
 			if del {
 				return s.mirrorDelete(tx, userID, `DELETE FROM mail_identities WHERE id = ? AND user_id = ?`, entIdentity, id)
@@ -207,7 +217,7 @@ func (s *Service) ReplaceControl(ctx context.Context, userID string, snapshot ma
 		type kind struct {
 			key, entity, table string
 		}
-		for _, k := range []kind{{"identities", entIdentity, "mail_identities"}, {"spaces", entSpace, "mail_spaces"},
+		for _, k := range []kind{{"signatures", entSignature, "mail_signature_library"}, {"identities", entIdentity, "mail_identities"}, {"spaces", entSpace, "mail_spaces"},
 			{"tags", entTag, "mail_tags"}, {"splits", entSplit, "mail_splits"}} {
 			raw, ok := snapshot[k.key]
 			if !ok {
@@ -228,6 +238,11 @@ func (s *Service) ReplaceControl(ctx context.Context, userID string, snapshot ma
 				keep[head.ID] = true
 				var err error
 				switch k.entity {
+				case entSignature:
+					var in mailapi.LibrarySignature
+					if err = json.Unmarshal(it, &in); err == nil {
+						err = s.mirrorSignature(ctx, tx, userID, in)
+					}
 				case entIdentity:
 					var in mailapi.Identity
 					if err = json.Unmarshal(it, &in); err == nil {
@@ -262,6 +277,8 @@ func (s *Service) ReplaceControl(ctx context.Context, userID string, snapshot ma
 					continue
 				}
 				switch k.entity {
+				case entSignature:
+					err = s.removeSignature(ctx, tx, userID, id)
 				case entTag:
 					err = s.mirrorDeleteTag(ctx, tx, userID, id)
 				case entSplit:
@@ -386,6 +403,11 @@ func (s *Service) mirrorDelete(tx *store.Tx, userID, query, entity, id string) e
 
 func (s *Service) mirrorIdentity(tx *store.Tx, userID string, in mailapi.Identity) error {
 	// A Hub feed from before several signatures has no "signatures".
+	if in.Signatures != nil {
+		if err := completeIdentitySignatures(context.Background(), tx, userID, &in); err != nil {
+			return err
+		}
+	}
 	in.NormalizeSignatures(in.Signatures == nil)
 	if _, err := tx.Exec(`INSERT INTO mail_identities(id, user_id, mailbox_id, email, name, signature_html, reply_to, is_default, sort_order, created_at,
 		signatures, signature_new, signature_reply, signature_placement, delegation)

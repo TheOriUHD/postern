@@ -1,0 +1,14 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C35b plain text links
+Date: Tue, 22 Dec 2026 08:48:00 +0100
+Message-ID: <c35b@corpus.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+See www.example.com, or https://en.wikipedia.org/wiki/Foo_(bar). Mail bob@e=
+xample.com. <https://example.com/angle> (https://example.com/paren) http://=
+example.com/end.
+https://example.com/=C3=BCmlaut?q=3Da&b=3D2;
+call +49 221 1234567

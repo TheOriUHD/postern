@@ -520,7 +520,7 @@ func (s *Service) sendInviteMail(ctx context.Context, userID string, ident *mail
 		if provider.IsAuthError(err) {
 			return httpx.E(422, httpx.CodeAuthFailed, "The mail provider rejected the mailbox credentials")
 		}
-		return httpx.E(502, httpx.CodeProviderError, "Could not send the reply: "+truncate(err.Error(), 300))
+		return httpx.E(502, httpx.CodeProviderError, "Your reply wasn't sent: the mail server didn't take it. Try again in a moment.").WithDetail(err)
 	}
 	return nil
 }

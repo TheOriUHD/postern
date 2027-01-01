@@ -8,7 +8,7 @@ struct ThreadRowActions: ViewModifier {
     let thread: ThreadSummary
 
     func body(content: Content) -> some View {
-        let ids: Set<ID> = [thread.id]
+        let ids: Set<ID> = [thread.rowKey]
         content
             .accessibilityAction(named: model.canArchiveHere ? Text("Archive") : Text("Move to Inbox")) {
                 model.canArchiveHere ? model.archive(ids) : model.moveToInbox(ids)

@@ -1,0 +1,140 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C42 attachment names
+Date: Tue, 22 Dec 2026 08:58:00 +0100
+Message-ID: <c42@corpus.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="=_mixed_83608366"
+
+--=_mixed_83608366
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+names
+--=_mixed_83608366
+Content-Type: application/pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename*=utf-8''%C3%9Cbersicht%20M%C3%A4rz.pdf
+
+YQ==
+--=_mixed_83608366
+Content-Type: application/pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename*=iso-8859-1''Gr%FC%DFe.pdf
+
+Yg==
+--=_mixed_83608366
+Content-Type: application/pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="=?utf-8?B?w4RuZGVydW5nZW4ucGRm?="
+
+Yw==
+--=_mixed_83608366
+Content-Type: application/pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename*0*=utf-8''%C3%9Cber; filename*1*=sicht%20lang; filename*2=".pdf"
+
+ZA==
+--=_mixed_83608366
+Content-Type: application/octet-stream
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="LLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLLL.pdf"
+
+ZQ==
+--=_mixed_83608366
+Content-Type: text/plain
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="../../etc/passwd"
+
+Zg==
+--=_mixed_83608366
+Content-Type: application/octet-stream
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="C:\\Users\\x\\evil.exe"
+
+Zw==
+--=_mixed_83608366
+Content-Type: application/pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="invoice.pdf.exe"
+
+aA==
+--=_mixed_83608366
+Content-Type: application/pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="invoice‮fdp.exe"
+
+aQ==
+--=_mixed_83608366
+Content-Type: application/octet-stream
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment
+
+ag==
+--=_mixed_83608366
+Content-Type: image/jpeg
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment
+
+aw==
+--=_mixed_83608366
+Content-Type: application/octet-stream
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="Jahresabschluss.PDF"
+
+bA==
+--=_mixed_83608366
+Content-Type: application/pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename=Ohne Anfuehrung Zeichen.pdf
+
+bQ==
+--=_mixed_83608366
+Content-Type: application/pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="Pr�fung-latin1.pdf"
+
+bg==
+--=_mixed_83608366
+Content-Type: application/pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="Prüfung-utf8.pdf"
+
+bw==
+--=_mixed_83608366
+Content-Type: application/pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="same.pdf"
+
+cA==
+--=_mixed_83608366
+Content-Type: application/pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="same.pdf"
+
+cQ==
+--=_mixed_83608366
+Content-Type: application/octet-stream
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="CON.txt "
+
+cg==
+--=_mixed_83608366
+Content-Type: application/octet-stream
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="trailingdot."
+
+cw==
+--=_mixed_83608366
+Content-Type: application/octet-stream
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename=".htaccess"
+
+dA==
+--=_mixed_83608366
+Content-Type: application/octet-stream
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="a:b*c?d\"e<f>g|.txt"
+
+dQ==
+--=_mixed_83608366--

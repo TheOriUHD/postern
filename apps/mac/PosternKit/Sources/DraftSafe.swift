@@ -9,11 +9,14 @@ public struct UnsentDraft: Codable, Sendable, Equatable {
     public var draft: DraftInput
     /// A draft with `draft.id` already exists, so this changes it.
     public var exists: Bool
+    /// The text a send handed over, its outcome not yet known.
+    public var handed: DraftInput?
 
-    public init(owner: String, draft: DraftInput, exists: Bool) {
+    public init(owner: String, draft: DraftInput, exists: Bool, handed: DraftInput? = nil) {
         self.owner = owner
         self.draft = draft
         self.exists = exists
+        self.handed = handed
     }
 }
 
@@ -155,11 +158,17 @@ extension MailStore {
             var body = copy.draft
             let saved: Draft
             do {
+                // Sent meanwhile exactly as it is here (the answer was lost): nothing to recover.
+                if let id = body.id, let handed = copy.handed, SendRecovery.sameMessage(handed, body),
+                   SendRecovery.item(in: try await api.outbox(), draftId: id).map({ $0.status != .failed }) == true {
+                    safe.remove(key: key)
+                    continue
+                }
                 if copy.exists, let id = body.id {
                     do {
                         saved = try await api.updateDraft(id, body)
                     } catch let e as APIError where e.isNotFound || e.isConflict {
-                        // Gone or changed elsewhere meanwhile: keep this one beside it.
+                        // Gone, sent or changed elsewhere meanwhile: keep this one beside it.
                         body.id = nil
                         body.baseUpdatedAt = nil
                         saved = try await api.createDraft(body)

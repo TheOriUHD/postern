@@ -217,22 +217,14 @@ func (s *Service) contactFlagsFor(ctx context.Context, q querier, userID string,
 	return out, nil
 }
 
-// dedupeKey groups copies of the same message (same Message-ID) delivered
-// to several mailboxes or folders.
-func dedupeKey(m *msgRow) string {
-	if id := normMsgID(m.MessageIDHeader); id != "" {
-		return "m:" + id
-	}
-	return "i:" + m.ID
-}
-
-// dedupe returns the representative merged views (sorted oldest first) and
+// dedupe returns the representative merged views of copies (copies.go, sorted oldest first) and
 // a map message id → representative id.
 func dedupe(msgs []*msgRow) ([]*msgRow, map[string]string) {
 	groups := map[string][]*msgRow{}
 	var order []string
+	keys := copyKeys(msgs)
 	for _, m := range msgs {
-		k := dedupeKey(m)
+		k := keys[m.ID]
 		if _, ok := groups[k]; !ok {
 			order = append(order, k)
 		}

@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
 	"strings"
 	"sync"
 	"time"
@@ -1153,26 +1152,11 @@ func (s *Service) stageSend(ctx context.Context, r *obRow) error {
 // was handed over (connection refused, authentication, a refusal by the
 // provider).
 func sendInDoubt(err error) bool {
-	switch {
-	case errors.Is(err, provider.ErrMaybeSent):
-		return true
-	case provider.IsNotSent(err), provider.IsAuthError(err), provider.IsPermanent(err), errors.Is(err, provider.ErrNotSupported):
-		return false
-	}
-	var rl *provider.RateLimitError
-	if errors.As(err, &rl) {
-		return false
-	}
 	var he *httpx.Error
-	if errors.As(err, &he) && he.Status >= 400 && he.Status < 500 {
+	if errors.As(err, &he) && he.Status >= 400 && he.Status < 500 && !errors.Is(err, provider.ErrMaybeSent) {
 		return false
 	}
-	var op *net.OpError
-	if errors.As(err, &op) && op.Op == "dial" {
-		return false
-	}
-	var dns *net.DNSError
-	return !errors.As(err, &dns)
+	return provider.SendInDoubt(err)
 }
 
 // pendingCopy finds the unseen copy stored in Sent before a send (when the

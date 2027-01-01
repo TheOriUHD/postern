@@ -26,7 +26,7 @@ func isProxied(method, p string) bool {
 		// /api/v1/auth/* except the engine's own /auth/local.
 		return !(n == 2 && segs[1] == "local")
 	case "setup", "account", "devices", "pairing", "settings", "admin", "alerts",
-		"identities", "spaces", "tags", "splits", "templates", "drafts", "outbox", "uploads",
+		"identities", "signatures", "spaces", "tags", "splits", "templates", "drafts", "outbox", "uploads",
 		"marks", "senders",
 		"import", "exports": // imports run on the Hub, which holds the mailbox credentials
 		return true

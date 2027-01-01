@@ -38,6 +38,8 @@ public struct APIErrorBody: Decodable, Sendable {
     public struct Inner: Decodable, Sendable {
         public var code: String
         public var message: String
+        /// The Hub wrote `message` for the person, in their language.
+        public var userText: Bool?
     }
     public var error: Inner
 }

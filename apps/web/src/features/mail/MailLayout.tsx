@@ -1,5 +1,5 @@
 import { parseMailto } from "@postern/core";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Navigate, useParams, useSearchParams } from "react-router";
 import { desktop } from "../../app/client";
@@ -13,6 +13,10 @@ import { ComposerView, preloadComposer } from "../compose/LazyComposer";
 import { bodyFromText } from "../compose/shared";
 import { compose, openCompose } from "../compose/store";
 import { AttachmentsView } from "./AttachmentsView";
+import { isPhone } from "./columns";
+import { BOTTOM_MIN_ROWS, clampListWidth, effectivePane, loadListWidth, previewLinesThatFit, saveListWidth, usualListWidth } from "./layout";
+import { ListDivider } from "./ListDivider";
+import { HEADER_HEIGHT, rowHeight, TABLE_HEAD_HEIGHT, TABLE_ROW_HEIGHT, TABLE_SECTION_HEIGHT } from "./listModel";
 import { DraftsList, ScheduledList } from "./LocalViews";
 import { Pickers } from "./Pickers";
 import { ReadingPane } from "./ReadingPane";
@@ -53,6 +57,30 @@ function ComposeHost({ openThreadId }: { openThreadId: string | null }) {
   );
 }
 
+/**
+ * The room list and message share, and how tall the list's head is. Measured before the first
+ * paint, so the layout never shows one arrangement and then jumps to another.
+ */
+function useRoom(main: HTMLElement | null, key: string) {
+  const [room, setRoom] = useState({ width: 0, height: 0, head: 0 });
+  useLayoutEffect(() => {
+    if (!main || typeof ResizeObserver === "undefined") return;
+    const head = main.querySelector<HTMLElement>(".list-head");
+    const measure = () =>
+      setRoom((prev) => {
+        // A list that is hidden behind the message measures nothing: what was there before holds.
+        const next = { width: main.clientWidth || prev.width, height: main.clientHeight || prev.height, head: head?.offsetHeight || prev.head };
+        return next.width === prev.width && next.height === prev.height && next.head === prev.head ? prev : next;
+      });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(main);
+    if (head) ro.observe(head);
+    return () => ro.disconnect();
+  }, [main, key]);
+  return room;
+}
+
 const isMacDesktop = desktop?.platform === "darwin";
 
 export function MailLayout() {
@@ -90,13 +118,29 @@ export function MailLayout() {
   }, [mc, route.spaceId]);
 
   const columnsCap = useHasCapability("listColumns");
+  const [main, setMain] = useState<HTMLElement | null>(null);
+  const room = useRoom(main, route.view);
+  const [listSplit, setListSplit] = useState(loadListWidth);
 
   if (!params.view) return <Navigate to="/mail/inbox" replace />;
 
-  const pane = settings.readingPane;
   const hasThread = !!route.threadId;
   const columns = columnsCap && settings.listLayout === "columns";
   const local = isLocalView(route.view);
+  const table = columns && !isPhone();
+  const compact = settings.density === "compact";
+  // The list's head and five conversations; two section headings ("Pinned", "Today") must not cost one.
+  // (+4: the pane's lines.)
+  const listMin = (lines: number) =>
+    4 + room.head + (table ? TABLE_HEAD_HEIGHT + 2 * TABLE_SECTION_HEIGHT + BOTTOM_MIN_ROWS * TABLE_ROW_HEIGHT[compact ? "compact" : "comfortable"] : 2 * HEADER_HEIGHT + BOTTOM_MIN_ROWS * rowHeight(settings.density, lines));
+  const wantedLines = settings.previewLines ?? 2;
+  const previewLines = settings.readingPane === "bottom" && !table && !compact ? previewLinesThatFit(wantedLines, room.height, listMin) : wantedLines;
+  const listMinHeight = listMin(previewLines);
+  const pane = effectivePane(settings.readingPane, { width: room.width, height: room.height, table, listMinHeight });
+  // Beside each other, the table's width is the person's own (this device).
+  const divided = table && pane === "right" && room.width > 0 && !local;
+  const listWidth = divided ? (listSplit === null ? usualListWidth(room.width) : clampListWidth(listSplit, room.width)) : 0;
+  const mainStyle = { ...(divided ? { "--list-split": `${listWidth}px` } : null), ...(pane === "bottom" ? { "--list-min": `${listMinHeight}px` } : null) } as CSSProperties;
   // Signed in and synced, but no mailbox yet: a welcome instead of an empty inbox.
   const welcome = !local && mailboxes.size === 0 && !!conn.lastSyncAt;
 
@@ -109,15 +153,28 @@ export function MailLayout() {
         </ErrorBoundary>
       </div>
       {sidebarOpen && <div className="drawer-scrim" onClick={() => ui.set({ sidebarOpen: false })} aria-hidden />}
-      <main className={cx("main", welcome && "is-welcome")}>
+      <main ref={setMain} className={cx("main", welcome && "is-welcome")} style={mainStyle}>
         {welcome ? (
           <ErrorBoundary variant="pane">
             <Welcome />
           </ErrorBoundary>
         ) : (
           <ErrorBoundary variant="pane" resetKey={`${route.view}|${route.q ?? ""}`}>
-            {route.view === "drafts" ? <DraftsList /> : route.view === "scheduled" ? <ScheduledList /> : route.view === "attachments" ? <AttachmentsView /> : <ThreadList />}
+            {route.view === "drafts" ? <DraftsList /> : route.view === "scheduled" ? <ScheduledList /> : route.view === "attachments" ? <AttachmentsView /> : <ThreadList maxPreviewLines={pane === "bottom" ? previewLines : undefined} />}
           </ErrorBoundary>
+        )}
+        {divided && !welcome && main && (
+          <ListDivider
+            main={main}
+            room={room.width}
+            width={listWidth}
+            onChange={(w) => {
+              saveListWidth(w);
+              setListSplit(w);
+              // The variable was written by the drag: put the usual width back at once on a reset.
+              main.style.setProperty("--list-split", `${w ?? usualListWidth(room.width)}px`);
+            }}
+          />
         )}
         {!local && !welcome && (
           <ErrorBoundary variant="pane" resetKey={route.threadId}>

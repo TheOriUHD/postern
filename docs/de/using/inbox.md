@@ -45,7 +45,9 @@ Postfachs. Der Pfeil daneben blendet seine Ordner ein oder aus; anfangs sind sie
 Eine nach Datum sortierte Liste hat Überschriften wie **Heute** und **Gestern** (abschaltbar unter
 **Einstellungen → Darstellung → Nach Datum gruppieren**). **Einstellungen → Darstellung →
 Nachrichten zu Unterhaltungen gruppieren** schaltet Unterhaltungen ab; dann hat jede Nachricht
-eine eigene Zeile.
+eine eigene Zeile. Eine Aktion
+an einer geöffneten Nachricht (ihre Tasten, die Tastatur, VoiceOver) wirkt dann auf diese Nachricht,
+nicht auf die ganze Unterhaltung.
 
 In **Gesendet** richten sich Reihenfolge und Datum einer Unterhaltung nach deiner eigenen neuesten
 Nachricht, nicht nach späteren Antworten, und sie öffnet sich an dieser Nachricht.
@@ -58,9 +60,11 @@ Spaltenlayout verwenden**.
 
 - Ein Klick auf einen Spaltentitel sortiert danach, ein zweiter dreht die Reihenfolge um. Sortieren
   lässt sich nach **Von**, **Betreff**, **Datum** und **Größe**.
-- Ziehe einen Titel, um die Spalte zu verschieben, und ihren Rand, um die Breite zu ändern.
-- Mit einem Rechtsklick auf die Titel wählst du die Spalten: Markierung, Anhang, Von, Betreff, Tags,
-  Datum, Postfach und Größe. **Spalten zurücksetzen** bringt die Standardauswahl zurück.
+- Ziehe einen Titel, um die Spalte zu verschieben: Er hebt sich ab, die anderen machen Platz, und eine
+  farbige Stelle zeigt, wo er landet. Ziehe ihren Rand, um die Breite zu ändern.
+- Der kleine Kreis ganz links ist die Spalte „Ungelesen“.
+- Mit einem Rechtsklick auf die Titel wählst du die Spalten, auf dem iPad mit dem Knopf an ihrem
+  rechten Ende: Markierung, Anhang, Von, Betreff, Tags, Datum, Postfach und Größe. **Spalten zurücksetzen** bringt die Standardauswahl zurück.
 
 Wo sich die Nachricht öffnet, bestimmst du, bei Zeilen wie bei Spalten: neben der Liste, darunter
 oder an ihrer Stelle. Du wählst es unter **Position der Nachricht**: am Mac im Menü **Darstellung**
@@ -69,10 +73,21 @@ oder im Sortiermenü der Liste, in der Web- und der Windows-App im Sortiermenü 
 **Einstellungen → Darstellung → Lesebereich**.
 
 Wird die Liste schmal, machen erst **Postfach**, dann **Größe** und **Tags** Platz, damit der Betreff
-lesbar bleibt. Mit mehr Platz kommen sie zurück.
+lesbar bleibt. Wird es noch enger, stehen Büroklammer und Markierung hinter dem Betreff. Mit mehr Platz
+kommt alles zurück. Neben einer Nachricht bleibt die Liste eine Tabelle: Der Trenner zwischen beiden
+hält an, bevor eine Seite zu klein wird, und ein Doppelklick (Doppeltipp) darauf stellt die übliche
+Aufteilung wieder her. Passen beide nicht nebeneinander, öffnet sich die Nachricht an Stelle der Liste.
 
 Welche Spalten du wählst und ihre Reihenfolge gelten für alle deine Geräte, die
-Breiten nur für dieses. Handys und schmale Fenster zeigen die gewohnten Zeilen.
+Breiten nur für dieses. Handys zeigen die gewohnten Zeilen.
+
+## Was über einer Nachricht stehen bleibt
+
+**Einstellungen → Darstellung → Über der Nachricht** legt fest, was beim Scrollen sichtbar bleibt:
+**Scrollt mit** (Standard), **Betreff bleibt stehen** (Betreff und Postfach-Etiketten) oder **Betreff und
+Absender bleiben stehen** (auch Absender, Datum, Empfänger und die Tracker-Zeile; in einer Unterhaltung
+bleibt jeder Nachrichtenkopf stehen, bis der nächste ihn wegschiebt). Die Wahl gilt nur für dieses Gerät.
+Unter Windows bleiben Betreff und Absender immer stehen.
 
 ## Gemeinsame Ordner
 
@@ -191,6 +206,10 @@ die ersten Wörter, bis zu zwei Tags und kleine Symbole: Krone für einen VIP-Ab
 stummgeschaltet, Nachfassen gesetzt, Anhang, Stern. Zurückgestellte Unterhaltungen zeigen statt
 des Datums die Zeit, zu der sie zurückkommen.
 
+In der Web-App öffnet ein Rechtsklick auf eine Unterhaltung (oder die Menütaste, oder
+`Umschalt+F10`) ihre Aktionen. Auf einem Link, einem Bild oder markiertem Text bekommst du das Menü
+des Browsers.
+
 Du kannst die ganze Zeile einer Unterhaltung einfärben: Öffne ihr Kontextmenü (Rechtsklick oder
 gedrückt halten), wähle **Farbe** (in der Web-App im Menü **Mehr** unter **Einfärben**) und eine der sieben Farben. **Keine Farbe** entfernt sie wieder.
 Eine [Regel](../rules/steps.md#einfärben) kann das für dich übernehmen, zum Beispiel Rot für einen
@@ -267,12 +286,12 @@ Nachrichten liegen.
 |---|---|---|
 | **Archivieren** | Symbolleiste, Zeile (beim Darüberfahren), `E` | Verlässt den Posteingang. Gmail entfernt das Posteingangs-Label; IMAP verschiebt die Nachrichten in den Archivordner (wird angelegt, wenn der Server keinen hat); Microsoft und JMAP verschieben sie in den Archivordner. |
 | **In den Papierkorb legen** | Symbolleiste, Zeile, `#` | Verschiebt in den Papierkorb des Postfachs. |
-| **Endgültig löschen** | Symbolleiste in Papierkorb und Spam | Löscht beim Anbieter, nachdem du bestätigt hast. **Sie werden auch bei deinem Mail-Anbieter entfernt. Das kann nicht rückgängig gemacht werden.** |
+| **Endgültig löschen** | Symbolleiste in Papierkorb und Spam | Löscht beim Anbieter, nachdem du bestätigt hast, und nur, was in Papierkorb oder Spam liegt; eine inzwischen eingetroffene Antwort bleibt. **Sie werden auch bei deinem Mail-Anbieter entfernt. Das kann nicht rückgängig gemacht werden.** |
 | **In den Posteingang verschieben** | Symbolleiste in Papierkorb und Spam | Verschiebt zurück in den Posteingang. |
 | **Als Spam melden** / **Kein Spam** | **Weitere Aktionen**, `!` | Verschiebt in Spam oder zurück in den Posteingang. |
 | **Als gelesen markieren** / **Als ungelesen markieren** | Zeile, **Weitere Aktionen**, `Shift+I`, `Shift+U` | Setzt oder entfernt das Gelesen-Flag. |
 | **Mit Stern markieren** / **Stern entfernen** | Symbolleiste, Zeile, `S` | Setzt oder entfernt das Flag (Gmail: Mit Stern). |
-| **In Ordner verschieben** | Symbolleiste, `V` | Öffnet eine Ordnerauswahl; zum Filtern tippen. Verschiebt innerhalb desselben Postfachs. |
+| **In Ordner verschieben** | Symbolleiste, `V` | Öffnet eine Ordnerauswahl; zum Filtern tippen. In Gmail bekommt die Unterhaltung das Label des Ordners und verlässt den Posteingang; ihre anderen Labels bleiben. Ein Ordner eines anderen Postfachs kopiert die Mail dorthin und legt die Originale in den Papierkorb. |
 | **Tag** | Symbolleiste, `L` | Öffnet die Tag-Auswahl; siehe [Tags](tags.md). |
 | **Zurückstellen** | Symbolleiste, Zeile, `H` | Siehe [Zurückstellen](later.md#zurückstellen). |
 
@@ -309,6 +328,17 @@ Die meisten Aktionen zeigen eine kurze Meldung mit **Rückgängig**. Du kannst a
 und bis zu 20 Schritte zurück. Auf iPhone und iPad macht **Rückgängig** in der Meldung genau
 diese eine Aktion rückgängig; frühere Schritte gibt es dort nicht.
 
+Rückgängig legt jede Nachricht wieder dorthin, wo sie war, auch deine eigenen Antworten. Was du oder
+ein anderes Gerät inzwischen verschoben hat, bleibt, wo es jetzt ist.
+
+Nachrichten einer Unterhaltung, die schon im Papierkorb oder im Spam liegen, bleiben dort, wenn du den
+Rest archivierst, verschiebst oder zurückstellst.
+
+Lehnt dein Mailserver eine Änderung ab, versucht Postern es etwa eine Stunde lang weiter, nimmt die
+Änderung dann zurück und sagt dir Bescheid. Änderungen an anderen Nachrichten warten nicht darauf.
+Scheitert das Verschieben in ein anderes Postfach (zum Beispiel, weil es voll ist), bleibt die Mail,
+wo sie war, und du bekommst eine Meldung.
+
 ### Anheften, Stummschalten und VIP
 
 Das sind Postern-Funktionen. Sie liegen auf deinem Hub und werden mit deinen Geräten
@@ -332,7 +362,7 @@ synchronisiert, nicht beim Anbieter gespeichert, andere Mailprogramme sehen sie 
 | Klicke auf das Kästchen links in einer Zeile (es erscheint beim Darüberfahren) oder drücke `X` | Wählt diese Unterhaltung aus. |
 | Shift-Klick auf ein Kästchen | Wählt den Bereich ab dem zuletzt angeklickten aus. |
 | Das Auswahlmenü über der Liste (das Kästchen mit Pfeil) | **Auswählen**: die ersten **10**, **25**, **50** oder **100**, **Sichtbare auswählen** (die Zeilen auf dem Bildschirm) oder **Alle auswählen**, das vorher den Rest der Liste lädt. |
-| `⌘A` / `Ctrl+A` | Wählt jede geladene Unterhaltung aus. |
+| `⌘A` / `Ctrl+A` | Wählt jede geladene Unterhaltung aus. Hat die Liste mehr, bietet die Web-App unter der Auswahlleiste **Alle 61 in Posteingang auswählen** an. |
 | **Alle 50** in der Auswahlleiste | Wählt jede bisher geladene Unterhaltung aus. |
 | Das **X** rechts in der Auswahlleiste oder `Esc` | Hebt die Auswahl auf. |
 
@@ -344,6 +374,10 @@ und Spam), **In den Papierkorb legen** (oder **Endgültig löschen**), **Als gel
 **Als ungelesen markieren**, **Zurückstellen** und unter **Weitere Aktionen**: **Mit Stern
 markieren**, **In Ordner verschieben…**, **Tag…** und **Als Spam melden** (oder **Kein Spam**).
 Tastenkürzel wirken auf die ganze Auswahl.
+
+Eine Markierung gehört zu ihrer Zeile: Wechselst du den Tab, filterst oder suchst du, oder wird
+Mail auf einem anderen Gerät verschoben, verlieren Zeilen, die nicht mehr in der Liste stehen,
+ihre Markierung. Eine Aktion trifft so nur Mail, die du siehst.
 
 ## Abbestellen mit einem Klick
 

@@ -272,6 +272,10 @@ func (a *Adapter) Send(ctx context.Context, msg provider.OutgoingMessage) (provi
 			return provider.SendResult{}, &provider.PermanentError{Err: fmt.Errorf("microsoft: you may not send as %s: %v", msg.From.Email, err)}
 		}
 	}
+	if provider.SendInDoubt(err) {
+		// No answer, or a server error: Graph may have accepted it.
+		err = provider.MaybeSent(err)
+	}
 	return provider.SendResult{}, err
 }
 
@@ -318,7 +322,7 @@ func addBcc(raw []byte, recipients []string) []byte {
 				continue
 			}
 			for _, ad := range list {
-				listed[strings.ToLower(ad.Address)] = true
+				listed[strings.ToLower(provider.ASCIIAddress(ad.Address))] = true
 			}
 		}
 	} else {
@@ -328,7 +332,7 @@ func addBcc(raw []byte, recipients []string) []byte {
 	var bcc []string
 	seen := map[string]bool{}
 	for _, r := range recipients {
-		addr := strings.TrimSpace(r)
+		addr := provider.ASCIIAddress(strings.TrimSpace(r))
 		la := strings.ToLower(addr)
 		if addr == "" || listed[la] || seen[la] {
 			continue

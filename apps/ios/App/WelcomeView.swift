@@ -1,4 +1,5 @@
 import AuthenticationServices
+import OSLog
 import PosternKit
 import SwiftUI
 import UIKit
@@ -6,6 +7,8 @@ import UIKit
 /// First run: Postern+ (the hosted Hub, signed in through the browser), or the address of the
 /// user's own Hub and then that Hub's sign-in page in a browser sheet.
 struct WelcomeView: View {
+    private static let log = Logger(subsystem: "app.postern", category: "welcome")
+
     @Binding var pairing: PairingLink?
     @State private var connecting: ConnectSheet.Start?
     @Environment(AppSession.self) private var session
@@ -273,8 +276,20 @@ struct WelcomeView: View {
             }
             hubName = info.name
         } catch APIError.gateway {
+        } catch APIError.transport(let why) {
+            Self.log.info("hub check: \(why, privacy: .public)")
+            problem = Problem(title: String(localized: "Couldn’t reach \(hub.host() ?? String(localized: "the Hub"))"),
+                              detail: String(localized: "Check the address and your connection, then try again."))
+            return
+        } catch APIError.server(let status, _, _) where status >= 500 {
+            problem = Problem(title: String(localized: "Couldn’t reach \(hub.host() ?? String(localized: "the Hub"))"),
+                              detail: String(localized: "Your Hub isn't answering. Try again in a moment."))
+            return
         } catch {
-            problem = Problem(title: String(localized: "Couldn’t reach \(hub.host() ?? String(localized: "the Hub"))"), detail: error.localizedDescription)
+            // A web page, a 404 or something else that isn't a Hub's answer.
+            Self.log.info("hub check: \(String(describing: error), privacy: .public)")
+            problem = Problem(title: String(localized: "There is no Postern Hub at this address"),
+                              detail: String(localized: "Checked \(hub.absoluteString). A Hub address looks like mail.example.com."))
             return
         }
 

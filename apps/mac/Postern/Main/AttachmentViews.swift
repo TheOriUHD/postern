@@ -458,7 +458,8 @@ enum Printing {
                 if case .loaded(let b) = detail.shownBody(m.id) ?? detail.bodies[m.id] {
                     return .init(message: m, body: b, plainText: plain)
                 }
-                return .init(subject: m.subject, from: m.from, to: m.to, cc: m.cc, date: m.date, html: EmailDocument.textAsHTML(m.snippet))
+                return .init(subject: m.subject, from: m.from, to: m.to, cc: m.cc, date: m.date, html: EmailDocument.textAsHTML(m.snippet),
+                             attachments: m.visibleAttachments.map(\.filename))
             }
             let title = messages.count == 1 ? messages[0].subject : (detail.thread?.subject ?? String(localized: "Mail"))
             let doc = MessageExport.printDocument(parts, imageOrigin: model.engineOrigin)
@@ -483,6 +484,8 @@ enum Printing {
             let info = NSPrintInfo.shared
             let width = info.paperSize.width - info.leftMargin - info.rightMargin
             web = WKWebView(frame: NSRect(x: 0, y: 0, width: max(width, 400), height: 800), configuration: config)
+            // Paper is white: a mail's dark-mode styles must not reach it.
+            web.appearance = NSAppearance(named: .aqua)
             self.title = title
             self.window = window
             self.output = output

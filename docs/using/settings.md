@@ -16,7 +16,7 @@ command palette.
 
 | Kind | Where it is kept | Example |
 |---|---|---|
-| **Synced** | Your account on the Hub. A change appears on all your devices. | Theme, undo send, Screener, notification rules, shortcuts, mailboxes, identities, Spaces, tags, templates, rules. |
+| **Synced** | Your account on the Hub. A change appears on all your devices. | Theme, undo send, Screener, notification rules, shortcuts, mailboxes, identities, signatures, Spaces, tags, templates, rules. |
 | **This device** | Your account on the Hub, separately for each device. | **Notifications in this browser**, **Sound**. |
 | **This browser or app only** | Stored locally, not on the Hub. | The Space you have chosen, recent searches, which mailboxes are expanded in the sidebar. |
 
@@ -34,7 +34,7 @@ setting wasn't saved.** with the reason.
 |---|---|
 | **Profile** | **Name**; **Sign-in email** (to change it, enter your **Current password**: **Needed to change the sign-in email.**). **Save**. |
 | **Password** | **Current password**, **New password** (**At least 10 characters.**), **Change password**. **Changing it signs out your other devices.** |
-| **Your data** | **Export settings → Download**: a file with your mailboxes (without passwords), identities, rules, templates and settings. |
+| **Your data** | **Export settings → Download**: a file with your mailboxes (without passwords), identities, signatures, rules, templates and settings. |
 | **Delete account** | **Delete account…** removes your account, mailbox sign-ins and settings from your Hub and signs out every device. Nothing is deleted at your mail providers. You confirm with your password. |
 
 **Sign out…** signs this browser (or computer) out and removes the mail saved in it.
@@ -85,12 +85,17 @@ Buttons:
 
 All of this syncs.
 
-### Identities & signatures
+### Identities
 
-The addresses you send from, grouped by mailbox. Each has **Name**, **Reply-to** (optional),
-**Signature** (**Save signature**), and **Make default** or delete for addresses that are not the
-default. **Add an address** adds an alias. Details in
+The addresses you send from, grouped by mailbox. Each has **Name**, **Reply-to** (optional), the
+signature for new mail and the one for replies and forwards, and **Make default** or delete for
+addresses that are not the default. **Add an address** adds an alias. Details in
 [Compose](compose.md#identities-and-the-from-address). Synced.
+
+### Signatures
+
+Your signatures in one list: **New signature**, **Draw**, edit, rename, duplicate and delete, and
+which addresses use each. Details in [Compose](compose.md#signatures). Synced.
 
 ### Digital signatures
 
@@ -174,6 +179,7 @@ Details in [Notifications](notifications.md) and [Rule alerts](../rules/alerts.m
 | **Density** | **Comfortable**, **Compact** (more conversations on screen, one line each) | **Comfortable** |
 | **Reading pane** | **Right**, **Bottom**, **Off** (the conversation replaces the list) | **Right** |
 | **Mail list** | **Rows** (sender, subject and preview below each other), **Columns** (a table, see [Column layout](inbox.md#column-layout)) | **Rows** |
+| **Above the message** | What stays in view while you scroll a message: **Scrolls with the message**, **Subject stays**, **Subject and sender stay**. For this device only. On Windows subject and sender always stay. | **Scrolls with the message** |
 | **Fold messages you've read** | In a conversation, only the newest and unread messages open in full. | On |
 | **Group messages into conversations** | On or off | On |
 | **Preview lines** | Lines of message text under the subject | |

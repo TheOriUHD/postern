@@ -94,6 +94,7 @@ public enum EmailDocument {
         \(placeholderCSS)
         table{max-width:100%!important;}
         td,th{word-break:normal;}
+        :is(th,td):where(.mc-heading){overflow-wrap:break-word;}
         pre,code{white-space:pre-wrap;}
         blockquote{margin:0 0 0 .6em;padding-left:.8em;border-left:3px solid \(themed ? "rgba(128,128,128,.45)" : "#d0d0d0");color:inherit;}
         \(darkFix)
@@ -156,14 +157,15 @@ public enum EmailDocument {
 
     /// Plain text as HTML, with web addresses as links.
     public static func textAsHTML(_ text: String) -> String {
-        let escaped = text
-            .replacingOccurrences(of: "&", with: "&amp;")
-            .replacingOccurrences(of: "<", with: "&lt;")
-            .replacingOccurrences(of: ">", with: "&gt;")
-            .replacingOccurrences(of: "\"", with: "&quot;")
-        let linked = escaped.replacing(/\bhttps?:\/\/[^\s<>"']*[^\s<>"'.,;:!?)\]]/) { m in
-            "<a href=\"\(m.output)\">\(m.output)</a>"
+        func esc(_ s: String) -> String {
+            s.replacingOccurrences(of: "&", with: "&amp;")
+                .replacingOccurrences(of: "<", with: "&lt;")
+                .replacingOccurrences(of: ">", with: "&gt;")
+                .replacingOccurrences(of: "\"", with: "&quot;")
         }
+        let linked = TextLinks.pieces(in: text).map { p in
+            p.href.map { "<a href=\"\(esc($0))\">\(esc(p.text))</a>" } ?? esc(p.text)
+        }.joined()
         return "<pre class=\"mc-text\" dir=\"auto\">\(linked)</pre>"
     }
 
@@ -215,6 +217,7 @@ public enum EmailDocument {
           if(!root||window.__mcReady)return;
           window.__mcReady=true;
           var last=-1,scale=1,timer=0;
+          var headings=Array.from(root.querySelectorAll('th,thead>tr>td')),headingWidth=0;
           function post(h){try{window.webkit.messageHandlers.mc.postMessage(h);}catch(e){}}
           // The mail's own background, when one covers its whole width: the page's margin would
           // only draw a frame around it. White doesn't count (its text may rely on the margin).
@@ -232,6 +235,35 @@ public enum EmailDocument {
             return '';
           }
           var margin=parseFloat(getComputedStyle(document.body).paddingLeft)>0;
+          // Keep whole words only for inline labels. Layout boxes such as flex and grid
+          // can clip their text without overflowing the heading or the box itself.
+          function isLabel(cell){
+            if(getComputedStyle(cell).display!=='table-cell')return false;
+            return Array.prototype.every.call(cell.getElementsByTagName('*'),el=>{
+              if(el.matches('img,.mc-img-off'))return !el.hasAttribute('width')&&!el.style.width;
+              return getComputedStyle(el).display==='inline';
+            });
+          }
+          function overflows(box){
+            if(!box.clientWidth)return false;
+            if(box.scrollWidth>box.clientWidth+1)return true;
+            // A float can extend past the start edge without increasing scrollWidth.
+            if(box===root)return false;
+            var parent=box.parentElement;
+            while(parent&&parent!==root&&!parent.clientWidth)parent=parent.parentElement;
+            if(!parent)return false;
+            var rect=box.getBoundingClientRect(),bounds=parent.getBoundingClientRect();
+            return rect.left<bounds.left-1||rect.right>bounds.right+1;
+          }
+          function headingOverflows(cell){
+            // A link can overflow just its heading, or a nested table can spill out of
+            // an enclosing column, even when the message as a whole fits.
+            for(var box=cell;box;box=box.parentElement){
+              if(overflows(box))return true;
+              if(box===root)break;
+            }
+            return Array.prototype.some.call(cell.getElementsByClassName('mc-img-off'),overflows);
+          }
           function fit(){
             root.style.zoom='';scale=1;
             if(margin){
@@ -241,6 +273,17 @@ public enum EmailDocument {
             }
             // Against the room inside the page's margins: #mc-root clips what sticks out.
             var vw=root.clientWidth||document.documentElement.clientWidth||window.innerWidth;
+            // Mail can change its layout at a breakpoint. Read styles before changing classes.
+            if(vw!==headingWidth){
+              var labels=headings.map(isLabel);
+              headings.forEach((c,i)=>c.classList.toggle('mc-heading',labels[i]));
+              headingWidth=vw;
+            }
+            // Wrap wide headings first so short labels beside them can stay intact.
+            // Batch the reads before changing the layout, then check what still overflows.
+            var crowded=headings.filter(c=>c.classList.contains('mc-heading')&&headingOverflows(c));
+            crowded.filter(c=>c.offsetWidth>vw/2).forEach(c=>c.classList.remove('mc-heading'));
+            crowded.filter(headingOverflows).forEach(c=>c.classList.remove('mc-heading'));
             var sw=root.scrollWidth;
             if(sw>vw+1){scale=Math.max(0.4,vw/sw);root.style.zoom=String(scale);}
           }

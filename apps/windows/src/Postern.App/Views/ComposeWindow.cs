@@ -695,6 +695,8 @@ public sealed partial class ComposeWindow
         Closed += (_, _) => _session.SettingsChanged -= OnSettingsChanged;
 
         // Keys anywhere in the window (the text reports its own through ComposeEditor.Command).
+        // Before anything answers the key: Esc closes an open list or menu first, the message only after that.
+        _root.PreviewKeyDown += (_, e) => { if (e.Key == VirtualKey.Escape) _escForPopup = AnyPopupOpen(); };
         _root.AddHandler(UIElement.KeyDownEvent, new KeyEventHandler(OnKeyDown), true);
     }
 
@@ -724,14 +726,25 @@ public sealed partial class ComposeWindow
             e.Handled = true;
             _ = SaveNowAsync();
         }
-        else if (e.Key == VirtualKey.Escape && !e.Handled && !AnyPopupOpen() && !UnderConversation)
+        // An address field says it handled Esc even with no suggestions open.
+        else if (e.Key == VirtualKey.Escape && (!e.Handled || InSuggestBox(e.OriginalSource)) && !_escForPopup && !AnyPopupOpen() && !UnderConversation)
         {
             e.Handled = true;
             _ = CloseAndKeepAsync();
         }
     }
 
-    private bool AnyPopupOpen() => _root.XamlRoot is { } xr && VisualTreeHelper.GetOpenPopupsForXamlRoot(xr).Count > 0;
+    private bool _escForPopup;
+
+    /// <summary>A menu, a list or a dialog is open; a tooltip doesn't count.</summary>
+    private bool AnyPopupOpen() => _root.XamlRoot is { } xr && VisualTreeHelper.GetOpenPopupsForXamlRoot(xr).Any(p => p.Child is not ToolTip);
+
+    private static bool InSuggestBox(object? source)
+    {
+        for (var at = source as DependencyObject; at is not null; at = VisualTreeHelper.GetParent(at))
+            if (at is AutoSuggestBox) return true;
+        return false;
+    }
 
     private async Task OnEditorCommandAsync(string c)
     {
@@ -839,7 +852,11 @@ public sealed partial class ComposeWindow
         }
         var canRestore = _signatureRemoved && !_editor.IsPlain && !string.IsNullOrEmpty(_signature ?? SenderSignature());
         Item(Loc.Get("Compose_AddSignature"), "", "ComposeAddSignature", RestoreSignature, canRestore);
-        if (CurrentIdentity?.Signatures is { Count: > 0 } sigs)
+        // The whole library, the one assigned to this kind of message first (an older Hub: the sender's own).
+        var sigs = _signatureLibrary is { } library
+            ? SignatureLibrary.Choices(library, CurrentIdentity, _replyMode is not null).Select(s => new Signature { Id = s.Id, Name = s.Name, Html = s.Html }).ToList()
+            : CurrentIdentity?.Signatures ?? [];
+        if (sigs.Count > 0)
         {
             // Any of the sender's signatures for this message, or none.
             var sub = new MenuFlyoutSubItem { Text = Loc.Get("Compose_SignatureMenu"), Icon = new FontIcon { Glyph = "\uEE56" } };
@@ -979,7 +996,10 @@ public sealed partial class ComposeWindow
         try
         {
             CommitRecipients();
+            // The other window gets the draft: the files still uploading are in it first.
+            if (_pendingUploads > 0) await Task.WhenAll(_uploadTasks.ToArray());
             var id = await SaveAsync(force: _conflict is not null, must: true);
+            if (_sentElsewhere) return;
             if (id is null)
             {
                 _closing = false;

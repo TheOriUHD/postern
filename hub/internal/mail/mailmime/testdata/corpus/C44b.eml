@@ -1,0 +1,20 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C44b read receipt
+Date: Tue, 22 Dec 2026 09:04:00 +0100
+Message-ID: <c44b@corpus.example>
+MIME-Version: 1.0
+Content-Type: multipart/report; boundary="=_report_2234413"; report-type=disposition-notification
+
+--=_report_2234413
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Your message was displayed.
+--=_report_2234413
+Content-Type: message/disposition-notification
+
+Final-Recipient: rfc822; bob@example.com
+Disposition: manual-action/MDN-sent-manually; displayed
+
+--=_report_2234413--

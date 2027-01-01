@@ -523,7 +523,7 @@ func hubMessage(body []byte, status int) string {
 
 // describe names the change for the user.
 func describe(it *queueItem) string {
-	names := map[string]string{"identity": "sender identity", "space": "space", "tag": "tag", "split": "split", "rule": "rule",
+	names := map[string]string{"identity": "sender identity", "signature": "signature", "space": "space", "tag": "tag", "split": "split", "rule": "rule",
 		"template": "template", "draft": "draft", "settings": "settings", "mailbox": "mailbox", "folderPref": "folder",
 		"marks": "conversation state", "senders": "sender setting", "vault": "mailbox credentials"}
 	what := names[it.Entity]

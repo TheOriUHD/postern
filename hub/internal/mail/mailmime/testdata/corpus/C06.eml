@@ -1,0 +1,16 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C06 Plain quotes
+Date: Tue, 22 Dec 2026 08:06:00 +0100
+Message-ID: <c06@corpus.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Sounds good.
+
+On Mon, 21 Dec 2026, Bob <bob@example.com> wrote:
+> Shall we meet?
+>> Earlier: when?
+>>> Even earlier text
+> Bob

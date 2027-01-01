@@ -12,7 +12,7 @@ public final class DemoHub: @unchecked Sendable {
     typealias Object = [String: Any]
 
     private let lock = NSLock()
-    private var bootstrap: Object
+    var bootstrap: Object
     private var settings: Object
     var threads: [Object]
     var messages: [String: [Object]]
@@ -28,7 +28,7 @@ public final class DemoHub: @unchecked Sendable {
     private lazy var certificates: [Object] = demoCertificates()
     /// Files added to drafts in the demo: kept in memory only.
     private var uploads: [String: (meta: Object, data: Data)] = [:]
-    private var cursor: Int64
+    var cursor: Int64
     private var dismissedNudges: Set<String> = []
 
     /// `snapshot`: the bundled demo.json. Its dates move so that it was captured just now.
@@ -97,6 +97,7 @@ public final class DemoHub: @unchecked Sendable {
                            "enabled": true, "sortOrder": splits.count, "placement": "sidebar"])
             bootstrap["splits"] = splits
         }
+        setUpSignatures()
     }
 
     /// Trust details the snapshot predates: named trackers, cleaned links, a verified brand
@@ -165,6 +166,8 @@ public final class DemoHub: @unchecked Sendable {
         if let r = answerReading(method: method, path: path, query: query, request: request) { return r }
         let raw = Self.rawBody(request)
         let body = (try? JSONSerialization.jsonObject(with: raw) as? Object) ?? [:]
+
+        if let r = answerSignatures(method: method, path: path, body: body) { return r }
 
         if path.first == "ai", let out = answerAI(method: method, path: path, body: body) { return ok(out) }
 
@@ -246,8 +249,9 @@ public final class DemoHub: @unchecked Sendable {
             if let size = body["composeFontSize"] as? Int, ![0, 12, 18, 24].contains(size) { return fail(400, "invalid", "Unknown size.") }
             for key in ["name", "replyTo", "signatureHtml", "isDefault", "composeFont", "composeFontSize"] { if let v = body[key] { all[i][key] = v } }
             bootstrap["identities"] = all
+            assignDemoSignature(at: i, body)
             cursor += 1
-            return ok(all[i])
+            return ok((bootstrap["identities"] as? [Object] ?? [])[i])
         case ("GET", "smime", 1): return ok(["certificates": certificates])
         case ("POST", "smime", 1):
             guard !(body["data"] as? String ?? "").isEmpty else { return fail(400, "invalid", "This isn’t a certificate file (.p12 or .pfx).") }

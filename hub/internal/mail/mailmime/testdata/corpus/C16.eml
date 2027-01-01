@@ -1,0 +1,10 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C16 lying utf8 is cp1252
+Date: Tue, 22 Dec 2026 08:18:00 +0100
+Message-ID: <c16@corpus.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Gr=FC=DFe aus K=F6ln =96 falsch als UTF-8 deklariert

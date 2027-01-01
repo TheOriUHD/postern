@@ -148,7 +148,7 @@ func (s *Service) hCreateImport(w http.ResponseWriter, r *http.Request) error {
 	switch in.Format {
 	case "mbox", "eml":
 	case "pst":
-		return httpx.BadRequest("Outlook data files (.pst) can't be imported. Export the folders to mbox first, for example with Thunderbird or readpst.")
+		return httpx.BadRequest("Outlook for Windows saves mail as a .pst file, which Postern can't read. Import it into Thunderbird first, then save the folders as .mbox.")
 	default:
 		return httpx.BadRequest("format must be mbox or eml")
 	}

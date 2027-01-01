@@ -13,8 +13,9 @@ public enum APIError: Error, LocalizedError, Sendable, Equatable {
     public var errorDescription: String? {
         switch self {
         case let .server(status, code, message): Self.words(status: status, code: code, message: message)
-        case .transport(let m): m
-        case .decoding(let m): String(localized: "Unexpected answer: \(m)")
+        // The system's and the decoder's own words stay in the case, for the log.
+        case .transport: String(localized: "Can't connect right now. Check your connection and try again.")
+        case .decoding: String(localized: "Your Hub sent an answer Postern can't read. Update Postern and your Hub, then try again.")
         case .gateway: String(localized: "An access gateway in front of the Hub turned this request away.")
         }
     }
@@ -30,6 +31,8 @@ public enum APIError: Error, LocalizedError, Sendable, Equatable {
         default: break
         }
         if status == 429 { return String(localized: "Too many tries. Wait a minute, then try again.") }
+        if code.hasPrefix("http_"), status >= 500 { return String(localized: "Your Hub isn't answering. Try again in a moment.") }
+        if status >= 500 || code == "internal" { return String(localized: "Something went wrong on your Hub. Try again in a moment.") }
         return String(localized: "Something went wrong. Try again.")
     }
 
@@ -39,6 +42,13 @@ public enum APIError: Error, LocalizedError, Sendable, Equatable {
     }
 
     public var isUnauthorized: Bool { status == 401 }
+
+    /// Worth asking again: no answer, or the Hub or what stands before it is busy or restarting.
+    public var isPassing: Bool {
+        if case .transport = self { return true }
+        guard let status else { return false }
+        return status == 429 || (status >= 500 && status != 501)
+    }
 }
 
 /// Typed client for the Hub API as served by the in-app engine (or a Hub).
@@ -158,9 +168,10 @@ public final class APIClient: Sendable {
                 if http.statusCode == 423, e.error.code == "locked" {
                     NotificationCenter.default.post(name: .posternAccountLocked, object: self)
                 }
-                throw APIError.server(status: http.statusCode, code: e.error.code, message: e.error.message)
+                let words = SettingsErrorText.shown(code: e.error.code, message: e.error.message, userText: e.error.userText == true)
+                throw APIError.server(status: http.statusCode, code: e.error.code, message: words ?? "")
             }
-            throw APIError.server(status: http.statusCode, code: "http_\(http.statusCode)", message: HTTPURLResponse.localizedString(forStatusCode: http.statusCode).capitalized)
+            throw APIError.server(status: http.statusCode, code: "http_\(http.statusCode)", message: "")
         }
     }
 
@@ -201,14 +212,25 @@ public final class APIClient: Sendable {
     }
 
     @discardableResult
-    public func run(_ commands: [MailCommand]) async throws -> CommandBatchResult {
+    public func run(_ commands: [MailCommand], ids: [String]? = nil, view: String? = nil) async throws -> CommandBatchResult {
         struct Batch: Encodable { var commands: [[String: JSONValue]] }
-        let batch = Batch(commands: commands.map { $0.json(id: UUID().uuidString.lowercased()) })
+        let ids = ids ?? Self.commandIds(commands.count)
+        let batch = Batch(commands: zip(commands, ids).map { command, id in
+            var o = command.json(id: id)
+            // Moving out of the Trash or Spam list moves what is there.
+            if let view, command.type == "thread.moveToInbox" || command.type == "thread.move" { o["view"] = .string(view) }
+            return o
+        })
         let result: CommandBatchResult = try await send("POST", "/api/v1/commands", json: batch)
         if let failed = result.results.first(where: { !$0.ok }) {
             throw APIError.server(status: 200, code: failed.error?.code ?? "internal", message: failed.error?.message ?? String(localized: "The change couldn't be made."))
         }
         return result
+    }
+
+    /// Ids for a batch, for a caller that wants to take a command back later.
+    public static func commandIds(_ count: Int) -> [String] {
+        (0..<count).map { _ in UUID().uuidString.lowercased() }
     }
 
     /// Revokes this device's session (POST /api/v1/auth/logout → 204).

@@ -36,7 +36,13 @@ struct SessionBridges: ViewModifier {
     func body(content: Content) -> some View {
         second(first(content))
             // Cancelled or moved on another device while this one is open.
-            .onChange(of: store.outbox) { Task { await SendActivities.reconcile(store.outbox) } }
+            .onChange(of: store.outbox) { old, new in
+                Task { await SendActivities.reconcile(store.outbox) }
+                // A send that failed and is tried again says so, once per reason.
+                for item in new where item.error != old.first(where: { $0.id == item.id })?.error {
+                    if let why = SendRecovery.notSentYet(item) { model.toasts.show(why, seconds: 8) }
+                }
+            }
             .onChange(of: store.locked) { Task { await push.dismissStale(store, onDevice: session.onDevice) } }
             .onChange(of: store.hubOnline) {
                 if store.hubOnline, store.deviceSettings.notifications { Task { await push.enable(store, prompt: false) } }
@@ -236,7 +242,7 @@ struct SessionBridges: ViewModifier {
         guard !Task.isCancelled, push.target == target else { return }
         push.target = nil
         if let id {
-            model.composing = nil
+            model.present(nil)
             model.showingSettings = false
             model.openThread = id
             showConversation()
@@ -247,7 +253,7 @@ struct SessionBridges: ViewModifier {
 
     /// A summary notification ("12 more new messages") opens the Inbox.
     private func showInbox() {
-        model.composing = nil
+        model.present(nil)
         model.showingSettings = false
         model.openThread = nil
         model.place = .view("inbox")

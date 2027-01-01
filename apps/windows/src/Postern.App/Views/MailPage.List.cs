@@ -81,8 +81,8 @@ public sealed partial class MailPage
             var count = f.Role is FolderRoles.Spam or FolderRoles.Drafts or FolderRoles.Trash ? 0 : f.UnreadCount;
             items.Add(new NavItem
             {
-                Kind = NavKind.Favorite, Key = "fav:" + f.Id, FolderId = f.Id, MailboxId = f.MailboxId, Label = f.Name, Title = f.Name,
-                Marker = Ui.Brush(mb?.Color), Tip = $"{f.Path} · {mb?.Email ?? ""}", Unread = UnreadText(count),
+                Kind = NavKind.Favorite, Key = "fav:" + f.Id, FolderId = f.Id, MailboxId = f.MailboxId, Label = f.Title, Title = f.Title,
+                Marker = Ui.Brush(mb?.Color), Tip = $"{f.ShownPath} · {mb?.Email ?? ""}", Unread = UnreadText(count),
                 Query = f.Selectable ? new ThreadListQuery { View = "folder:" + f.Id } : null, Dimmed = f.Hidden,
             });
         }

@@ -88,7 +88,7 @@ func sharedAccessError(err error, email string) error {
 		strings.Contains(msg, "MailboxNotEnabledForRESTAPI"):
 		return &httpx.Error{Status: http.StatusNotFound, Code: httpx.CodeNotFound, Message: "There's no mailbox " + email + " that you can open.", Err: err}
 	}
-	return providerErr(err, "Couldn't open "+email)
+	return providerErr(err, "Couldn't open the mailbox")
 }
 
 // sharedConfig is the adapter configuration of a shared mailbox: the

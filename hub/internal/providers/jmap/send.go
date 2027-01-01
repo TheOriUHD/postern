@@ -29,7 +29,7 @@ func (a *Adapter) Send(ctx context.Context, msg provider.OutgoingMessage) (provi
 	rcpts := make([]obj, 0, len(msg.Recipients))
 	for _, r := range msg.Recipients {
 		if r = strings.TrimSpace(r); r != "" {
-			rcpts = append(rcpts, obj{"email": r})
+			rcpts = append(rcpts, obj{"email": provider.ASCIIAddress(r)})
 		}
 	}
 	if len(rcpts) == 0 {
@@ -116,8 +116,11 @@ func (a *Adapter) Send(ctx context.Context, msg provider.OutgoingMessage) (provi
 		"onSuccessUpdateEmail": obj{"#s0": onSuccess},
 	}, "x"})
 	if err != nil {
-		// Unknown outcome (network error): keep the draft; the engine's
-		// Message-ID check prevents a duplicate send on retry.
+		// Unknown outcome (network error): keep the draft; the engine looks
+		// at what became of it before it sends again.
+		if provider.SendInDoubt(err) {
+			err = provider.MaybeSent(err)
+		}
 		return provider.SendResult{}, err
 	}
 	var sr setResponse

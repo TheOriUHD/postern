@@ -109,6 +109,7 @@ private struct TemplateEditor: View {
     @State private var files: [Upload] = []
     @State private var uploading = 0
     @State private var addingFiles = false
+    @State private var confirmDiscard = false
 
     private var hasFiles: Bool { model.store.hub?.has(MailCapability.templateAttachments) == true }
 
@@ -176,7 +177,11 @@ private struct TemplateEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", systemImage: "xmark") { dismiss() }
+                    Button("Cancel", systemImage: "xmark") { if changed { confirmDiscard = true } else { dismiss() } }
+                        .confirmationDialog("Discard your changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                            Button("Discard Changes", role: .destructive) { dismiss() }
+                            Button("Keep Editing", role: .cancel) {}
+                        }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save", systemImage: "checkmark") { Task { await save() } }
@@ -188,7 +193,7 @@ private struct TemplateEditor: View {
                 if case .success(let urls) = result { add(urls) }
             }
         }
-        .interactiveDismissDisabled(changed)
+        .asksBeforeDiscarding(changed) { dismiss() }
         .onAppear {
             editor.useFormatPanel()
             guard let template else { return }

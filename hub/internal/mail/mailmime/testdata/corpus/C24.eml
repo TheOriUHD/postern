@@ -1,0 +1,10 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C24 bad Date
+Date: yesterday-ish 99/99
+Message-ID: <c24@corpus.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+bad date body

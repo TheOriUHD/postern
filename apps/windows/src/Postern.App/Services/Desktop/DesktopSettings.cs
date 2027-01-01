@@ -103,6 +103,19 @@ public static class DesktopSettings
         }
     }
 
+    /// <summary>How list and message share the room, by layout ("rows", "table", "below"): the list's part.</summary>
+    public static Dictionary<string, double> Division
+    {
+        get => Data["division"] is JsonObject o
+            ? o.Where(p => p.Value is JsonValue v && v.TryGetValue<double>(out var d) && d is > 0 and < 1).ToDictionary(p => p.Key, p => p.Value!.GetValue<double>())
+            : [];
+        set
+        {
+            Data["division"] = new JsonObject(value.Select(p => KeyValuePair.Create(p.Key, (JsonNode?)JsonValue.Create(p.Value))));
+            Save();
+        }
+    }
+
     /// <summary>Closing the window keeps Postern in the notification area, where new mail still notifies.</summary>
     public static bool KeepRunning
     {

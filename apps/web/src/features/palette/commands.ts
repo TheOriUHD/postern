@@ -13,7 +13,7 @@ import { openCompose } from "../compose/store";
 import { useMarkAllRead, useThreadActions } from "../mail/actions";
 import { zoomReading } from "../mail/readingZoom";
 import { openRow, openRowKey } from "../mail/rows";
-import { SETTINGS_SECTIONS } from "../settings/sections";
+import { settingsSections } from "../settings/sections";
 import { quickSteps } from "../settings/ruleModel";
 import { runQuickStep } from "../mail/QuickSteps";
 import { isPhone } from "../mail/columns";
@@ -273,7 +273,7 @@ export function useBuildRegistry(enabled = true): Registry {
       ...spaces.map((s) => ({ id: `space.${s.id}`, label: t("Switch to {space}", { space: s.name }), group: t("Spaces"), keywords: "space", run: () => setSpace(s.id) })),
       // Settings & app
       { id: "go.settings", label: t("Open settings"), group: t("App"), shortcut: "go.settings", keywords: "preferences", run: () => r().navigate("/settings") },
-      ...SETTINGS_SECTIONS.filter((s) => !s.admin || isAdmin).map((s) => ({ id: `settings.${s.id}`, label: t("Settings: {section}", { section: t(s.label) }), group: t("App"), keywords: s.keywords, run: () => r().navigate(`/settings/${s.id}`) })),
+      ...settingsSections(hub?.capabilities).filter((s) => !s.admin || isAdmin).map((s) => ({ id: `settings.${s.id}`, label: t("Settings: {section}", { section: t(s.label) }), group: t("App"), keywords: s.keywords, run: () => r().navigate(`/settings/${s.id}`) })),
       { id: "app.addMailbox", label: t("Add a mailbox…"), group: t("App"), keywords: "connect account gmail outlook imap", run: () => ui.set({ addMailboxOpen: true }) },
       ...(typeof desktop?.openDesktopOptions === "function"
         ? [{ id: "app.desktopOptions", label: t("Desktop app options…"), group: t("App"), keywords: "tray menu bar login spelling quick compose", run: () => desktop!.openDesktopOptions!() }]
@@ -300,5 +300,5 @@ export function useBuildRegistry(enabled = true): Registry {
       { id: "app.signOut", label: t("Sign out"), group: t("App"), keywords: "log out", run: () => ui.set({ signOutOpen: true }) },
     ];
     return { commands: list, byId: new Map(list.map((c) => [c.shortcut ?? c.id, c.run])) };
-  }, [enabled, mc, actions, folders, tags, mailboxes, spaces, identities, isAdmin, compact, steps, columns, columnsCap]);
+  }, [enabled, mc, actions, folders, tags, mailboxes, spaces, identities, isAdmin, hub, compact, steps, columns, columnsCap]);
 }

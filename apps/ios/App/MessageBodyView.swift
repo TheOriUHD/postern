@@ -3,6 +3,43 @@ import SwiftUI
 import UIKit
 import WebKit
 
+/// The lines between a message's header and its text: its signature, how it is shown, pictures and trackers.
+struct MessageNotes: View {
+    let detail: ThreadDetailStore
+    let message: Message
+    let content: MessageBody
+    let alwaysLoad: () -> Void
+
+    private var plain: Bool { detail.isPlainText(message.id) }
+    private var dangerous: Bool { message.risk == .dangerous }
+
+    @ViewBuilder
+    var body: some View {
+        if let signature = content.signature {
+            SignatureBadgeButton(signature: signature).padding(.leading, MessageLines.text)
+        }
+        let trackers = TrackerText.line(blocked: content.trackersBlocked, names: content.trackers, linksCleaned: content.linksCleaned)
+        if plain {
+            NoteLine(symbol: "doc.plaintext") { Text("Shown as plain text") } end: {
+                Button("Show Formatted") { detail.setPlainText(message.id, false) }
+            }
+        } else if content.remoteContent == .blocked, !dangerous {
+            NoteLine(symbol: "photo") { Text("Pictures aren’t loaded") } end: {
+                Menu("Load") {
+                    Button("This Time") { detail.loadRemoteImages(message.id) }
+                    if !message.from.email.isEmpty {
+                        Button("Always from \(message.from.displayName)", action: alwaysLoad)
+                    }
+                }
+            }
+        }
+        // Trackers stay blocked even once pictures load.
+        if !plain, let trackers {
+            NoteLine(symbol: "shield.lefthalf.filled") { Text(trackers) }
+        }
+    }
+}
+
 struct MessageBodyView: View {
     let detail: ThreadDetailStore
     let message: Message
@@ -13,8 +50,9 @@ struct MessageBodyView: View {
     /// "Translate…" (banner or menu): the parent shows the system translation.
     @Binding var translating: Bool
     @Binding var translationDismissed: Bool
-    let alwaysLoad: () -> Void
     @State private var height: CGFloat = 40
+    /// The web view has drawn the message at least once.
+    @State private var drawn = false
     @State private var hovered: LinkInfo?
     @State private var checking: LinkInfo?
     @Environment(\.openURL) private var openURL
@@ -30,36 +68,21 @@ struct MessageBodyView: View {
         switch detail.shownBody(message.id) {
         case .loaded(let body):
             VStack(alignment: .leading, spacing: Gap.m) {
-                if let signature = body.signature {
-                    SignatureBadgeButton(signature: signature).padding(.leading, MessageLines.text)
-                }
-                let trackers = TrackerText.line(blocked: body.trackersBlocked, names: body.trackers, linksCleaned: body.linksCleaned)
-                if plain {
-                    NoteLine(symbol: "doc.plaintext") { Text("Shown as plain text") } end: {
-                        Button("Show Formatted") { detail.setPlainText(message.id, false) }
-                    }
-                } else if body.remoteContent == .blocked, !dangerous {
-                    NoteLine(symbol: "photo") { Text("Pictures aren’t loaded") } end: {
-                        Menu("Load") {
-                            Button("This Time") { detail.loadRemoteImages(message.id) }
-                            if !message.from.email.isEmpty {
-                                Button("Always from \(message.from.displayName)", action: alwaysLoad)
-                            }
-                        }
-                    }
-                }
-                // Trackers stay blocked even once pictures load.
-                if !plain, let trackers {
-                    NoteLine(symbol: "shield.lefthalf.filled") { Text(trackers) }
-                }
                 if !translationDismissed, case .loaded(let original) = detail.bodies[message.id], let source = LanguageCache.shared.language(of: original) {
                     TranslationBanner(source: source) { translating = true } dismiss: { translationDismissed = true }
                 }
+                if let notice = body.encryptedNotice {
+                    NoteLine(symbol: "lock") { Text(notice).fixedSize(horizontal: false, vertical: true) }
+                        .accessibilityIdentifier("encryptedNotice")
+                }
                 let content = EmailDocument.content(for: body, plainText: plain)
                 MailWebView(html: content.html, appearance: content.appearance, engineOrigin: engineOrigin, stripLinks: stripLinks, height: $height,
-                            hover: { hovered = $0 }, check: { checking = $0 }, confirmLinks: dangerous)
-                    .frame(height: height)
+                            hover: { hovered = $0 }, check: { checking = $0 }, confirmLinks: dangerous, ready: { drawn = true })
+                    .frame(height: drawn ? height : BodyPlaceholder.height)
                     .clipped()
+                    .overlay(alignment: .topLeading) {
+                        if !drawn { BodyPlaceholder().padding(.horizontal, content.appearance == .themed ? Self.inset : 0) }
+                    }
                     .overlay(alignment: .bottomLeading) { LinkStatusBar(link: hovered) }
                     .animation(.easeOut(duration: 0.12), value: hovered)
                     // Designed mail brings its own page and margins: it runs from edge to edge.
@@ -78,10 +101,71 @@ struct MessageBodyView: View {
             }
             .font(.subheadline)
         default:
-            ProgressView()
-                .frame(maxWidth: .infinity, minHeight: 60)
+            BodyPlaceholder()
                 .task { await detail.loadBody(message.id) }
         }
+    }
+}
+
+/// Message views with their web process already running. Starting one takes seconds on a busy
+/// device, and every message view has its own, so one is made ahead while the list or a message is read.
+@MainActor
+enum MailWebViews {
+    private static var spare: WKWebView?
+    private static var preparing = false
+
+    static func take() -> WKWebView {
+        let view = spare ?? make()
+        spare = nil
+        prepare()
+        return view
+    }
+
+    static func prepare() {
+        guard spare == nil, !preparing else { return }
+        preparing = true
+        Task {
+            // Not in the middle of drawing the message that took the last one.
+            try? await Task.sleep(for: .milliseconds(600))
+            preparing = false
+            guard spare == nil else { return }
+            let view = make()
+            view.loadHTMLString("", baseURL: nil)
+            spare = view
+        }
+    }
+
+    private static func make() -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.defaultWebpagePreferences.allowsContentJavaScript = false
+        config.preferences.javaScriptCanOpenWindowsAutomatically = false
+        config.mediaTypesRequiringUserActionForPlayback = .all
+        config.dataDetectorTypes = []
+        return WKWebView(frame: .zero, configuration: config)
+    }
+}
+
+/// Where the text will be: empty at first, quiet lines when it takes longer than a moment.
+struct BodyPlaceholder: View {
+    static let height: CGFloat = 72
+    @State private var shown = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Gap.m) {
+            ForEach([300, 260, 180], id: \.self) { width in
+                Capsule().fill(Color(uiColor: .tertiarySystemFill)).frame(maxWidth: CGFloat(width)).frame(height: 10)
+            }
+        }
+        .padding(.vertical, Gap.s)
+        .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .topLeading)
+        .opacity(shown ? 1 : 0)
+        .task {
+            try? await Task.sleep(for: .milliseconds(500))
+            shown = true
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Loading message…"))
     }
 }
 
@@ -100,6 +184,8 @@ struct MailWebView: UIViewRepresentable {
     var check: (LinkInfo) -> Void = { _ in }
     /// Every web link asks first.
     var confirmLinks = false
+    /// The first time the page says how tall it is: it is on screen.
+    var ready: () -> Void = {}
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openURL) private var openURL
     /// Dynamic Type: the message text follows the reading size the person chose.
@@ -108,14 +194,8 @@ struct MailWebView: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(height: $height) }
 
     func makeUIView(context: Context) -> WKWebView {
-        let config = WKWebViewConfiguration()
-        config.websiteDataStore = .nonPersistent()
-        config.defaultWebpagePreferences.allowsContentJavaScript = false
-        config.preferences.javaScriptCanOpenWindowsAutomatically = false
-        config.mediaTypesRequiringUserActionForPlayback = .all
-        config.dataDetectorTypes = []
-        config.userContentController.add(context.coordinator, contentWorld: .defaultClient, name: "mc")
-        let view = WKWebView(frame: .zero, configuration: config)
+        let view = MailWebViews.take()
+        view.configuration.userContentController.add(context.coordinator, contentWorld: .defaultClient, name: "mc")
         view.navigationDelegate = context.coordinator
         view.uiDelegate = context.coordinator
         // Our own long-press menu (the real host); the page behind a link is never fetched.
@@ -132,6 +212,7 @@ struct MailWebView: UIViewRepresentable {
         let openURL = self.openURL
         let strip = stripLinks
         context.coordinator.hover = hover
+        context.coordinator.ready = ready
         context.coordinator.check = check
         context.coordinator.confirmLinks = confirmLinks
         context.coordinator.mismatched = EmailDocument.mismatchedLinks(in: html)
@@ -181,6 +262,7 @@ struct MailWebView: UIViewRepresentable {
         var open: (URL) -> Void = { _ in }
         var hover: (LinkInfo?) -> Void = { _ in }
         var check: (LinkInfo) -> Void = { _ in }
+        var ready: () -> Void = {}
         var confirmLinks = false
         /// Links whose text shows another domain (in case the page script didn't stop the tap).
         var mismatched: [String: String] = [:]
@@ -194,6 +276,7 @@ struct MailWebView: UIViewRepresentable {
             case .height(let cssHeight):
                 let h = CGFloat(cssHeight)
                 if h > 0, abs(h - height) >= 1 { height = min(h, 200_000) }
+                if h > 0 { ready() }
             case .hover(let link, _): hover(link)
             case .openChecked(let link): check(link)
             case .unknown: break

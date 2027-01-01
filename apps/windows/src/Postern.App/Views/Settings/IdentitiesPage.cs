@@ -23,6 +23,10 @@ public sealed partial class IdentitiesPage : SettingsPage
     private readonly KeyedRows _sections;
     private readonly Dictionary<string, SectionView> _views = [];
     private readonly Dictionary<string, SignatureState> _signatures = [];
+    /// <summary>The signature library (capability "signatureLibrary"), loaded with the addresses.</summary>
+    private List<LibrarySignature> _library = [];
+    /// <summary>Bumped to draw the pickers again (after "New signature…").</summary>
+    private int _choiceRevision;
     private string _mailboxKey = "";
     private string? _adding;
     private bool _addBusy;
@@ -36,7 +40,7 @@ public sealed partial class IdentitiesPage : SettingsPage
 
     public IdentitiesPage(SettingsContext ctx) : base(ctx)
     {
-        NewPage(Loc.Get("Identities_Title"), Loc.Get("Identities_Description"))
+        NewPage(Loc.Get("Identities_Title"), Loc.Get(ctx.Has(Caps.SignatureLibrary) ? "Identities_DescriptionLibrary" : "Identities_Description"))
             .Body.Children.Add(_body);
         AutomationProperties.SetAutomationId(_root, "identities-list");
         _sections = new KeyedRows(_root);
@@ -59,6 +63,7 @@ public sealed partial class IdentitiesPage : SettingsPage
 
     private async Task<List<JsonObject>> FetchAsync()
     {
+        if (Ctx.Has(Caps.SignatureLibrary)) _library = SignatureLibrary.Parse(await Ctx.Api.GetJsonAsync("/api/v1/signatures"));
         var r = await Ctx.Api.GetJsonAsync("/api/v1/identities");
         return (r?["identities"] as JsonArray)?.OfType<JsonObject>().Select(o => o.DeepClone().AsObject()).ToList() ?? [];
     }
@@ -201,6 +206,20 @@ public sealed partial class IdentitiesPage : SettingsPage
         var email = S(i, "email");
         var isDefault = B(i, "isDefault");
         var typed = IdentitySignatures.Parse(i);
+        if (typed is not null && Ctx.Has(Caps.SignatureLibrary))
+        {
+            var key = string.Join("|", _library.Select(x => x.Id + "=" + x.Name)) + $"|{typed.SignatureNewId}|{typed.SignatureReplyId}|{typed.SignaturePlacement}|{_choiceRevision}";
+            parts.Sync(
+            [
+                ("head", $"{email}|{isDefault}", () => Header(id, email, isDefault)),
+                ("name", S(i, "name"), () => NameRow(id, S(i, "name"))),
+                ("reply", S(i, "replyTo"), () => ReplyRow(id, S(i, "replyTo"))),
+                ("font", $"{S(i, "composeFont")}|{I(i, "composeFontSize")}", () => FontRow(id, S(i, "composeFont"), I(i, "composeFontSize"))),
+                ("siglibrary", key, () => LibraryChoiceRow(id, typed)),
+                .. DelegationRows(i),
+            ]);
+            return;
+        }
         if (typed?.Signatures is { } list)
         {
             // A Hub with several signatures per address.
@@ -544,6 +563,54 @@ public sealed partial class IdentitiesPage : SettingsPage
             SettingsUi.Card(Loc.Get("Identities_Placement"), Loc.Get("Identities_PlacementDescription"), placement, Glyphs.List));
     }
 
+    /// <summary>Two pickers over the library ("None", "New signature…") and where the signature goes in replies.</summary>
+    private FrameworkElement LibraryChoiceRow(string id, Identity identity)
+    {
+        const string fresh = " new";
+        var options = new List<(string Value, string Label)> { ("", Loc.Get("Identities_SignatureNone")) };
+        options.AddRange(_library.Select(x => (x.Id, x.Name)));
+        options.Add((fresh, Loc.Get("Signatures_NewEllipsis")));
+
+        async Task Patch(JsonObject change)
+        {
+            try
+            {
+                await PatchAsync(id, change);
+                Ctx.Saved();
+            }
+            catch (Exception e)
+            {
+                Ctx.Toast(Loc.Format("Identities_NotSaved", SettingsText.ErrorText(e)), error: true);
+                _load.Reload();
+            }
+        }
+
+        void Pick(string value, bool reply)
+        {
+            if (value != fresh)
+            {
+                _ = Patch(new JsonObject { [reply ? "signatureReplyId" : "signatureNewId"] = value });
+                return;
+            }
+            var identities = (_load.Data ?? []).Select(IdentitySignatures.Parse).OfType<Identity>().ToList();
+            SignatureEditorPage.Open(Ctx, new SignatureData(_library, identities), null, SignatureStart.Closing, (id, reply), () => _load.Reload());
+            // The picker goes back to what is assigned.
+            _choiceRevision++;
+            if (_load.Data is not null) _load.Render();
+        }
+
+        var forNew = SettingsUi.Choice(options, identity.SignatureNewId ?? "", v => Pick(v, false), Loc.Get("Identities_ForNew"), "identities-signature-new-" + id);
+        var forReply = SettingsUi.Choice(options, identity.SignatureReplyId ?? "", v => Pick(v, true), Loc.Get("Identities_ForReplies"), "identities-signature-reply-" + id);
+        var placement = SettingsUi.Choice(
+            [(IdentitySignatures.Above, Loc.Get("Identities_PlacementAbove")), (IdentitySignatures.Below, Loc.Get("Identities_PlacementBelow"))],
+            identity.SignaturePlacement == IdentitySignatures.Below ? IdentitySignatures.Below : IdentitySignatures.Above,
+            v => _ = Patch(new JsonObject { ["signaturePlacement"] = v }), Loc.Get("Identities_Placement"), "identities-signature-placement-" + id);
+        return SettingsUi.VStack(4,
+            SettingsUi.Card(Loc.Get("Identities_ForNew"), null, forNew, Glyphs.Signature),
+            SettingsUi.Card(Loc.Get("Identities_ForReplies"), null, forReply, Glyphs.Reply),
+            SettingsUi.Card(Loc.Get("Identities_Placement"), Loc.Get("Identities_PlacementDescription"), placement, Glyphs.List));
+    }
+
     private void UpdateAdd(SectionView v, Mailbox mb)
     {
         var adding = _adding == mb.Id;
@@ -686,7 +753,7 @@ public sealed partial class IdentitiesPage : SettingsPage
         var email = S(i, "email");
         await SettingsKit.ConfirmRunAsync(Ctx,
             Loc.Format("Identities_DeleteTitle", email),
-            Loc.Get("Identities_DeleteBody"),
+            Loc.Get(Ctx.Has(Caps.SignatureLibrary) ? "Identities_DeleteBodyLibrary" : "Identities_DeleteBody"),
             Loc.Get("Identities_DeleteAddress"), danger: true,
             Loc.Format("Identities_WasDeleted", email),
             async () =>

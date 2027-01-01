@@ -144,6 +144,7 @@ struct ReactionBar: View {
 /// Conversations where your message is still unanswered, at the top of the Inbox.
 struct NudgesSection: View {
     let model: MailModel
+    var inset: CGFloat = 16
     // One slim row until opened; rows rather than a Section, so no heading gap follows it.
     @AppStorage("nudgesFolded") private var folded = true
     @State private var showAll = false
@@ -167,7 +168,7 @@ struct NudgesSection: View {
         }
         .buttonStyle(.plain)
         .accessibilityValue(folded ? Text("Collapsed") : Text("Expanded"))
-        .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 2, trailing: 16))
+        .listRowInsets(EdgeInsets(top: 2, leading: inset, bottom: 2, trailing: inset))
         .selectionDisabled()
         if !folded {
             ForEach(showAll ? nudges : Array(nudges.prefix(3))) { n in

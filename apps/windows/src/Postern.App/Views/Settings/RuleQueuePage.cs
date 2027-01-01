@@ -236,7 +236,8 @@ public sealed class RuleQueuePage : SettingsPage
             var label = ErrorLabel(errorClass);
             var parts = new List<string>();
             if (label is not null) parts.Add(label);
-            if (error.Length > 0 && error != (label ?? "")) parts.Add(error);
+            // For an unconfirmed send the Hub's sentence says the same as ours.
+            if (error.Length > 0 && errorClass != "unconfirmed" && error != (label ?? "")) parts.Add(error);
             lines.Children.Add(RulePagesKit.Detail(string.Join(" ", parts), status == "needs_attention"));
         }
         if (errorClass == "auth" && open)

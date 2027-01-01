@@ -7,7 +7,7 @@ import { dropUndo, pushUndo } from "../../lib/undo";
 import type { DraftFields } from "./localDrafts";
 import type { ComposeSession } from "./session";
 import { sentByMe } from "./shared";
-import { compose, dropCompose, localDrafts, openCompose, parkCompose, sessionByKey, unparkCompose } from "./store";
+import { compose, dropCompose, isOnScreen, localDrafts, openCompose, parkCompose, sessionByKey, unparkCompose } from "./store";
 
 /**
  * What the composer's buttons do once the window is out of the picture: send, close, discard.
@@ -160,6 +160,7 @@ export async function closeAndKeep(s: ComposeSession, mc: MailClient): Promise<b
     return true;
   }
   if (s.view.phase !== "editing") return false;
+  if (s.view.uploads.length) return keepAfterUploads(s, mc);
   if (!s.hasUserContent()) {
     // Nothing of the user's in it: don't leave an empty draft behind.
     const id = s.view.draftId;
@@ -187,12 +188,33 @@ export async function closeAndKeep(s: ComposeSession, mc: MailClient): Promise<b
     const ok = await s.flush();
     if (!ok) return false;
   }
+  // The outbox had it: the window is gone and nothing went to Drafts.
+  if (s.sentElsewhere) return true;
   const id = s.view.draftId;
   const say = unsaved || s.wroteToServer;
   dropCompose(s.key);
   // Only said when it is true: the server has confirmed this text.
-  if (id && say) toast(t("Saved to Drafts"), { id: `draft:${id}` });
+  if (id && say) toast(t("Saved to Drafts"), { id: `draft:${id}`, ...(s.earlierSent ? { description: s.earlierSent } : {}) });
   return true;
+}
+
+/**
+ * Closed while files are still uploading: the window steps aside, the uploads go on, and the
+ * draft is saved once they are in it. A file that fails brings the window back.
+ */
+async function keepAfterUploads(s: ComposeSession, mc: MailClient): Promise<boolean> {
+  const key = s.key;
+  const toastId = `uploads:${s.id}`;
+  s.setSendQueued(false);
+  parkCompose(key);
+  toast(t("Saving when the files are uploaded…"), { id: toastId, duration: Infinity });
+  const uploaded = await s.uploadsSettled();
+  toast.dismiss(toastId);
+  // Reopened meanwhile (or signed out): it is in use again.
+  if (s.isDisposed || isOnScreen(key)) return false;
+  const kept = uploaded && (await closeAndKeep(s, mc));
+  if (!kept) unparkCompose(key);
+  return kept;
 }
 
 // ───────────────────────────── discard ──

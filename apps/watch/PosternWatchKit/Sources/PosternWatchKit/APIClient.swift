@@ -13,11 +13,17 @@ public enum APIError: Error, LocalizedError, Sendable, Equatable {
     public var errorDescription: String? {
         switch self {
         case .server(423, "locked", _): String(localized: "Open Postern on your iPhone to unlock your mail.")
-        case .server(_, _, let message): message
+        case let .server(status, code, message): Self.words(status: status, code: code, message: message)
         case .transport: String(localized: "Can't reach your Hub.")
         case .decoding: String(localized: "Your Hub sent an answer this watch can't read.")
         case .gateway: String(localized: "An access gateway in front of your Hub turned the watch away.")
         }
+    }
+
+    private static func words(status: Int, code: String, message: String) -> String {
+        if !message.isEmpty { return message }
+        if code.hasPrefix("http_"), status >= 500 { return String(localized: "Your Hub isn't answering. Try again in a moment.") }
+        return String(localized: "Something went wrong. Try again.")
     }
 
     public var status: Int? {
@@ -169,11 +175,14 @@ public final class APIClient: Sendable {
         if (300...399).contains(res.status) { throw APIError.gateway }
         guard (200...299).contains(res.status) else {
             if let e = try? JSONDecoder().decode(APIErrorBody.self, from: res.body) {
-                throw APIError.server(status: res.status, code: e.error.code, message: e.error.message)
+                // Without `userText` (an older Hub, an internal error) a provider or internal message
+                // can carry a server's or Go's own words: the watch says it itself.
+                let own = e.error.userText != true && (e.error.code == "provider_error" || e.error.code == "internal")
+                throw APIError.server(status: res.status, code: e.error.code, message: own ? "" : e.error.message)
             }
             // A gateway's HTML page in place of the API's JSON.
             if res.status == 403, String(decoding: res.body.prefix(512), as: UTF8.self).lowercased().contains("<html") { throw APIError.gateway }
-            throw APIError.server(status: res.status, code: "http_\(res.status)", message: HTTPURLResponse.localizedString(forStatusCode: res.status).capitalized)
+            throw APIError.server(status: res.status, code: "http_\(res.status)", message: "")
         }
         return res
     }

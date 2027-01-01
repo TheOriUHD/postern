@@ -11,7 +11,7 @@ let seq = 0;
 function open(seed: Partial<SessionSeed> = {}, restored?: Parameters<FakeHub["local"]["write"]>[0]) {
   const ids: string[] = [];
   const notices: string[] = [];
-  const s = new ComposeSession({ mc: hub.mc, local: hub.local, onDraftId: (_k, id) => ids.push(id), notify: (n) => notices.push(n.name) }, { key: `c${++seq}`, ...seed }, restored);
+  const s = new ComposeSession({ mc: hub.mc, local: hub.local, onDraftId: (_k, id) => ids.push(id), notify: (n) => void (n.kind === "uploadFailed" && notices.push(n.name)) }, { key: `c${++seq}`, ...seed }, restored);
   return { s, ids, notices };
 }
 

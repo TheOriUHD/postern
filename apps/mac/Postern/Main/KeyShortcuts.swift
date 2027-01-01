@@ -223,7 +223,7 @@ struct CommandPalette: View {
                 model.go(to: .mailbox(mb.id))
             })
             for f in store.folderTree(mailbox: mb.id).map(\.folder) where f.selectable && f.role != .inbox {
-                out.append(Item(id: "f:\(f.id)", title: String(localized: "Go to \(f.path)"), group: mb.title, symbol: FolderLabel.symbol(f.role)) {
+                out.append(Item(id: "f:\(f.id)", title: String(localized: "Go to \(f.shownPath)"), group: mb.title, symbol: FolderLabel.symbol(f.role)) {
                     model.go(to: .folder(f.id))
                 })
             }

@@ -70,6 +70,8 @@ import {
   type ID,
   type Identity,
   type IdentityInput,
+  type LibrarySignature,
+  type SignatureInput,
   type Invite,
   type InviteInfo,
   type InviteConflicts,
@@ -166,6 +168,10 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: ClientErrorCode;
   readonly details?: unknown;
+  /** The Hub wrote `message` for the person (ApiErrorBody.userText): shown as it is. */
+  userText = false;
+  /** The technical cause, when the Hub sent one. */
+  detail?: string;
 
   constructor(status: number, code: ClientErrorCode, message: string, details?: unknown) {
     super(message);
@@ -314,22 +320,75 @@ export function userMessage(err: unknown, fallback = "Something went wrong. Try 
     if (err.status === 429) return "Too many tries. Wait a minute, then try again.";
     // A device engine answers 503 for what only its Hub can do; elsewhere it is the mail provider.
     if (err.status === 503 && err.code === "provider_error") return "Your Hub can't be reached right now. Try again once it's back.";
+    if (isMissingRoute(err)) return HUB_TOO_OLD;
+    if (err.userText) return sentence(err.message);
     if (err.code === "provider_error") return "Your mail provider didn't respond. Try again in a moment.";
     if (err.status >= 500 || err.code === "internal") return "Something went wrong on the server. Try again in a moment.";
-    return readableMessage(err.message) ?? fallback;
+    return shownMessage(err) ?? fallback;
   }
-  if (err instanceof Error) return readableMessage(err.message) ?? fallback;
+  if (err instanceof Error) return isScriptError(err) ? fallback : (readableMessage(err.message) ?? fallback);
   return typeof err === "string" ? (readableMessage(err) ?? fallback) : fallback;
 }
 
-const TECHNICAL = /failed to fetch|load failed|networkerror|network request failed|request failed|^http \d|^\w*error\b|unexpected token|is not a function|undefined|\bnull\b|[{}<>]|\b[45]\d\d\b|^\w+_\w+$|i\/o timeout|econn|dial tcp|^imap:|^smtp:/i;
+/**
+ * The exact marks of text written by a transport, a protocol or a script, never by us. Lower case;
+ * found anywhere. The same list is in SettingsErrors.swift and SettingsText.cs, and
+ * packages/protocol/testdata/error-text-cases.json tests all of them.
+ */
+const TECHNICAL_MARKS = [
+  "imap:", "smtp:", "smtp error ", "dial tcp", "dial udp", "read tcp ", "write tcp ", "x509:", "tls:",
+  "i/o timeout", "no such host", "context deadline exceeded", "connection reset by peer", "econnrefused", "econnreset",
+  "sql:", "json:", 'get "http', 'post "http', "failed to fetch", "load failed", "networkerror", "network request failed",
+  "request failed (", "unexpected token", "is not a function", "cannot read properties", "[object ",
+];
+const TECHNICAL_STARTS = ["http ", "typeerror", "referenceerror", "syntaxerror", "rangeerror", "error:", "{", "<"];
 
-/** `message` as a sentence if it is fit to show as it is (not a stack trace, status code or internal), else null. */
-export function readableMessage(message: string | null | undefined): string | null {
-  const m = (message ?? "").trim();
-  if (!m || m.length > 220 || TECHNICAL.test(m)) return null;
+/** Whether `message` is plainly not a sentence for a person. */
+export function isTechnical(message: string): boolean {
+  const m = message.trim().toLowerCase();
+  if (TECHNICAL_STARTS.some((s) => m.startsWith(s)) || TECHNICAL_MARKS.some((s) => m.includes(s))) return true;
+  return m.includes("_") && !m.includes(" "); // a bare code: "invalid_request"
+}
+
+/** `message` with a capital and a full stop. */
+export function sentence(message: string): string {
+  const m = message.trim();
   const s = m.charAt(0).toUpperCase() + m.slice(1);
   return /[.!?…]$/.test(s) ? s : `${s}.`;
+}
+
+/** `message` as a sentence if it is fit to show as it is, else null. */
+export function readableMessage(message: string | null | undefined): string | null {
+  const m = (message ?? "").trim();
+  return !m || isTechnical(m) ? null : sentence(m);
+}
+
+/**
+ * Codes whose message every Hub, old ones too, wrote by hand. Others (provider_error, internal)
+ * could carry a server's or Go's own words before `userText` existed.
+ */
+const HAND_WRITTEN = new Set([
+  "invalid_request", "unauthorized", "forbidden", "not_found", "conflict", "gone", "too_large", "rate_limited", "totp_required",
+  "setup_required", "auth_failed", "not_configured", "reauth_required", "plan_limit", "read_only", "locked",
+]);
+
+/** A route this Hub doesn't have: it is older than the app. (The Hub's own words, en and de.) */
+export function isMissingRoute(err: { code: string; message: string }): boolean {
+  return err.code === "not_found" && /^(Endpoint not found|Adresse nicht gefunden)\.?$/.test(err.message);
+}
+
+export const HUB_TOO_OLD = "Your Hub can't do this yet. Update it to the latest version.";
+
+/** The words of an error answer that may be shown, or null when the app has to use its own. */
+export function shownMessage(err: { code: string; message: string; userText?: boolean }): string | null {
+  if (isMissingRoute(err)) return HUB_TOO_OLD;
+  if (err.userText && err.message.trim()) return sentence(err.message);
+  return HAND_WRITTEN.has(err.code) ? readableMessage(err.message) : null;
+}
+
+/** A browser's or the script engine's own exception: its text is never for a person. */
+export function isScriptError(err: Error): boolean {
+  return err instanceof TypeError || err instanceof SyntaxError || err instanceof RangeError || err instanceof ReferenceError || (typeof DOMException !== "undefined" && err instanceof DOMException);
 }
 
 function buildQuery(q?: Q): string {
@@ -628,18 +687,24 @@ export class ApiClient {
     // say it in words; the number stays in `status` and `details.cause`.
     let message = statusMessage(res.status);
     let details: unknown = { cause: `HTTP ${res.status}` };
+    let userText = false;
+    let detail: string | undefined;
     try {
       const data = (await res.json()) as Partial<ApiErrorBody>;
       if (data?.error) {
         code = data.error.code;
         message = data.error.message || message;
         details = data.error.details;
+        userText = data.error.userText === true && !!data.error.message;
+        detail = data.error.detail;
       }
     } catch {
       /* not JSON */
     }
     if (res.status === 410 && code === "internal") code = "gone";
     const error = new ApiError(res.status, code, message, details);
+    error.userText = userText;
+    error.detail = detail;
     // A 401 for the token (or server) that was just replaced must not sign anyone out.
     if (!current) this.superseded.add(error);
     else if (code === "unauthorized") this.events.emit("unauthorized", error);
@@ -806,6 +871,14 @@ export class ApiClient {
     create: (input: IdentityInput) => this.post<Identity>("/identities", withId("identity", input)),
     update: (id: ID, patch: Partial<IdentityInput>) => this.patch<Identity>(`/identities/${enc(id)}`, patch),
     remove: (id: ID) => this.del(`/identities/${enc(id)}`),
+  };
+
+  /** The signature library (capability "signatureLibrary"). */
+  readonly signatures = {
+    list: () => this.get<{ signatures: LibrarySignature[] }>("/signatures"),
+    create: (input: SignatureInput) => this.post<LibrarySignature>("/signatures", withId("signature", input)),
+    update: (id: ID, patch: Partial<SignatureInput>) => this.patch<LibrarySignature>(`/signatures/${enc(id)}`, patch),
+    remove: (id: ID) => this.del(`/signatures/${enc(id)}`),
   };
 
   readonly spaces = {

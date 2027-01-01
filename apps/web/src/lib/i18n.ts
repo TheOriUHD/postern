@@ -10,6 +10,8 @@
  * Table values that are shown later through t(table[x]) are marked with N_("…") so that the
  * extraction (scripts/i18n-scan.mjs) and the completeness test see them.
  */
+import { setNumberLocale } from "@postern/core";
+
 type Catalog = Record<string, string>;
 
 export type Language = "en" | "de";
@@ -69,6 +71,7 @@ export async function setLanguage(pref: string | undefined | null): Promise<void
   if (next === locale) return;
   locale = next;
   english = null;
+  setNumberLocale(getLocale());
   for (const fn of listeners) fn();
 }
 
@@ -77,6 +80,7 @@ export function setLocale(l: string): void {
   const next = resolveLanguage(l);
   if (next !== "en" && !catalogs[next]) return;
   locale = next;
+  setNumberLocale(getLocale());
 }
 
 export function currentLanguage(): Language {
@@ -136,8 +140,11 @@ export function getLocale(): string {
   return english;
 }
 
+const CONTEXT = /\|(folder|recipient)$/;
+
 export function t(key: string, vars?: Record<string, string | number>): string {
-  const s = catalogs[locale]?.[key] ?? key;
+  // "Archive|folder": the same English word, another German one. The part after the bar never shows.
+  const s = catalogs[locale]?.[key] ?? key.replace(CONTEXT, "");
   if (!vars) return s;
   return s.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? `{${k}}`));
 }

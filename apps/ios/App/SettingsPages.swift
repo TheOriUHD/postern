@@ -5,6 +5,7 @@ import UIKit
 /// Theme, accent, density and clock: account settings, so they apply on every device.
 struct AppearanceSettings: View {
     let model: SettingsModel
+    @AppStorage(ReadingHeader.key) private var readingHeader = ReadingHeader.scrolls
 
     private static let accents = [
         (String(localized: "Blue"), "#3B6CF6"), (String(localized: "Violet"), "#6B4DF2"), (String(localized: "Red"), "#E5484D"), (String(localized: "Orange"), "#F76B15"),
@@ -53,6 +54,13 @@ struct AppearanceSettings: View {
                 Text("Buttons Below a Message")
             } footer: {
                 Text("Archive, Trash, Move, Snooze and Reply. This choice is for this device.")
+            }
+            Section {
+                ChoiceRow("Above the message", selection: $readingHeader) {
+                    ForEach(ReadingHeader.allCases) { Text($0.title).tag($0) }
+                }
+            } footer: {
+                Text("What stays in view while you scroll a message. This choice is for this device.")
             }
             Section {
                 ChoiceRow("List density", selection: model.binding(\.density, .density) { .string($0.rawValue) }) {

@@ -128,7 +128,7 @@ struct MailboxesView: View {
                                 Image(systemName: "tag.fill").foregroundStyle(Color(hex: tag.color))
                             }
                         }
-                        .mailDrop(threads: wide ? { ids in model.act([.tag(threadIds: Array(ids), tagId: tag.id, add: true)], note: String(localized: "Tagged “\(tag.name)”")) } : nil)
+                        .mailDrop(threads: wide ? { ids in model.act([.tag(threadIds: model.conversations(ids), tagId: tag.id, add: true)], note: String(localized: "Tagged “\(tag.name)”")) } : nil)
                     }
                 }
             }
@@ -139,6 +139,7 @@ struct MailboxesView: View {
         }
         .listStyle(.insetGrouped)
         .focused($keyboardHere)
+        .focusEffectDisabled()
         .listSectionSpacing(wide ? .compact : .default)
         .contentMargins(.top, wide ? 4 : nil, for: .scrollContent)
         .scrollContentBackground(wide ? .hidden : .automatic)
@@ -206,7 +207,7 @@ struct MailboxesView: View {
             do {
                 _ = try await store.api.updateFolder(f.id, notify: on)
                 await store.pull()
-                model.toasts.show(on ? String(localized: "New mail in \(f.name) notifies you") : String(localized: "No more notifications for \(f.name)"))
+                model.toasts.show(on ? String(localized: "New mail in \(f.title) notifies you") : String(localized: "No more notifications for \(f.title)"))
             } catch {
                 notifyNow[f.id] = nil
                 model.toasts.show(String(localized: "That choice couldn’t be saved. Try again."))
@@ -265,7 +266,7 @@ struct MailboxesView: View {
             Label {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 4) {
-                        Text(f.name).lineLimit(1)
+                        Text(f.title).lineLimit(1)
                         if notifyNow[f.id] ?? f.notify {
                             Image(systemName: "bell.fill").font(.caption2).foregroundStyle(.secondary)
                                 .accessibilityLabel(Text("Notifies about new mail"))
@@ -433,7 +434,31 @@ struct SidebarSelection: View {
             .fill(selected ? AnyShapeStyle(.tint.opacity(focused ? 1 : scheme == .dark ? 0.3 : 0.15)) : AnyShapeStyle(Color.clear))
             .padding(.horizontal, inset)
             .padding(.vertical, 2)
+            .background { NoFocusFrame() }
     }
+}
+
+/// With the keyboard in a list iOS frames the row as well as filling it. The fill is enough; the frame
+/// belongs to the cell, which only UIKit reaches.
+private struct NoFocusFrame: UIViewRepresentable {
+    final class Finder: UIView {
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            var view = superview
+            while let v = view {
+                if let cell = v as? UICollectionViewCell { cell.focusEffect = nil; return }
+                view = v.superview
+            }
+        }
+    }
+
+    func makeUIView(context: Context) -> Finder {
+        let v = Finder()
+        v.isUserInteractionEnabled = false
+        return v
+    }
+
+    func updateUIView(_ view: Finder, context: Context) {}
 }
 
 enum FolderSymbol {

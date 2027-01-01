@@ -70,6 +70,9 @@ func (s *Service) spamLessons(ctx context.Context, userID string, cmds []mailapi
 				continue
 			}
 			notSpam = f.Role == "inbox"
+		case "command.restore":
+			out = append(out, s.restoreLessons(ctx, userID, i, c.CommandID)...)
+			continue
 		default:
 			continue
 		}
@@ -166,4 +169,47 @@ func (s *Service) rescueLater(tx *store.Tx, userID string, msgs []*msgRow) {
 			}
 		}()
 	})
+}
+
+// restoreLessons is spamLessons for taking a command back: what it put into
+// Spam comes out again, and the other way round.
+func (s *Service) restoreLessons(ctx context.Context, userID string, cmd int, commandID string) []spamLesson {
+	rows, err := s.undoRows(ctx, s.d.Store.R, `user_id = ? AND command_id = ?`, userID, commandID)
+	if err != nil {
+		return nil
+	}
+	isSpam := map[string]bool{}
+	spam := func(ids []string) bool {
+		for _, id := range ids {
+			v, ok := isSpam[id]
+			if !ok {
+				f, err := s.loadFolder(ctx, s.d.Store.R, userID, id)
+				v = err == nil && f.Role == "spam"
+				isSpam[id] = v
+			}
+			if v {
+				return true
+			}
+		}
+		return false
+	}
+	emails := map[bool][]string{}
+	for _, r := range rows {
+		was, is := spam(r.before), spam(r.after)
+		if was == is {
+			continue
+		}
+		m, err := s.loadMessage(ctx, s.d.Store.R, userID, r.messageID)
+		if err != nil || m.Outgoing || m.Draft || m.FromEmail == "" {
+			continue
+		}
+		emails[is] = append(emails[is], lower(m.FromEmail))
+	}
+	var out []spamLesson
+	for _, notSpam := range []bool{true, false} {
+		if e := uniq(emails[notSpam]); len(e) > 0 {
+			out = append(out, spamLesson{cmd: cmd, emails: e, notSpam: notSpam})
+		}
+	}
+	return out
 }

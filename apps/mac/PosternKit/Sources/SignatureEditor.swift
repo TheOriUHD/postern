@@ -40,7 +40,11 @@ public final class SignatureEditorController: NSObject {
     ///   - fontSize: the body text size in points.
     ///   - loadPicture: the bytes of a Hub upload (APIClient.uploadData).
     ///   - editable: false shows the signature read-only (the composer's preview).
+    ///   - paper: white paper with dark text in every appearance, as a recipient sees it (black
+    ///     ink shows in dark mode).
+    ///   - thumbnail: a small picture of the signature for a list (pictures kept low).
     public init(html: String, placeholder: String = "", pictures: Bool = true, editable: Bool = true, fontSize: Double,
+                paper: Bool = false, thumbnail: Bool = false,
                 loadPicture: @escaping @Sendable (ID) async throws -> Data) {
         self.html = html
         loader = SignaturePictureLoader(load: loadPicture)
@@ -59,7 +63,8 @@ public final class SignatureEditorController: NSObject {
         webView.backgroundColor = .clear
         webView.scrollView.backgroundColor = .clear
         #endif
-        webView.loadHTMLString(Self.page(html: SignatureHTML.toEditor(html), placeholder: placeholder, pictures: pictures, editable: editable, fontSize: fontSize),
+        webView.loadHTMLString(Self.page(html: SignatureHTML.toEditor(html), placeholder: placeholder, pictures: pictures, editable: editable, fontSize: fontSize,
+                                         paper: paper, thumbnail: thumbnail),
                                baseURL: URL(string: "\(SignatureHTML.editorScheme):///"))
     }
 
@@ -81,6 +86,11 @@ public final class SignatureEditorController: NSObject {
     /// Inserts a signature picture (an `<img>` from SignatureHTML.pictureTag) at the caret.
     public func insertPicture(_ tag: String) {
         run("insertHTML(\(Self.jsString(SignatureHTML.toEditor(tag))))")
+    }
+
+    /// The same, above everything else (a drawn signature with the name below).
+    public func insertPictureAtStart(_ tag: String) {
+        run("insertFirst(\(Self.jsString(SignatureHTML.toEditor(tag))))")
     }
 
     public func removeSelectedPicture() {
@@ -141,8 +151,11 @@ public final class SignatureEditorController: NSObject {
         return String(arr.dropFirst().dropLast())
     }
 
-    static func page(html: String, placeholder: String, pictures: Bool, editable: Bool = true, fontSize: Double) -> String {
-        """
+    static func page(html: String, placeholder: String, pictures: Bool, editable: Bool = true, fontSize: Double,
+                     paper: Bool = false, thumbnail: Bool = false) -> String {
+        let looks = (paper ? ":root { color-scheme: light; } html, body { background: #fff; } body { color: #151a24; }" : "")
+            + (thumbnail ? " #ed { padding: 6px 8px; } #ed img { max-height: 40px; width: auto; }" : "")
+        return """
         <!doctype html><html><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width,initial-scale=1">
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src \(SignatureHTML.editorScheme): https: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
@@ -156,6 +169,7 @@ public final class SignatureEditorController: NSObject {
         #ed img { max-width: 100%; height: auto; vertical-align: bottom; border-radius: 2px; }
         #ed img.sel { outline: 2px solid -apple-system-control-accent; outline-offset: 2px; }
         a { color: LinkText; }
+        \(looks)
         </style></head><body>
         <div id="ed" contenteditable="\(editable ? "true" : "false")" role="\(editable ? "textbox" : "group")" aria-multiline="true" data-placeholder="\(SignatureHTML.escapeAttr(placeholder))">\(html)</div>
         <script>
@@ -198,6 +212,7 @@ public final class SignatureEditorController: NSObject {
           else { ed.focus(); document.execCommand('insertHTML', false, h); }
           changed();
         }
+        function insertFirst(h) { ed.insertAdjacentHTML('afterbegin', h); changed(); }
         function removePic() {
           if (!selected) return;
           const p = selected.parentElement;

@@ -1,0 +1,13 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C51d pgp inline encrypted
+Date: Tue, 22 Dec 2026 09:26:00 +0100
+Message-ID: <c51d@corpus.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+-----BEGIN PGP MESSAGE-----
+
+hQEMAnothing
+-----END PGP MESSAGE-----

@@ -1,4 +1,4 @@
-import { linkHost, parseMailto, splitTextQuote, stripTrackingParams } from "@postern/core";
+import { linkHost, parseMailto, splitTextQuote, stripTrackingParams, textLinks } from "@postern/core";
 import { MoreHorizontal } from "lucide-react";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useSettings } from "../../app/hooks";
@@ -361,31 +361,44 @@ function InlineMail({ built, paper, showQuote, title }: { built: Built; paper: b
 }
 
 function TextRun({ text, held }: { text: string; held?: boolean }) {
-  const parts = useMemo(() => text.split(/(https?:\/\/[^\s<>()]+)/g), [text]);
+  const parts = useMemo(() => textLinks(text), [text]);
   // Links found here never went through the Hub's cleanup: remove tracking parameters (Settings → Reading).
   const strip = useSettings().stripLinkTracking !== false;
   return (
     <>
-      {parts.map((p, i) =>
-        /^https?:\/\//.test(p) ? (
+      {parts.map(({ text: p, href }, i) =>
+        !href || (held && href.startsWith("mailto:")) ? (
+          <span key={i}>{p}</span>
+        ) : href.startsWith("mailto:") ? (
           <a
             key={i}
-            href={held ? heldHref(p) : strip ? stripTrackingParams(p) : p}
+            href={href}
+            onClick={(e) => {
+              const m = parseMailto(href);
+              if (!m) return;
+              e.preventDefault();
+              openCompose({ initial: { to: m.to } });
+            }}
+          >
+            {p}
+          </a>
+        ) : (
+          <a
+            key={i}
+            href={held ? heldHref(href) : strip ? stripTrackingParams(href) : href}
             target="_blank"
             rel="noopener noreferrer"
             onClick={
               held
                 ? (e) => {
                     e.preventDefault();
-                    askBeforeOpening({ href: p, host: linkHost(p) ?? "", shown: "", risk: true });
+                    askBeforeOpening({ href, host: linkHost(href) ?? "", shown: "", risk: true });
                   }
                 : undefined
             }
           >
             {p}
           </a>
-        ) : (
-          <span key={i}>{p}</span>
         ),
       )}
     </>

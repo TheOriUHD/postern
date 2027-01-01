@@ -1,0 +1,28 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C37 cid missing and used twice
+Date: Tue, 22 Dec 2026 08:50:00 +0100
+Message-ID: <c37@corpus.example>
+MIME-Version: 1.0
+Content-Type: multipart/related; boundary="=_related_18169909"
+
+--=_related_18169909
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<p>Twice: <img src=3D"cid:pic1" width=3D100> <img src=3D"cid:pic1" width=3D=
+50></p><p>Missing: <img src=3D"cid:nothere" alt=3D"Missing logo alt"></p><p=
+>No alt: <img src=3D"cid:nothere2"></p>
+--=_related_18169909
+Content-Type: image/png
+Content-Transfer-Encoding: base64
+Content-Disposition: inline; filename="pic1.png"
+Content-ID: <pic1>
+
+iVBORw0KGgoAAAANSUhEUgAAAMgAAABQCAIAAADTD63nAAAA6UlEQVR4nO3SUQkAIBTAQOO8/imM
+ZQmHIAcXYB9bewauW88L+JKxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuE
+sUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFI
+GIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiL
+hLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi8QBZsFf/bUJKXEAAAAASUVO
+RK5CYII=
+--=_related_18169909--

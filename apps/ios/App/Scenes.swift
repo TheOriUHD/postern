@@ -136,6 +136,7 @@ private struct MessageWindowContent: View {
             guard model == nil else { return }
             let m = MailModel(store: store, engineOrigin: Shared.session.engineEndpoint?.url.absoluteString, toasts: toasts)
             m.undoManager = undoManager
+            m.ownWindow = true
             m.openThread = threadId
             model = m
         }
@@ -150,16 +151,19 @@ struct MailSheets: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(item: $model.composing) { request in
+            .sheet(item: $model.composing, onDismiss: model.composeClosed) { request in
                 ComposeSheet(mail: model, request: request, owner: session.draftOwner(model.store))
+                    .modifier(ToastOverlay())
             }
             .sheet(item: $model.personCard) { p in
                 SenderCard(model: model, person: p.address, message: p.message)
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
+                    .modifier(ToastOverlay())
             }
             .sheet(item: $model.picker) { picker in
                 PickerSheet(model: model, picker: picker)
+                    .modifier(ToastOverlay())
             }
             .sheet(isPresented: $model.showingPalette) {
                 CommandPalette(model: model)

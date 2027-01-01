@@ -1,4 +1,4 @@
-import { matchesQuery, type CommandHandle } from "@postern/core";
+import { matchesQuery, type CommandHandle, canRestore } from "@postern/core";
 import type { FlagColor, FolderRole, ID, ISODate, ThreadSummary } from "@postern/protocol";
 import { useMemo, useRef } from "react";
 import { toast } from "sonner";
@@ -139,6 +139,13 @@ export function useThreadActions() {
       return [...out];
     };
 
+    /** "trash" or "spam" when the list on screen is one of them: the command then moves what is there. */
+    const fromView = (): string | undefined => {
+      const view = routeRef.current.view;
+      const role = view.startsWith("folder:") ? roleOf(view.slice(7)) : view;
+      return role === "trash" || role === "spam" ? role : undefined;
+    };
+
     return {
       archive: (ids: ID[]) => {
         if (!ids.length) return;
@@ -163,7 +170,7 @@ export function useThreadActions() {
           done(msgCount(messageIds, N_("Moved to Inbox"), N_("Moved {n} messages to Inbox")), [h], reopen(left));
           return;
         }
-        const h = mc.commands.moveToInbox(ids);
+        const h = mc.commands.moveToInbox(ids, fromView());
         done(count(ids, N_("Moved to Inbox"), N_("Moved {n} conversations to Inbox")), [h], reopen(leave(ids)));
       },
       trash: (ids: ID[]) => {
@@ -343,7 +350,7 @@ export function useThreadActions() {
           return;
         }
         const across = !!folder && ids.some((id) => !(mc.store.get("thread", id)?.mailboxIds.includes(folder.mailboxId) ?? true));
-        const h = mc.commands.move(ids, folderId);
+        const h = mc.commands.move(ids, folderId, fromView());
         if (across && folder) {
           // Another mailbox: the Hub copies the mail there and puts the originals in the trash. No undo for that.
           dropUndo(h.id);
@@ -408,7 +415,7 @@ export function useThreadActions() {
         done(t("Images from {domain} will always load", { domain }), [h]);
       },
       screen: (email: string, decision: "allow" | "block", ids: ID[]) => {
-        mc.commands.screen(email, decision);
+        const screened = mc.commands.screen(email, decision);
         const left = leave(ids);
         if (decision === "allow") {
           note(t("{email} can reach your Inbox", { email }));
@@ -426,7 +433,9 @@ export function useThreadActions() {
           toast.dismiss(ACTION_TOAST);
           mc.commands.screen(email, "allow");
           mc.commands.block(email, false);
-          if (ids.length) mc.commands.spam(ids, false);
+          // Their mail comes back from where it was, not all of it into the Inbox.
+          if (canRestore(mc.store)) mc.commands.restore(screened.id);
+          else if (ids.length) mc.commands.spam(ids, false);
           reopen(left)();
         };
         pushUndo({ id: undoId, label: t("Screened out"), undo });

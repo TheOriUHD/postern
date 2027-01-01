@@ -40,7 +40,7 @@ const SPECS: MenuSpec[] = [
   { id: "go.drafts", label: N_("Drafts"), menu: "go" },
   { id: "go.scheduled", label: N_("Scheduled"), menu: "go" },
   { id: "go.sent", label: N_("Sent"), menu: "go" },
-  { id: "go.archive", label: N_("Archive"), menu: "go" },
+  { id: "go.archive", label: N_("Archive|folder"), menu: "go" },
   { id: "go.all", label: N_("All mail"), menu: "go" },
   { id: "go.spam", label: N_("Spam"), menu: "go" },
   { id: "go.trash", label: N_("Trash"), menu: "go" },

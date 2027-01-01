@@ -154,7 +154,7 @@ public sealed partial class RuleEditorPage
                 var options = new List<(string, string)> { ("", Loc.Get("RuleEditor_PickFolder")) };
                 foreach (var m in Ctx.State.Mailboxes)
                     foreach (var f in Ctx.State.FoldersOf(m.Id).Where(f => f.Role is "custom" or "archive"))
-                        options.Add((f.Id, $"{m.Email.Split('@')[0]} / {f.Path}"));
+                        options.Add((f.Id, $"{m.Email.Split('@')[0]} / {f.ShownPath}"));
                 var current = RuleModel.Str(a, "folderId");
                 if (current.Length > 0 && options.All(o => o.Item1 != current)) options.Add((current, Loc.Get("RuleEditor_UnknownFolder")));
                 var c = Choice(options, current, v =>

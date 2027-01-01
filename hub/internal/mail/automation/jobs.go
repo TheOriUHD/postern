@@ -413,7 +413,8 @@ func (s *Service) runJob(ctx context.Context, j *jobRow) {
 	case jobWebhook:
 		s.noteJobActivity(wctx, j, mailapi.OutcomeFailed, "Webhook failed: "+err.Error())
 		s.raiseAlert(wctx, j.UserID, AlertRuleFailed, AlertDetail{RuleID: j.RuleID,
-			Message: "A rule's webhook could not be delivered to " + hostOf(j.Target) + ": " + clip(err.Error(), 200)})
+			Message: "A rule's webhook could not be delivered to " + hostOf(j.Target) + ". Check the address in the rule."})
+		s.log.Info("rules: webhook failed", "id", j.ID, "err", err)
 	default:
 		s.log.Info("rules: rule job failed", "id", j.ID, "kind", j.Kind, "err", err)
 	}

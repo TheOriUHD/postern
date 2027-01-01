@@ -1,0 +1,32 @@
+From: Boss <boss@example.com>
+To: you@work.test
+Subject: C47b recurring monthly last friday
+Date: Tue, 22 Dec 2026 09:15:00 +0100
+Message-ID: <c47b@corpus.example>
+MIME-Version: 1.0
+Content-Type: multipart/alternative; boundary="=_alternative_78712876"
+
+--=_alternative_78712876
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+Meeting invitation recurring monthly last friday
+--=_alternative_78712876
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<p>Meeting invitation</p>
+--=_alternative_78712876
+Content-Type: text/calendar; charset=utf-8; method=REQUEST
+Content-Transfer-Encoding: base64
+
+QkVHSU46VkNBTEVOREFSDQpWRVJTSU9OOjIuMA0KUFJPRElEOi0vL01pY3Jvc29mdCBDb3Jwb3Jh
+dGlvbi8vT3V0bG9vayAxNi4wIE1JTUVESVIvL0VODQpNRVRIT0Q6UkVRVUVTVA0KQkVHSU46VkVW
+RU5UDQpVSUQ6ZXYzDQpTRVFVRU5DRTowDQpTVU1NQVJZOlBsYW51bmcNClNUQVRVUzpDT05GSVJN
+RUQNCkRUU1RBTVA6MjAyNjEyMjJUMDgwMDAwWg0KT1JHQU5JWkVSO0NOPUJvc3M6bWFpbHRvOmJv
+c3NAZXhhbXBsZS5jb20NCkFUVEVOREVFO1JTVlA9VFJVRTtQQVJUU1RBVD1ORUVEUy1BQ1RJT047
+Q049WW91Om1haWx0bzp5b3VAd29yay50ZXN0DQpEVFNUQVJUO1RaSUQ9RXVyb3BlL0Jlcmxpbjoy
+MDI3MDEyOVQxNDAwMDANCkRVUkFUSU9OOlBUMUgzME0NClJSVUxFOkZSRVE9TU9OVEhMWTtCWURB
+WT0tMUZSO1VOVElMPTIwMjcxMjMxVDIzNTk1OVoNCkVORDpWRVZFTlQNCkVORDpWQ0FMRU5EQVIN
+Cg==
+--=_alternative_78712876--

@@ -37,7 +37,7 @@ struct RunOnFolderSheet: View {
             .filter { ![.drafts, .all, .starred, .important].contains($0.role) }
             .map { f in
                 let mb = store.mailboxes.first { $0.id == f.mailboxId }?.email ?? ""
-                return (f, store.mailboxes.count > 1 ? "\(f.path) (\(mb))" : f.path)
+                return (f, store.mailboxes.count > 1 ? "\(f.shownPath) (\(mb))" : f.shownPath)
             }
             .sorted { $0.1.localizedStandardCompare($1.1) == .orderedAscending }
     }

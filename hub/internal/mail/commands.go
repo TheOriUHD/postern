@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"sort"
 	"time"
 
@@ -283,13 +284,14 @@ func (s *Service) withCopies(ctx context.Context, tx *store.Tx, userID string, m
 	if err != nil {
 		return nil, err
 	}
+	copies := copyKeys(all)
 	keys := map[string]bool{}
 	for _, m := range msgs {
-		keys[m.ThreadID+"|"+dedupeKey(m)] = true
+		keys[m.ThreadID+"|"+copies[m.ID]] = true
 	}
 	var out []*msgRow
 	for _, m := range all {
-		if keys[m.ThreadID+"|"+dedupeKey(m)] {
+		if keys[m.ThreadID+"|"+copies[m.ID]] {
 			out = append(out, m)
 		}
 	}
@@ -331,6 +333,17 @@ func (s *Service) applyToMessages(ctx context.Context, tx *store.Tx, userID, com
 			ops, err := s.localApply(ctx, tx, env, part, kind, p)
 			if err != nil {
 				return err
+			}
+			if !p.NoJournal && (isFolderOp(string(kind)) || kind == provider.OpSetSeen) {
+				now := make(map[string]*msgRow, len(part))
+				for _, m := range part {
+					now[m.ID] = m
+				}
+				for _, op := range ops {
+					if err := s.journal(tx, userID, commandID, op.revert.Messages, now); err != nil {
+						return err
+					}
+				}
 			}
 			if err := s.enqueueOps(ctx, tx, userID, mid, commandID, ops); err != nil {
 				return err
@@ -443,6 +456,20 @@ func (s *Service) applyCommand(ctx context.Context, tx *store.Tx, userID string,
 		if err != nil {
 			return nil, err
 		}
+		// Undo of a delete by a client without command.restore: a
+		// conversation with nothing left in the Inbox goes back to where it
+		// was deleted from.
+		var away []*msgRow
+		for _, t := range byThread(msgs) {
+			if len(filter(t, func(m *msgRow) bool { return m.InInbox })) == 0 {
+				away = append(away, t...)
+			}
+		}
+		if _, err := s.untrashOwn(ctx, tx, userID, c.ID, away, func(env *mbxEnv, _ *msgRow, before []string) bool {
+			return !env.hasRole(before, "inbox")
+		}); err != nil {
+			return nil, err
+		}
 		return nil, s.applyToMessages(ctx, tx, userID, c.ID, filter(msgs, func(m *msgRow) bool { return m.InInbox }), provider.OpArchive, opParams{})
 
 	case "thread.moveToInbox":
@@ -450,10 +477,18 @@ func (s *Service) applyCommand(ctx context.Context, tx *store.Tx, userID string,
 		if err != nil {
 			return nil, err
 		}
-		target := filter(msgs, func(m *msgRow) bool { return !m.Draft && !m.Outgoing && !m.InInbox })
-		if len(target) == 0 {
-			target = filter(latestByThread(msgs), func(m *msgRow) bool { return !m.InInbox })
+		// Own replies that a delete took along go back to where they were.
+		own, err := s.untrashOwn(ctx, tx, userID, c.ID, msgs, func(_ *mbxEnv, m *msgRow, _ []string) bool { return m.Outgoing })
+		if err != nil {
+			return nil, err
 		}
+		target := pick(filter(msgs, func(m *msgRow) bool { return !own[m.ID] }), c.View, func(thread []*msgRow) []*msgRow {
+			t := filter(thread, func(m *msgRow) bool { return !m.Draft && !m.Outgoing && !m.InInbox })
+			if len(t) == 0 {
+				t = filter(latestByThread(thread), func(m *msgRow) bool { return !m.InInbox })
+			}
+			return t
+		})
 		return nil, s.toInbox(ctx, tx, userID, c.ID, target)
 
 	case "thread.trash":
@@ -485,12 +520,13 @@ func (s *Service) applyCommand(ctx context.Context, tx *store.Tx, userID string,
 		if err != nil {
 			return nil, err
 		}
-		for _, m := range msgs {
-			if !m.InTrash && !m.InSpam && !m.Draft {
-				return nil, badCmd("Only conversations in Trash or Spam can be deleted permanently")
-			}
+		// Only what is in Trash or Spam goes: a reply that arrived since (or
+		// mail filed elsewhere) stays where it is.
+		gone := filter(msgs, func(m *msgRow) bool { return m.InTrash || m.InSpam })
+		if len(gone) == 0 && len(msgs) > 0 {
+			return nil, badCmd("Only conversations in Trash or Spam can be deleted permanently")
 		}
-		return nil, s.applyToMessages(ctx, tx, userID, c.ID, filter(msgs, func(m *msgRow) bool { return m.InTrash || m.InSpam }), provider.OpDelete, opParams{})
+		return nil, s.applyToMessages(ctx, tx, userID, c.ID, gone, provider.OpDelete, opParams{})
 
 	case "thread.move":
 		if c.FolderID == "" {
@@ -519,21 +555,47 @@ func (s *Service) applyCommand(ctx context.Context, tx *store.Tx, userID string,
 			if len(other) == 0 {
 				return nil, badCmd("There's nothing to move in this conversation")
 			}
-			ids := make([]string, len(other))
-			for i, m := range other {
-				ids[i] = m.ID
+			if err := s.queueMoves(tx, userID, c.ID, f.ID, other); err != nil {
+				return nil, err
 			}
-			folderID := f.ID
-			tx.OnCommit(func() {
-				s.bgWG.Add(1)
-				go func() {
-					defer s.bgWG.Done()
-					s.crossMove(s.background(context.Background()), userID, ids, folderID)
-				}()
-			})
-			return map[string]any{"crossMailbox": len(ids)}, nil
+			return map[string]any{"crossMailbox": len(other)}, nil
 		}
-		target := filter(inMailbox, func(m *msgRow) bool { return !m.Draft && !(m.InSent && m.Outgoing) })
+		if f.Role != "trash" {
+			// Own replies that a delete took along go back to where they
+			// were (into Sent means everything goes back).
+			own, err := s.untrashOwn(ctx, tx, userID, c.ID, inMailbox, func(_ *mbxEnv, m *msgRow, _ []string) bool {
+				return m.Outgoing || f.Role == "sent"
+			})
+			if err != nil {
+				return nil, err
+			}
+			inMailbox = filter(inMailbox, func(m *msgRow) bool { return !own[m.ID] })
+		}
+		mbx, err := s.loadMailbox(ctx, tx, userID, f.MailboxID)
+		if err != nil {
+			return nil, err
+		}
+		gmail := provider.Kind(mbx.Provider) == provider.KindGmail
+		view := c.View
+		if f.Role == "trash" || f.Role == "spam" {
+			view = f.Role // everything goes there
+		}
+		target := pick(inMailbox, view, func(thread []*msgRow) []*msgRow {
+			return filter(thread, func(m *msgRow) bool {
+				if m.Draft {
+					return false
+				}
+				own := m.InSent && m.Outgoing
+				if m.InInbox && f.Role != "inbox" && (!own || gmail) {
+					// Mail with labels can be in the Inbox and in the folder
+					// or Sent at once: it still has to leave the Inbox, or
+					// the whole conversation stays there. (A JMAP move would
+					// take an own reply out of Sent.)
+					return true
+				}
+				return !own && !slices.Contains(m.FolderIDs, f.ID)
+			})
+		})
 		if len(target) == 0 {
 			target = filter(inMailbox, notDraft)
 		}
@@ -631,6 +693,9 @@ func (s *Service) applyCommand(ctx context.Context, tx *store.Tx, userID string,
 	case "view.empty":
 		return s.emptyView(ctx, tx, userID, c)
 
+	case "command.restore":
+		return s.restoreCommand(ctx, tx, userID, c)
+
 	case "folder.markAllRead":
 		if c.FolderID == "" {
 			return nil, badCmd("folderId is required")
@@ -643,14 +708,14 @@ func (s *Service) applyCommand(ctx context.Context, tx *store.Tx, userID string,
 		if err != nil {
 			return nil, err
 		}
-		return markedRead(msgs), s.applyToMessages(ctx, tx, userID, c.ID, msgs, provider.OpSetSeen, opParams{Value: true})
+		return markedRead(msgs), s.applyToMessages(ctx, tx, userID, c.ID, msgs, provider.OpSetSeen, opParams{Value: true, NoJournal: true})
 
 	case "view.markAllRead":
 		msgs, err := s.viewUnreadMessages(ctx, tx, userID, c)
 		if err != nil {
 			return nil, err
 		}
-		return markedRead(msgs), s.applyToMessages(ctx, tx, userID, c.ID, msgs, provider.OpSetSeen, opParams{Value: true})
+		return markedRead(msgs), s.applyToMessages(ctx, tx, userID, c.ID, msgs, provider.OpSetSeen, opParams{Value: true, NoJournal: true})
 
 	case "sender.vip", "sender.block", "sender.allowImages", "sender.screen":
 		u, err := senderCommandUpdate(c)

@@ -17,6 +17,7 @@ import (
 	"mime"
 	"mime/quotedprintable"
 	"net/textproto"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -26,7 +27,6 @@ import (
 	"github.com/smallstep/pkcs7"
 
 	htmlcharset "golang.org/x/net/html/charset"
-	"golang.org/x/text/encoding/charmap"
 	"postern/hub/internal/mail/tnef"
 )
 
@@ -38,7 +38,15 @@ type Part struct {
 	Size        int64  // decoded size in bytes
 	Inline      bool   // referenced from the HTML by cid:, or an inline related/unnamed image
 	ContentID   string // without angle brackets
+	Disguised   bool   // a program whose name pretends to be a document
+	// Calendar: the invitation itself, listed as "invite.ics" so that a
+	// forward carries it. Clients show the invite card instead, and it is not
+	// a paperclip.
+	Calendar bool
 }
+
+// InviteName names the invitation listed as a file (Part.Calendar).
+const InviteName = "invite.ics"
 
 // Parsed is the decoded content of a message.
 type Parsed struct {
@@ -53,6 +61,8 @@ type Parsed struct {
 	// Signed: a multipart/signed message. Its detached signature is not in
 	// Attachments: it is shown as the message's signature (msgsig), not as a file.
 	Signed bool
+	// Encrypted: "smime" or "pgp" when the content can't be read here.
+	Encrypted string
 }
 
 // IsSignature reports a detached S/MIME or PGP signature part.
@@ -302,7 +312,7 @@ func DecodeHeader(s string) string {
 			s = decodeWordsLenient(s)
 		}
 	}
-	return strings.ToValidUTF8(s, "�")
+	return fixC1(strings.ToValidUTF8(s, "�"))
 }
 
 // decodeWordsLenient decodes each encoded word separately, keeping the ones
@@ -344,16 +354,6 @@ func decodeWordsLenient(s string) string {
 		}
 	}
 	return b.String()
-}
-
-func toUTF8(b []byte) string {
-	if utf8.Valid(b) {
-		return string(b)
-	}
-	if d, err := charmap.Windows1252.NewDecoder().Bytes(b); err == nil {
-		return string(d)
-	}
-	return strings.ToValidUTF8(string(b), "�")
 }
 
 // parseParams parses a Content-Type / Content-Disposition value leniently.
@@ -626,33 +626,69 @@ func decodeTransfer(enc string, body []byte) []byte {
 	}
 }
 
+// decodeBase64 is forgiving: it skips stray characters and reads chunks that
+// were padded one by one. It stops where the data plainly ends: at a footer a
+// list or a scanner appended after it.
 func decodeBase64(body []byte) []byte {
-	clean := make([]byte, 0, len(body))
-	for _, c := range body {
-		switch {
-		case c >= 'A' && c <= 'Z', c >= 'a' && c <= 'z', c >= '0' && c <= '9', c == '+', c == '/':
-			clean = append(clean, c)
-		case c == '-':
-			clean = append(clean, '+')
-		case c == '_':
-			clean = append(clean, '/')
-		case c == '=':
-			// padding: stop at the first '=' run
+	var out, clean []byte
+	flush := func() {
+		// Drop a trailing partial quantum that cannot be decoded.
+		if len(clean)%4 == 1 {
+			clean = clean[:len(clean)-1]
+		}
+		buf := make([]byte, base64.RawStdEncoding.DecodedLen(len(clean)))
+		n, _ := base64.RawStdEncoding.Decode(buf, clean)
+		out = append(out, buf[:n]...)
+		clean = clean[:0]
+	}
+	padded, blank := false, false
+	for len(body) > 0 {
+		line := body
+		if i := bytes.IndexByte(body, '\n'); i >= 0 {
+			line, body = body[:i], body[i+1:]
+		} else {
+			body = nil
+		}
+		line = bytes.TrimSpace(line)
+		if len(line) == 0 {
+			blank = true
+			continue
+		}
+		if bytes.HasPrefix(line, []byte("____")) || bytes.HasPrefix(line, []byte("----")) {
+			break
+		}
+		if (padded || blank) && !base64Line(line) {
+			break
+		}
+		padded, blank = false, false
+		for _, c := range line {
+			switch {
+			case c >= 'A' && c <= 'Z', c >= 'a' && c <= 'z', c >= '0' && c <= '9', c == '+', c == '/':
+				clean = append(clean, c)
+			case c == '-':
+				clean = append(clean, '+')
+			case c == '_':
+				clean = append(clean, '/')
+			case c == '=':
+				if len(clean) > 0 {
+					flush()
+				}
+				padded = true
+			}
 		}
 	}
-	// Drop a trailing partial quantum that cannot be decoded.
-	if r := len(clean) % 4; r == 1 {
-		clean = clean[:len(clean)-1]
-	}
-	out := make([]byte, base64.RawStdEncoding.DecodedLen(len(clean)))
-	n, err := base64.RawStdEncoding.Decode(out, clean)
-	if err != nil {
-		var ce base64.CorruptInputError
-		if errors.As(err, &ce) {
-			return out[:n]
+	flush()
+	return out
+}
+
+// base64Line reports a line made of nothing but base64.
+func base64Line(line []byte) bool {
+	for _, c := range line {
+		if !(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '+' || c == '/' || c == '=') {
+			return false
 		}
 	}
-	return out[:n]
+	return true
 }
 
 func lenientQP(body []byte) []byte {
@@ -683,15 +719,21 @@ func lenientQP(body []byte) []byte {
 	return out.Bytes()
 }
 
+// DecodeText converts a body in the declared charset to UTF-8 as Parse does.
+func DecodeText(body []byte, cs, mediaType string) string { return decodeText(body, cs, mediaType) }
+
 // decodeText converts a body in the given charset to UTF-8.
 func decodeText(body []byte, cs, mediaType string) string {
 	cs = strings.ToLower(strings.Trim(strings.TrimSpace(cs), `"'`))
+	if latin1Labels[cs] {
+		cs = "windows-1252"
+	}
 	switch cs {
 	case "", "utf-8", "utf8", "us-ascii", "ascii":
 		if utf8.Valid(body) {
 			return string(body)
 		}
-		if mediaType == "text/html" {
+		if mediaType == "text/html" && !mostlyUTF8(body) {
 			if enc, name, _ := htmlcharset.DetermineEncoding(body, "text/html"); enc != nil && name != "utf-8" {
 				if d, err := enc.NewDecoder().Bytes(body); err == nil {
 					return strings.ToValidUTF8(string(d), "�")
@@ -720,14 +762,19 @@ type segment struct {
 type assembler struct {
 	segs     []segment
 	atts     []*node
-	inlineOK map[int]bool // parts inside multipart/related with a Content-ID
 	ics      string
+	cal      *node // the part ics came from
 	reaction *Reaction
 	signed   bool // a detached signature was left out of atts
+
+	related   map[int]bool // parts beside the root of a multipart/related
+	report    bool         // inside a multipart/report
+	machine   []*node      // its machine-readable parts, left out of atts
+	encrypted string       // "pgp" or "smime"
 }
 
 func assemble(root *node) *Parsed {
-	a := &assembler{inlineOK: map[int]bool{}}
+	a := &assembler{related: map[int]bool{}}
 	a.walk(root, false)
 	p := &Parsed{Headers: root.header.mimeHeader(), ICS: a.ics, Attachments: []Part{}, Reaction: a.reaction}
 
@@ -768,9 +815,22 @@ func assemble(root *node) *Parsed {
 	p.Text = textB.String()
 	p.HTML = htmlB.String()
 	p.Signed = a.signed
+	p.Encrypted = a.encrypted
+	if p.Encrypted == "" {
+		p.Encrypted = encryptedKind(root, p)
+	}
+	if p.Text == "" && p.HTML == "" {
+		// A bounce without a text part: its report is the message.
+		for _, n := range a.machine {
+			if t := strings.TrimSpace(decodeText(n.body, n.params["charset"], "text/plain")); t != "" {
+				p.Text = strings.ReplaceAll(t, "\r\n", "\n")
+				break
+			}
+		}
+	}
 
 	var tnefBodies []*tnef.Data
-	lowerHTML := strings.ToLower(p.HTML)
+	refs := cidRefs(p.HTML)
 	count := 0
 	for _, n := range a.atts {
 		count++
@@ -794,20 +854,24 @@ func assemble(root *node) *Parsed {
 			ContentID:   contentID(n.header.get("Content-ID")),
 		}
 		part.Filename = filename(n, count)
+		part.Disguised = Disguised(rawFilename(n))
 		// Inline parts are shown inside the HTML body and left out of the
-		// attachment list. Without an HTML body nothing would show them: an
-		// image that is the whole message (a bare scan or photo, no text) is
-		// an attachment.
+		// attachment list. Only what the body really refers to counts: a
+		// picture nothing shows is a file, however the sender packed it.
+		// An unnamed inline picture beside an HTML body (not one packed
+		// with it as multipart/related) is taken to be part of the text.
 		switch {
-		case part.ContentID != "" && strings.Contains(lowerHTML, "cid:"+strings.ToLower(part.ContentID)):
+		case part.ContentID != "" && refs[strings.ToLower(part.ContentID)]:
 			part.Inline = true
-		case p.HTML == "":
-		case a.inlineOK[n.index] && strings.HasPrefix(n.mediaType, "image/"):
-			part.Inline = true
-		case n.disp == "inline" && strings.HasPrefix(n.mediaType, "image/") && rawFilename(n) == "":
+		case p.HTML != "" && !a.related[n.index] && n.disp == "inline" && strings.HasPrefix(n.mediaType, "image/") && rawFilename(n) == "":
 			part.Inline = true
 		}
 		p.Attachments = append(p.Attachments, part)
+	}
+	if n := a.cal; n != nil && p.ICS != "" && !slices.ContainsFunc(p.Attachments, func(x Part) bool {
+		return x.ContentType == "text/calendar" || x.ContentType == "application/ics" || strings.HasSuffix(strings.ToLower(x.Filename), ".ics")
+	}) {
+		p.Attachments = append(p.Attachments, Part{Index: n.index, Filename: InviteName, ContentType: "text/calendar", Size: int64(len(n.body)), Calendar: true})
 	}
 	if p.Text == "" && p.HTML == "" {
 		// Outlook sent the only body inside winmail.dat.
@@ -832,7 +896,7 @@ func assemble(root *node) *Parsed {
 // tnefFile is the Part of file k in the winmail.dat part with index parent.
 func tnefFile(parent, k int, f tnef.Attachment, ordinal int) Part {
 	ct := f.MimeType
-	name := cleanFilename(f.Name)
+	name := CleanFilename(f.Name)
 	if ct == "" || !strings.Contains(ct, "/") {
 		ct = ""
 		if i := strings.LastIndexByte(name, '.'); i >= 0 {
@@ -843,9 +907,9 @@ func tnefFile(parent, k int, f tnef.Attachment, ordinal int) Part {
 		}
 	}
 	if name == "" {
-		name = fmt.Sprintf("attachment-%d%s", ordinal, extFor(ct))
+		name = fallbackName(ordinal, ct)
 	}
-	return Part{Index: TNEFBase + parent*tnefPerPart + k, Filename: name, ContentType: strings.ToLower(ct), Size: int64(len(f.Data))}
+	return Part{Index: TNEFBase + parent*tnefPerPart + k, Filename: name, ContentType: strings.ToLower(ct), Size: int64(len(f.Data)), Disguised: Disguised(f.Name)}
 }
 
 func contentID(v string) string {
@@ -872,41 +936,11 @@ func filename(n *node, ordinal int) string {
 		}
 		name = subj + ".eml"
 	}
-	name = cleanFilename(name)
+	name = CleanFilename(name)
 	if name == "" {
-		name = fmt.Sprintf("attachment-%d%s", ordinal, extFor(n.mediaType))
+		name = fallbackName(ordinal, n.mediaType)
 	}
 	return name
-}
-
-func cleanFilename(s string) string {
-	s = strings.ToValidUTF8(s, "")
-	if i := strings.LastIndexAny(s, `/\`); i >= 0 {
-		s = s[i+1:]
-	}
-	s = strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f {
-			return -1
-		}
-		return r
-	}, s)
-	s = strings.TrimSpace(s)
-	if s == "." || s == ".." {
-		return ""
-	}
-	if len(s) > 255 {
-		// keep the extension
-		ext := ""
-		if i := strings.LastIndexByte(s, '.'); i >= 0 && len(s)-i <= 16 {
-			ext = s[i:]
-		}
-		cut := 255 - len(ext)
-		for cut > 0 && !utf8.RuneStart(s[cut]) {
-			cut--
-		}
-		s = s[:cut] + ext
-	}
-	return s
 }
 
 var extensions = map[string]string{
@@ -945,12 +979,16 @@ func (a *assembler) leafText(n *node) segment {
 	if n.mediaType == "text/html" {
 		return segment{html: s, hasHTML: true}
 	}
-	return segment{text: strings.ReplaceAll(s, "\r\n", "\n"), hasText: true}
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	if n.mediaType == "text/plain" && strings.EqualFold(n.params["format"], "flowed") {
+		s = unflow(s, strings.EqualFold(n.params["delsp"], "yes"))
+	}
+	return segment{text: s, hasText: true}
 }
 
 func (a *assembler) noteCalendar(n *node) {
 	if a.ics == "" {
-		a.ics = decodeText(n.body, n.params["charset"], n.mediaType)
+		a.ics, a.cal = decodeText(n.body, n.params["charset"], n.mediaType), n
 	}
 }
 
@@ -970,13 +1008,28 @@ func (a *assembler) walk(n *node, inRelated bool) {
 			if n.disp == "attachment" || rawFilename(n) != "" {
 				a.atts = append(a.atts, n)
 			}
+		case a.report && isReportPart(n):
+			// Machine-readable parts of a bounce or receipt: the text above
+			// them says the same to people.
+			a.machine = append(a.machine, n)
+		case n.mediaType == "application/pgp-encrypted":
+			// PGP/MIME's version line, not a file.
 		default:
-			if inRelated && contentID(n.header.get("Content-ID")) != "" {
-				a.inlineOK[n.index] = true
-			}
 			a.atts = append(a.atts, n)
+			if inRelated {
+				a.related[n.index] = true
+			}
 		}
 		return
+	}
+	switch n.mediaType {
+	case "multipart/report":
+		a.report = true
+	case "multipart/encrypted":
+		a.encrypted = "pgp"
+	}
+	if t := n.mediaType; t == "application/pkcs7-mime" || t == "application/x-pkcs7-mime" {
+		a.signed = true // opaque signed: the message is inside
 	}
 	switch n.mediaType {
 	case "multipart/alternative":
@@ -1014,14 +1067,20 @@ func (a *assembler) walkAlternative(n *node) {
 	type alt struct {
 		segs []segment
 		atts []*node
-		inl  map[int]bool
 		ics  string
 	}
 	var alts []alt
 	for _, c := range n.children {
-		sub := &assembler{inlineOK: map[int]bool{}}
+		sub := &assembler{report: a.report, related: a.related}
 		sub.walk(c, false)
-		alts = append(alts, alt{sub.segs, sub.atts, sub.inlineOK, sub.ics})
+		alts = append(alts, alt{sub.segs, sub.atts, sub.ics})
+		if a.cal == nil {
+			a.cal = sub.cal
+		}
+		a.machine = append(a.machine, sub.machine...)
+		if a.encrypted == "" {
+			a.encrypted = sub.encrypted
+		}
 		a.signed = a.signed || sub.signed
 		if a.reaction == nil && sub.reaction != nil {
 			a.reaction = sub.reaction
@@ -1093,8 +1152,5 @@ func (a *assembler) walkAlternative(n *node) {
 			continue
 		}
 		a.atts = append(a.atts, al.atts...)
-		for k, v := range al.inl {
-			a.inlineOK[k] = v
-		}
 	}
 }

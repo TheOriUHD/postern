@@ -41,13 +41,25 @@ public struct ImportUploader: Sendable {
     public enum ImportError: Error, LocalizedError, Equatable {
         case unsupported(String)
         case tooLarge(String)
+        case emptyFolder(String)
+        case outlookData(String)
+        /// The Hub no longer has the job: it restarted.
+        case interrupted
 
         public var errorDescription: String? {
             switch self {
             case .unsupported(let name): String(localized: "\(name) isn’t an .mbox or .eml file.")
+            case .emptyFolder(let name): String(localized: "There’s no mail in \(name). Choose .mbox or .eml files, or the folder Apple Mail exported.")
+            case .outlookData: ImportUploader.outlookHint
+            case .interrupted: String(localized: "The import stopped because your Hub restarted. Messages imported so far stay in the folder: check it before you import again.")
             case .tooLarge(let name): String(localized: "\(name) is larger than 50 MB.")
             }
         }
+    }
+
+    /// What someone coming from Outlook for Windows needs to know (the same words in every app).
+    public static var outlookHint: String {
+        String(localized: "Outlook for Windows saves mail as a .pst file, which Postern can't read. Import it into Thunderbird first, then save the folders as .mbox.")
     }
 
     let api: APIClient
@@ -63,8 +75,10 @@ public struct ImportUploader: Sendable {
     public func run(files: [URL], folderId: ID, progress: @Sendable (Progress) -> Void) async throws -> Result {
         var groups: [(ImportFormat, [URL])] = []
         var emls: [URL] = []
+        let files = try ImportSources.expand(files)
         for f in files {
-            guard let format = ImportFormat(fileExtension: f.pathExtension) else { throw ImportError.unsupported(f.lastPathComponent) }
+            if f.pathExtension.lowercased() == "pst" { throw ImportError.outlookData(f.lastPathComponent) }
+            guard let format = ImportSources.format(of: f) else { throw ImportError.unsupported(f.lastPathComponent) }
             if format == .eml {
                 if Self.size(of: f) > Self.maxEMLSize { throw ImportError.tooLarge(f.lastPathComponent) }
                 emls.append(f)
@@ -102,16 +116,24 @@ public struct ImportUploader: Sendable {
             p.phase = .importing
             progress(p)
             var latest: [ID: ImportJob] = [:]
+            // The Hub works on alone: a moment without an answer is no reason to say the import
+            // failed (the person would start it again and get every message twice).
+            var misses = 0
             while true {
-                for id in jobs where latest[id]?.isFinished != true {
-                    latest[id] = try await api.importJob(id)
+                do {
+                    for id in jobs where latest[id]?.isFinished != true {
+                        latest[id] = try await api.importJob(id)
+                    }
+                    misses = 0
+                } catch let error as APIError where error.isPassing && misses < 60 {
+                    misses += 1
                 }
                 let all = jobs.compactMap { latest[$0] }
                 p.imported = all.reduce(0) { $0 + $1.imported }
                 p.failed = all.reduce(0) { $0 + $1.failed }
                 let totals = all.compactMap(\.total)
                 p.total = totals.isEmpty ? nil : totals.reduce(0, +)
-                if all.allSatisfy(\.isFinished) {
+                if all.count == jobs.count, all.allSatisfy(\.isFinished) {
                     p.phase = .done
                     progress(p)
                     return Result(imported: p.imported, failed: p.failed, error: all.first { $0.state == .failed }?.error)
@@ -126,6 +148,7 @@ public struct ImportUploader: Sendable {
                 // The task is cancelled; tell the Hub from a fresh one.
                 Task.detached { for id in started { try? await api.cancelImport(id) } }
             }
+            if !jobs.isEmpty, (error as? APIError)?.status == 404 { throw ImportError.interrupted }
             throw error
         }
     }

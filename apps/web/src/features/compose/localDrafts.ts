@@ -29,6 +29,8 @@ export interface DraftFields {
 
 export interface LocalDraftCopy {
   v: 1;
+  /** The text a send handed over, its outcome not yet known (see ComposeSession). */
+  handed?: string;
   /** The draft's id: the one it has on the server, or the one reserved for its first save. */
   id: ID;
   /** Whose text this is. A copy is only ever offered back to the same person. */

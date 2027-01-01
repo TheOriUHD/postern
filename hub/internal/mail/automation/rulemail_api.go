@@ -300,7 +300,7 @@ func (s *Service) handleQueueEML(w http.ResponseWriter, r *http.Request) error {
 	}
 	raw, _, err := s.buildOutgoing(r.Context(), row)
 	if err != nil {
-		return httpx.Conflict("The message can't be built: "+err.Error(), nil)
+		return httpx.Conflict("The message can't be built. Check the addresses and text of the rule.", nil).WithDetail(err)
 	}
 	writeEML(w, row.Subject, raw)
 	return nil

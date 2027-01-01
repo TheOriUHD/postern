@@ -174,7 +174,7 @@ func dataCloseError(err error) error {
 	if errors.As(err, &se) {
 		return mapSMTPError(err)
 	}
-	return &provider.PermanentError{Err: provider.MaybeSent(fmt.Errorf("%w (%v)", errMaybeDelivered, err))}
+	return &provider.PermanentError{Err: provider.MaybeSent(fmt.Errorf("%w (%w)", errMaybeDelivered, err))}
 }
 
 func needs8Bit(b []byte) bool {
@@ -218,9 +218,14 @@ func (a *Adapter) Send(ctx context.Context, msg provider.OutgoingMessage) (provi
 			mo.Body = smtp.Body8BitMIME
 		}
 	}
-	utf8Addr := !asciiOnly(msg.From.Email)
-	for _, r := range msg.Recipients {
-		utf8Addr = utf8Addr || !asciiOnly(r)
+	// Umlaut domains go out in their ASCII form, which needs nothing from the
+	// server; only an umlaut before the @ needs SMTPUTF8.
+	from := provider.ASCIIAddress(msg.From.Email)
+	utf8Addr := !asciiOnly(from)
+	rcpts := make([]string, len(msg.Recipients))
+	for i, r := range msg.Recipients {
+		rcpts[i] = provider.ASCIIAddress(r)
+		utf8Addr = utf8Addr || !asciiOnly(rcpts[i])
 	}
 	if utf8Addr {
 		if ok, _ := cl.Extension("SMTPUTF8"); !ok {
@@ -228,13 +233,17 @@ func (a *Adapter) Send(ctx context.Context, msg provider.OutgoingMessage) (provi
 		}
 		mo.UTF8 = true
 	}
-	if err := cl.Mail(msg.From.Email, mo); err != nil {
+	if err := cl.Mail(from, mo); err != nil {
 		return provider.SendResult{}, provider.NotSent(mapSMTPError(err))
 	}
-	for _, r := range msg.Recipients {
+	for i, r := range rcpts {
 		if err := cl.Rcpt(r, nil); err != nil {
 			_ = cl.Reset()
-			return provider.SendResult{}, provider.NotSent(mapSMTPError(fmt.Errorf("smtp: recipient rejected: %w", err)))
+			var se *smtp.SMTPError
+			if errors.As(err, &se) {
+				err = &provider.RecipientError{Address: msg.Recipients[i], Err: err}
+			}
+			return provider.SendResult{}, provider.NotSent(mapSMTPError(fmt.Errorf("smtp: %w", err)))
 		}
 	}
 	w, err := cl.Data()
@@ -256,9 +265,11 @@ func (a *Adapter) Send(ctx context.Context, msg provider.OutgoingMessage) (provi
 		return res, nil
 	}
 	// The message is out: a failed APPEND must not make the engine resend.
-	ref, err := a.appendMessage(ctx, msg.SentFolderRemoteID, msg.Raw, []goimap.Flag{goimap.FlagSeen}, time.Time{})
+	// The sender's own copy says who got it as Bcc; what was sent never does.
+	ref, err := a.appendMessage(ctx, msg.SentFolderRemoteID, provider.WithBcc(msg.Raw, msg.Recipients), []goimap.Flag{goimap.FlagSeen}, time.Time{})
 	if err != nil {
 		a.log.Warn("imap: sent message could not be saved to the Sent folder", "folder", msg.SentFolderRemoteID, "err", err)
+		res.CopyErr = err
 		return res, nil
 	}
 	res.Ref = ref

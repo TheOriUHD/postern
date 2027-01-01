@@ -209,6 +209,17 @@ export function toggleSelection(selection: ReadonlySet<ID>, id: ID): Set<ID> {
 }
 
 /**
+ * The marks that still have a row. Marked rows that left the list (a quick filter, mail moved on another
+ * device) lose their mark, so no action reaches mail that isn't listed; null when nothing was dropped.
+ */
+export function keptSelection(selection: ReadonlySet<ID>, listed: readonly ID[]): Set<ID> | null {
+  if (!selection.size) return null;
+  const have = new Set(listed);
+  const kept = new Set([...selection].filter((id) => have.has(id)));
+  return kept.size === selection.size ? null : kept;
+}
+
+/**
  * The conversation to open when the open one leaves the list (archived, trashed, snoozed…).
  * "next" prefers the one below, "previous" the one above, "list" goes back to the list (null).
  */

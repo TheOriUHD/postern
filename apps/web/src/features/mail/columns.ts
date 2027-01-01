@@ -29,15 +29,15 @@ const MAX_WIDTH = 520;
 
 /** While nothing was resized here, the other columns give way until the subject has this much. */
 const SUBJECT_COMFORT = 190;
-/** Narrower than this, a column leaves the view (not the setting): the subject needs the room more. */
-export const LEAVES_BELOW: Partial<Record<ListColumn, number>> = { mailbox: 760, size: 700, tags: 640 };
-/** Narrower than this: rows. */
-export const TABLE_MIN_WIDTH = 420;
+/**
+ * Narrower than this, a column leaves the view (not the setting): the subject needs the room more.
+ * The flag and the paperclip then stand behind the subject. The list stays a table at every width;
+ * only phones have rows.
+ */
+export const LEAVES_BELOW: Partial<Record<ListColumn, number>> = { mailbox: 760, size: 700, tags: 640, attachment: 480, flag: 440 };
 /** The unread dot before the first column, and the column menu's button after the last. */
 export const GUTTER_WIDTH = 24;
 export const TRAIL_WIDTH = 24;
-
-export const tableFits = (width: number) => width >= TABLE_MIN_WIDTH;
 
 /** A phone, upright or turned: rows, however many pixels wide it says it is. */
 export const isPhone = () => typeof matchMedia === "function" && matchMedia("(pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 500px)").matches;
@@ -54,6 +54,11 @@ export function normalizeColumns(stored: readonly ListColumn[] | undefined): Lis
 
 export function shownColumns(columns: readonly ListColumn[], width: number): ListColumn[] {
   return columns.filter((c) => width >= (LEAVES_BELOW[c] ?? 0));
+}
+
+/** Flag and paperclip that are switched on but have no room of their own: they follow the subject. */
+export function behindSubject(columns: readonly ListColumn[], width: number): ListColumn[] {
+  return columns.filter((c) => ICON_COLUMNS.has(c) && width < (LEAVES_BELOW[c] ?? 0));
 }
 
 /** Switch a column on or off. A column switched on goes back near its usual place; the subject stays. */
@@ -100,7 +105,7 @@ export function fitWidths(columns: readonly ListColumn[], saved: Partial<Record<
   const fixed = columns.filter((c) => c !== "subject");
   const used = fixed.reduce((n, c) => n + out[c]!, 0);
   // Widths set by hand are kept down to the subject's minimum, so a drag doesn't spring back.
-  const subject = Object.keys(saved).length ? MIN_WIDTHS.subject : SUBJECT_COMFORT;
+  const subject = Object.keys(saved).length ? MIN_WIDTHS.subject : Math.max(MIN_WIDTHS.subject, Math.min(SUBJECT_COMFORT, Math.round(width * 0.42)));
   const over = used + subject - (width - GUTTER_WIDTH - TRAIL_WIDTH);
   if (width > 0 && over > 0) {
     const give = fixed.reduce((n, c) => n + out[c]! - MIN_WIDTHS[c], 0);
@@ -144,4 +149,37 @@ export function saveWidths(widths: Partial<Record<ListColumn, number>>): void {
   } catch {
     /* private mode: the widths last for this page */
   }
+}
+
+/**
+ * Dragging a column: the place the held one would take, from where its middle is. `widths` are the
+ * measured widths in the order on screen; `center` and `start` are in the same coordinates.
+ */
+export function dropIndex(widths: readonly number[], from: number, center: number, start: number): number {
+  let left = start;
+  let index = 0;
+  for (let i = 0; i < widths.length; i++) {
+    if (i === from) continue;
+    if (left + widths[i]! / 2 < center) index++;
+    left += widths[i]!;
+  }
+  return index;
+}
+
+/** How far each column moves so the others make room: by its place in the order on screen. */
+export function dragOffsets(widths: readonly number[], from: number, to: number): number[] {
+  const order = widths.map((_, i) => i).filter((i) => i !== from);
+  order.splice(to, 0, from);
+  const at = (list: readonly number[]) => {
+    const out: number[] = [];
+    let left = 0;
+    for (const i of list) {
+      out[i] = left;
+      left += widths[i]!;
+    }
+    return out;
+  };
+  const before = at(widths.map((_, i) => i));
+  const after = at(order);
+  return widths.map((_, i) => after[i]! - before[i]!);
 }

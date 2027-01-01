@@ -531,8 +531,8 @@ internal sealed class AddMailboxDialog
         if (SettingsText.IsHubUnreachable(e)) return (Loc.Get("AddMailbox_HubUnreachableTitle"), Loc.Get("AddMailbox_NeedsHubBody"), false);
         if (e is PosternApiException a)
         {
-            if (a.Code == "auth_failed") return (Loc.Get("AddMailbox_AuthFailedTitle"), SettingsText.Readable(a.Message) ?? Loc.Get("AddMailbox_AuthFailedBody"), false);
-            if (a.Code == "provider_error") return (Loc.Get("AddMailbox_ProviderErrorTitle"), SettingsText.Readable(a.Message) ?? Loc.Get("AddMailbox_ProviderErrorBody"), false);
+            if (a.Code == "auth_failed") return (Loc.Get("AddMailbox_AuthFailedTitle"), SettingsText.Shown(a) ?? Loc.Get("AddMailbox_AuthFailedBody"), false);
+            if (a.Code == "provider_error") return (Loc.Get("AddMailbox_ProviderErrorTitle"), SettingsText.Shown(a) ?? Loc.Get("AddMailbox_ProviderErrorBody"), false);
             if (a.Code == "not_configured")
                 return (Loc.Get("AddMailbox_NotConfiguredTitle"),
                     IsAdmin ? Loc.Get("AddMailbox_NotConfiguredAdmin") : Loc.Get("AddMailbox_NotConfiguredUser"), IsAdmin);

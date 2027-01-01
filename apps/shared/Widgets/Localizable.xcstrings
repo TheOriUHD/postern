@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Unknown sender" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unbekannter Absender"
+          }
+        }
+      }
+    },
     "%lld unread" : {
       "localizations" : {
         "de" : {

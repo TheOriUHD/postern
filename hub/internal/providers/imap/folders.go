@@ -4,11 +4,13 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"slices"
 	"sort"
 	"strings"
 
 	goimap "github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
+	"golang.org/x/text/unicode/norm"
 
 	"postern/hub/internal/provider"
 )
@@ -37,30 +39,77 @@ var specialUseRoles = map[goimap.MailboxAttr]provider.FolderRole{
 // full display path) for servers without SPECIAL-USE, in several languages.
 var nameRoles = map[string]provider.FolderRole{}
 
+// nameRank is each name's place in the lists below: of two folders that look
+// equally right, the one with the more usual name is taken.
+var nameRank = map[string]int{}
+
 func init() {
 	add := func(role provider.FolderRole, names ...string) {
 		for _, n := range names {
 			nameRoles[strings.ToLower(n)] = role
+			nameRank[strings.ToLower(n)] = len(nameRank)
 		}
 	}
 	add(provider.RoleSent, "sent", "sent items", "sent messages", "sent mail", "sent-mail", "outbox sent", "gesendet",
 		"gesendete objekte", "gesendete elemente", "gesendete nachrichten", "envoyés", "envoyes", "éléments envoyés",
 		"messages envoyés", "enviados", "elementos enviados", "itens enviados", "inviati", "posta inviata",
 		"verzonden", "verzonden items", "skickat", "skickade objekt", "sendt", "sendte elementer", "sendte",
-		"lähetetyt", "wysłane", "odeslané", "отправленные", "送信済み", "送信済みメール", "已发送", "已傳送", "보낸편지함")
+		"lähetetyt", "wysłane", "odeslané", "отправленные", "送信済み", "送信済みメール", "已发送", "已傳送", "보낸편지함",
+		"gesendete e-mails", "gesendete mails", "sent-items", "elementi inviati", "verzonden berichten", "mensajes enviados")
 	add(provider.RoleDrafts, "drafts", "draft", "entwürfe", "entwurf", "brouillons", "borradores", "rascunhos", "bozze",
-		"concepten", "utkast", "kladder", "luonnokset", "kopie robocze", "koncepty", "черновики", "下書き", "草稿", "임시보관함")
+		"concepten", "utkast", "kladder", "luonnokset", "kopie robocze", "koncepty", "черновики", "下書き", "草稿", "임시보관함",
+		"entwuerfe")
 	add(provider.RoleTrash, "trash", "deleted", "deleted items", "deleted messages", "bin", "papierkorb",
 		"gelöschte objekte", "gelöschte elemente", "corbeille", "éléments supprimés", "papelera", "elementos eliminados",
 		"lixeira", "itens excluídos", "cestino", "posta eliminata", "prullenbak", "verwijderde items", "papperskorgen",
 		"borttagna objekt", "papirkurv", "slettede elementer", "roskakori", "poistetut", "kosz", "koš", "корзина",
-		"удаленные", "ゴミ箱", "已删除", "垃圾箱", "휴지통")
+		"удаленные", "ゴミ箱", "已删除", "垃圾箱", "휴지통",
+		"gelöscht", "gelöschte nachrichten", "deleted-items", "elements supprimes", "messages supprimés", "elementi eliminati", "verwijderde berichten", "mensajes eliminados")
 	add(provider.RoleSpam, "spam", "junk", "junk e-mail", "junk email", "junk mail", "bulk mail", "bulk", "spamverdacht",
 		"unerwünscht", "courrier indésirable", "indésirables", "pourriel", "correo no deseado", "lixo eletrônico",
 		"posta indesiderata", "ongewenste e-mail", "ongewenst", "skräppost", "uønsket e-post", "søppelpost",
-		"roskaposti", "nevyžádaná pošta", "спам", "迷惑メール", "垃圾邮件", "스팸메일함")
+		"roskaposti", "nevyžádaná pošta", "спам", "迷惑メール", "垃圾邮件", "스팸메일함",
+		"junk-e-mail", "junk-email", "junk-mail", "spam-verdacht", "courrier indesirable", "correo basura", "ongewenste email", "unerwünschte werbung")
 	add(provider.RoleArchive, "archive", "archives", "archiv", "archivo", "archivio", "archief", "arkiv", "arkisto",
 		"archiwum", "archivovat", "архив", "アーカイブ", "存档", "归档", "보관함")
+}
+
+// roleByName matches a folder's name, or its whole path, against the usual
+// names. Names a Mac created arrive decomposed (e + a combining accent).
+func roleByName(name, path string) (provider.FolderRole, int, bool) {
+	for _, c := range []string{name, path} {
+		c = strings.ToLower(norm.NFC.String(c))
+		if r, ok := nameRoles[c]; ok {
+			return r, nameRank[c], true
+		}
+	}
+	return "", 0, false
+}
+
+// unsureNames are the folders that share a role by name with another one: which
+// of them holds mail decides (classify).
+func unsureNames(datas []*goimap.ListData, delim rune) []string {
+	by := map[provider.FolderRole][]string{}
+	for _, d := range datas {
+		leaf := d.Mailbox
+		sep := d.Delim
+		if sep == 0 {
+			sep = delim
+		}
+		if i := strings.LastIndex(leaf, string(sep)); sep != 0 && i >= 0 {
+			leaf = leaf[i+len(string(sep)):]
+		}
+		if r, _, ok := roleByName(leaf, d.Mailbox); ok && !hasSpecialUse(d.Attrs) {
+			by[r] = append(by[r], d.Mailbox)
+		}
+	}
+	var out []string
+	for _, names := range by {
+		if len(names) > 1 {
+			out = append(out, names...)
+		}
+	}
+	return out
 }
 
 // gmailPrefixes are Gmail's system folder containers.
@@ -119,7 +168,20 @@ func (a *Adapter) listFolders(ctx context.Context) ([]*folderInfo, error) {
 		}
 		var err error
 		datas, err = c.List("", "*", opts).Collect()
-		return err
+		if err != nil || (opts != nil && opts.ReturnStatus != nil) {
+			return err
+		}
+		// No counts with the list: ask for those that decide between two
+		// folders for the same thing.
+		unsure := unsureNames(datas, a.delim)
+		for _, d := range datas {
+			if slices.Contains(unsure, d.Mailbox) {
+				if st, e := c.Status(d.Mailbox, a.statusOptions()).Wait(); e == nil {
+					d.Status = st
+				}
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, err
@@ -215,22 +277,36 @@ func (a *Adapter) classify(datas []*goimap.ListData) []*folderInfo {
 		infos[n] = fi
 		out = append(out, fi)
 	}
-	// Pass 2: name heuristics for roles still missing (top-level first).
-	sort.SliceStable(out, func(i, j int) bool {
-		return strings.Count(out[i].Path, "/") < strings.Count(out[j].Path, "/")
-	})
+	// Pass 2: the usual names, for roles no special-use attribute gave. Of
+	// several candidates: near the top first, then one that holds mail, then
+	// the more usual name. So the app uses the folder the person already has
+	// and never makes a second one.
+	type candidate struct {
+		fi   *folderInfo
+		rank int
+	}
+	found := map[provider.FolderRole][]candidate{}
 	for _, fi := range out {
 		if fi.Role != provider.RoleCustom || !fi.Selectable || hasSpecialUse(fi.attrs) {
 			continue
 		}
-		cand := []string{strings.ToLower(fi.Name), strings.ToLower(fi.Path)}
-		for _, c := range cand {
-			if r, ok := nameRoles[c]; ok && !taken[r] {
-				fi.Role = r
-				taken[r] = true
-				break
-			}
+		if r, rank, ok := roleByName(fi.Name, fi.Path); ok && !taken[r] {
+			found[r] = append(found[r], candidate{fi, rank})
 		}
+	}
+	for r, cs := range found {
+		sort.SliceStable(cs, func(i, j int) bool {
+			a, b := cs[i], cs[j]
+			if d, e := strings.Count(a.fi.Path, "/"), strings.Count(b.fi.Path, "/"); d != e {
+				return d < e
+			}
+			if m, n := a.fi.Total > 0, b.fi.Total > 0; m != n {
+				return m
+			}
+			return a.rank < b.rank
+		})
+		cs[0].fi.Role = r
+		taken[r] = true
 	}
 	// Sync policy.
 	var result []*folderInfo

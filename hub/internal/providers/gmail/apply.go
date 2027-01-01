@@ -86,6 +86,12 @@ func (a *Adapter) Apply(ctx context.Context, op provider.Operation) (provider.Op
 		case labelInbox:
 			remove = []string{labelTrash, labelSpam}
 		}
+		if op.SourceFolderRemoteID == "" && t != labelTrash && t != labelSpam && t != labelInbox {
+			// A move into a user label: out of the Inbox, and out of Trash
+			// and Spam (Gmail empties those after 30 days). Other user
+			// labels stay.
+			remove = []string{labelInbox, labelTrash, labelSpam}
+		}
 		if s := op.SourceFolderRemoteID; s != "" && s != t && !hasLabel(remove, s) {
 			remove = append(remove, s)
 		}
@@ -181,7 +187,7 @@ func (a *Adapter) Send(ctx context.Context, msg provider.OutgoingMessage) (provi
 			return provider.SendResult{}, err
 		}
 		if err := a.do(ctx, http.MethodPost, a.apiURL("/messages/send", nil), "/messages/send", bytes.NewReader(b), "application/json; charset=UTF-8", &out, sendTimeout); err != nil {
-			return provider.SendResult{}, err
+			return provider.SendResult{}, sendError(err)
 		}
 	} else {
 		var buf bytes.Buffer
@@ -206,13 +212,22 @@ func (a *Adapter) Send(ctx context.Context, msg provider.OutgoingMessage) (provi
 		}
 		u := a.baseURL + uploadSendPath + "?uploadType=multipart"
 		if err := a.do(ctx, http.MethodPost, u, uploadSendPath, &buf, "multipart/related; boundary="+w.Boundary(), &out, sendTimeout); err != nil {
-			return provider.SendResult{}, err
+			return provider.SendResult{}, sendError(err)
 		}
 	}
 	if out.ID == "" {
 		return provider.SendResult{}, nil
 	}
 	return provider.SendResult{Ref: &provider.MessageRef{RemoteID: out.ID}}, nil
+}
+
+// sendError marks a failed submission Gmail may have accepted all the same
+// (no answer, a server error) as such: it must not simply be repeated.
+func sendError(err error) error {
+	if provider.SendInDoubt(err) {
+		return provider.MaybeSent(err)
+	}
+	return err
 }
 
 // findThreadID returns the Gmail thread of the message being replied to, or
@@ -256,12 +271,12 @@ func (a *Adapter) withBcc(raw []byte, hdr textproto.MIMEHeader, recipients []str
 	have := make(map[string]bool)
 	for _, k := range []string{"To", "Cc", "Bcc"} {
 		for _, ad := range a.parseAddressList(strings.Join(hdr.Values(k), ", ")) {
-			have[strings.ToLower(ad.Email)] = true
+			have[strings.ToLower(provider.ASCIIAddress(ad.Email))] = true
 		}
 	}
 	var bcc []string
 	for _, r := range recipients {
-		r = strings.Trim(strings.TrimSpace(r), "<>")
+		r = provider.ASCIIAddress(strings.Trim(strings.TrimSpace(r), "<>"))
 		if r == "" || have[strings.ToLower(r)] {
 			continue
 		}

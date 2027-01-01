@@ -1,6 +1,7 @@
 package mail
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,8 +13,10 @@ import (
 	"time"
 
 	"postern/hub/internal/core"
+	"postern/hub/internal/mail/compose"
 	"postern/hub/internal/mail/fakeprovider"
 	"postern/hub/internal/mail/mailapi"
+	"postern/hub/internal/mail/mailmime"
 	"postern/hub/internal/provider"
 )
 
@@ -410,6 +413,107 @@ func TestClientModePrefill(t *testing.T) {
 	}
 	if rep.InReplyToHeader != "files@x" || jsonOf(rep.ReferencesHeader) != `["root@x","files@x"]` || rep.InReplyToMessageID != m.ID {
 		t.Fatalf("reply headers: %+v", rep)
+	}
+}
+
+func TestClientModeForwardRemoteImage(t *testing.T) {
+	const (
+		messageID = "rich1@shop.example"
+		bannerURL = "https://cdn.shop.example/banner.png"
+	)
+	for _, tc := range []struct{ setting, readStatus string }{
+		{"allow", "loaded"},
+		{"block", "blocked"},
+	} {
+		t.Run(tc.setting, func(t *testing.T) {
+			acct := imapAccount("me@example.com")
+			hub := newTestEnv(t, acct)
+			mbx := hub.addMailbox(userA, acct)
+			idents, err := hub.s.Identities(hub.ctx, userA)
+			if err != nil || len(idents) != 1 {
+				t.Fatalf("Hub identities: %v, %v", idents, err)
+			}
+			c := newClientEnv(t, acct)
+			c.mirrorMailbox(mbx.api())
+			c.apply("identity", "upsert", idents[0].ID, idents[0])
+			c.settings.set(userA, "remoteImages", tc.setting)
+			acct.Deliver("INBOX", msg(messageID, "Big sale", addr("Newsletter", "news@shop.example"), c.clock.now(), func(m *provider.Message) {
+				m.Raw = bytes.Replace(richRaw(), []byte(`width="600"`), []byte(`width="600" alt="Banner"`), 1)
+				m.HasAttachments = true
+			}))
+			c.sync(mbx.ID)
+			m := c.msgByHeader(userA, messageID)
+			if m == nil {
+				t.Fatal("original message missing after sync")
+			}
+			var read MessageBody
+			if status := c.getJSON("/api/v1/messages/"+m.ID+"/body", userA, &read); status != 200 || read.RemoteContent != tc.readStatus {
+				t.Fatalf("reader body: %d, remote content = %q, want %q", status, read.RemoteContent, tc.readStatus)
+			}
+
+			// A reply quotes the pictures too, as inert as a forward does.
+			var reply mailapi.DraftInput
+			r, b := c.do("POST", "/api/v1/compose/prefill", userA, map[string]string{"mode": "reply", "messageId": m.ID})
+			if r.StatusCode != 200 || json.Unmarshal(b, &reply) != nil || !strings.Contains(reply.HTML, `data-postern-image="`+bannerURL+`"`) ||
+				strings.Contains(reply.HTML, `src="https://`) || strings.Contains(reply.HTML, "track.shop.example") {
+				t.Fatalf("prefill reply: %d %s", r.StatusCode, reply.HTML)
+			}
+
+			var prefill mailapi.DraftInput
+			r, b = c.do("POST", "/api/v1/compose/prefill", userA, map[string]string{"mode": "forward", "messageId": m.ID})
+			if r.StatusCode != 200 || json.Unmarshal(b, &prefill) != nil {
+				t.Fatalf("prefill forward: %d %s", r.StatusCode, b)
+			}
+			if strings.Contains(prefill.HTML, `src="https://`) || strings.Contains(prefill.HTML, "/api/v1/proxy/image") {
+				t.Fatalf("draft can load a remote image: %s", prefill.HTML)
+			}
+			prefill.To = []mailapi.Address{{Email: "recipient@example.test"}}
+			var draft mailapi.Draft
+			r, b = hub.do("POST", "/api/v1/drafts", userA, prefill)
+			if r.StatusCode != 200 || json.Unmarshal(b, &draft) != nil {
+				t.Fatalf("save draft: %d %s", r.StatusCode, b)
+			}
+			composer := c.s.Compose()
+			undoSeconds := 0
+			if _, err := composer.QueueLocal(c.ctx, userA, "dev_"+userA, draft, compose.LocalSend{UndoSeconds: &undoSeconds}); err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithCancel(c.ctx)
+			done := make(chan struct{})
+			go func() { defer close(done); _ = composer.Run(ctx) }()
+			defer func() { cancel(); <-done }()
+			waitFor(t, func() bool {
+				items, err := composer.LocalOutbox(c.ctx, userA)
+				if err != nil || len(items) != 1 {
+					t.Fatalf("local outbox: %v, %v", items, err)
+				}
+				if items[0].Status == "failed" {
+					t.Fatalf("send failed: %s", items[0].Error)
+				}
+				return items[0].Status == "sent"
+			})
+			if len(acct.Sent) != 1 {
+				t.Fatalf("provider received %d messages, want 1", len(acct.Sent))
+			}
+			wire := acct.Sent[0].Raw
+			sent, err := mailmime.Parse(wire)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range []string{`src="` + bannerURL + `"`, `alt="Banner"`, `src="cid:logo@shop"`} {
+				if !strings.Contains(sent.HTML, want) {
+					t.Errorf("sent HTML missing %q: %s", want, sent.HTML)
+				}
+			}
+			for _, unwanted := range []string{"data-postern-image", "track.shop.example", "/api/v1/"} {
+				if strings.Contains(sent.HTML, unwanted) {
+					t.Errorf("sent HTML contains %q: %s", unwanted, sent.HTML)
+				}
+			}
+			if !bytes.Contains(wire, []byte("Content-Id: <logo@shop>")) {
+				t.Error("sent MIME is missing the embedded logo")
+			}
+		})
 	}
 }
 

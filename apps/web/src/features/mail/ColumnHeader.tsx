@@ -1,12 +1,28 @@
 import { DEFAULT_ACCOUNT_SETTINGS, type AccountSettings, type ListColumn } from "@postern/protocol";
 import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronUp, Flag, Paperclip, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import { useRef, useState, type DragEvent, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
 import { cx } from "../../components/ui";
 import { t } from "../../lib/i18n";
-import { ALL_COLUMNS, clampWidth, clickSort, COLUMN_NAMES, columnSort, DEFAULT_WIDTHS, gridTemplate, ICON_COLUMNS, maxWidthFor, moveColumn, normalizeColumns, toggleColumn } from "./columns";
+import { ALL_COLUMNS, clampWidth, clickSort, COLUMN_NAMES, columnSort, DEFAULT_WIDTHS, dragOffsets, dropIndex, gridTemplate, ICON_COLUMNS, maxWidthFor, moveColumn, normalizeColumns, toggleColumn } from "./columns";
 
-export const COLUMN_DRAG = "application/x-postern-column";
+/** A pointer that moved this far holds the column instead of clicking it. */
+const HOLD_AFTER = 5;
+/** How long the dropped column takes to settle into its place (also in the CSS). */
+const SETTLE_MS = 160;
+
+interface Held {
+  col: ListColumn;
+  /** Widths of the columns on screen, and where the first one starts, measured when it was picked up. */
+  widths: number[];
+  start: number;
+  /** The held column's place before, and the one it would take. */
+  from: number;
+  to: number;
+  /** The chip's left edge, from the header's. */
+  x: number;
+  dropping: boolean;
+}
 
 export interface ColumnHeaderProps {
   /** The columns in view (narrow lists leave some out). */
@@ -29,12 +45,16 @@ export interface ColumnHeaderProps {
   onResetWidths: () => void;
 }
 
-/** The table's header row: sort on click, drag to reorder, drag an edge to resize, right-click for the columns. */
+/** The table's header row: sort on click, hold and drag to reorder, drag an edge to resize, right-click for the columns. */
 export function ColumnHeader({ columns, setting, widths, listWidth, gridRef, sortBy, sortOrder, sortable, fromLabel, onSettings, onResize, onResetWidths }: ColumnHeaderProps) {
   /** The open menu: at which point of the header, and for which column (none: from the button). */
   const [menu, setMenu] = useState<{ x: number; col: ListColumn | null } | null>(null);
-  const [drop, setDrop] = useState<ListColumn | null>(null);
-  const [dragging, setDragging] = useState<ListColumn | null>(null);
+  const [held, setHeld] = useState<Held | null>(null);
+  /** The click that ends a drag must not sort. */
+  const dragged = useRef(false);
+  /** Takes the listeners of a running drag off again. */
+  const release = useRef<(() => void) | null>(null);
+  useEffect(() => () => release.current?.(), []);
   const rowRef = useRef<HTMLDivElement>(null);
   const backTo = useRef<HTMLElement | null>(null);
   const setColumns = (next: ListColumn[]) => onSettings({ listColumns: next });
@@ -59,6 +79,77 @@ export function ColumnHeader({ columns, setting, widths, listWidth, gridRef, sor
     e.preventDefault();
     e.stopPropagation();
   };
+
+  // Holding a column: only its header lifts, the others make room, the place it would take is
+  // tinted, and it settles there when let go. No browser drag image.
+  const startDrag = (e: PointerEvent<HTMLElement>, col: ListColumn) => {
+    dragged.current = false;
+    if (e.button !== 0 || release.current) return;
+    const row = rowRef.current;
+    if (!row) return;
+    const cells = [...row.querySelectorAll<HTMLElement>(".col-h[data-col]")];
+    const rects = cells.map((c) => c.getBoundingClientRect());
+    const from = columns.indexOf(col);
+    const own = rects[from];
+    const first = rects[0];
+    if (!own || !first) return;
+    const rowLeft = row.getBoundingClientRect().left;
+    const widths = rects.map((r) => r.width);
+    const start = first.left - rowLeft;
+    const end = start + widths.reduce((a, b) => a + b, 0);
+    const downX = e.clientX;
+    const grab = downX - own.left;
+    const id = e.pointerId;
+    let now: Held | null = null;
+    const move = (ev: globalThis.PointerEvent) => {
+      if (ev.pointerId !== id) return;
+      if (!now && Math.abs(ev.clientX - downX) < HOLD_AFTER) return;
+      ev.preventDefault();
+      dragged.current = true;
+      const x = Math.max(start, Math.min(end - own.width, ev.clientX - grab - rowLeft));
+      now = { col, widths, start, from, to: dropIndex(widths, from, x + own.width / 2, start), x, dropping: false };
+      document.documentElement.classList.add("is-moving-column");
+      setHeld(now);
+    };
+    const finish = (commit: boolean) => {
+      release.current?.();
+      if (!now) return;
+      const to = commit ? now.to : from;
+      // The chip settles onto the place first, then the columns are put in that order.
+      const left = start + widths.slice(0, from).reduce((a, b) => a + b, 0) + dragOffsets(widths, from, to)[from]!;
+      setHeld({ ...now, to, x: left, dropping: true });
+      const target = columns[to];
+      release.current = (() => {
+        const timer = setTimeout(() => {
+          release.current = null;
+          setHeld(null);
+          if (to !== from && target) setColumns(moveColumn(setting, col, target));
+        }, SETTLE_MS);
+        return () => clearTimeout(timer);
+      })();
+    };
+    const up = (ev: globalThis.PointerEvent) => ev.pointerId === id && finish(true);
+    const cancel = (ev: globalThis.PointerEvent) => ev.pointerId === id && finish(false);
+    const key = (ev: globalThis.KeyboardEvent) => {
+      if (ev.key !== "Escape" || !now) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      finish(false);
+    };
+    window.addEventListener("pointermove", move, { passive: false });
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("keydown", key, true);
+    release.current = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("keydown", key, true);
+      document.documentElement.classList.remove("is-moving-column");
+      release.current = null;
+    };
+  };
+  const shift = held ? dragOffsets(held.widths, held.from, held.to) : null;
 
   const startResize = (e: PointerEvent<HTMLSpanElement>, col: ListColumn, sign: 1 | -1) => {
     if (e.button !== 0) return;
@@ -96,11 +187,13 @@ export function ColumnHeader({ columns, setting, widths, listWidth, gridRef, sor
 
   return (
     <div role="rowgroup" className="col-head-group">
-      <div ref={rowRef} role="row" className="col-head" onContextMenu={(e) => {
+      <div ref={rowRef} role="row" className={cx("col-head", held && "is-moving")} onContextMenu={(e) => {
           e.preventDefault();
           openMenu(e.currentTarget, null, e.clientX);
         }}>
-        <span role="columnheader" className="col-h col-h-dot">
+        {/* The unread mark is a column of its own: a hollow circle for a heading. */}
+        <span role="columnheader" className="col-h col-h-dot" title={t("Unread")}>
+          <span className="col-h-ring" aria-hidden />
           <span className="sr-only">{t("Unread")}</span>
         </span>
         {columns.map((c, i) => {
@@ -120,30 +213,14 @@ export function ColumnHeader({ columns, setting, widths, listWidth, gridRef, sor
               role="columnheader"
               data-col={c}
               aria-sort={sorted ? (sortOrder === "asc" ? "ascending" : "descending") : undefined}
-              className={cx("col-h", `col-${c}`, sorted && "is-sorted", drop === c && dragging !== c && (columns.indexOf(dragging!) < i ? "drop-after" : "drop-before"))}
-              draggable
-              onDragStart={(e: DragEvent) => {
-                e.dataTransfer.setData(COLUMN_DRAG, c);
-                e.dataTransfer.effectAllowed = "move";
-                setDragging(c);
-              }}
-              onDragEnd={() => {
-                setDragging(null);
-                setDrop(null);
-              }}
-              onDragOver={(e) => {
-                if (!e.dataTransfer.types.includes(COLUMN_DRAG)) return;
+              className={cx("col-h", `col-${c}`, sorted && "is-sorted", held?.col === c && "is-held")}
+              style={shift && shift[i] ? { transform: `translateX(${shift[i]}px)` } : undefined}
+              onPointerDown={(e) => startDrag(e, c)}
+              onClickCapture={(e) => {
+                if (!dragged.current) return;
+                dragged.current = false;
                 e.preventDefault();
                 e.stopPropagation();
-                setDrop(c);
-              }}
-              onDrop={(e) => {
-                const from = e.dataTransfer.getData(COLUMN_DRAG) as ListColumn;
-                if (!from) return;
-                e.preventDefault();
-                setDrop(null);
-                setDragging(null);
-                setColumns(moveColumn(setting, from, c));
               }}
               onContextMenu={(e) => {
                 e.preventDefault();
@@ -166,8 +243,6 @@ export function ColumnHeader({ columns, setting, widths, listWidth, gridRef, sor
                 <span
                   className={cx("col-resize", i < subjectAt ? "at-end" : "at-start")}
                   aria-hidden
-                  draggable={false}
-                  onDragStart={(e) => e.preventDefault()}
                   onPointerDown={(e) => startResize(e, c, i < subjectAt ? 1 : -1)}
                   onClick={(e) => e.stopPropagation()}
                 />
@@ -175,6 +250,11 @@ export function ColumnHeader({ columns, setting, widths, listWidth, gridRef, sor
             </span>
           );
         })}
+        {held && (
+          <span className={cx("col-chip", held.dropping && "is-dropping")} aria-hidden style={{ width: held.widths[held.from], transform: `translateX(${held.x}px)` }}>
+            {held.col === "flag" ? <Flag /> : held.col === "attachment" ? <Paperclip /> : <span className="col-h-label">{name(held.col)}</span>}
+          </span>
+        )}
         <span role="columnheader" className="col-h col-h-menu">
           <button type="button" className="col-menu-btn" aria-label={t("Columns")} title={t("Columns")} aria-haspopup="menu" aria-expanded={!!menu} onKeyDown={keep} onClick={(e) => openMenu(e.currentTarget, null)}>
             <SlidersHorizontal aria-hidden />

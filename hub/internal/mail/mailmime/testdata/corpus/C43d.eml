@@ -1,0 +1,26 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C43d cid with url encoding
+Date: Tue, 22 Dec 2026 09:02:00 +0100
+Message-ID: <c43d@corpus.example>
+MIME-Version: 1.0
+Content-Type: multipart/related; boundary="=_related_28455762"
+
+--=_related_28455762
+Content-Type: text/html; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+<p><img src=3D"cid:a%40b"></p>
+--=_related_28455762
+Content-Type: image/png
+Content-Transfer-Encoding: base64
+Content-Disposition: inline; filename="e.png"
+Content-ID: <a@b>
+
+iVBORw0KGgoAAAANSUhEUgAAAMgAAABQCAIAAADTD63nAAAA6UlEQVR4nO3SUQkAIBTAQOO8/imM
+ZQmHIAcXYB9bewauW88L+JKxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuE
+sUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFI
+GIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiL
+hLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi4SxSBiLhLFIGIuEsUgYi8QBZsFf/bUJKXEAAAAASUVO
+RK5CYII=
+--=_related_28455762--

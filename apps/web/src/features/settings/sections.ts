@@ -9,6 +9,10 @@ export interface SettingsSection {
   group: "You" | "Mail" | "Rules" | "App" | "Hub";
   /** Only shown to Hub admins. */
   admin?: boolean;
+  /** Only shown when the Hub has this capability. */
+  capability?: string;
+  /** The name when the Hub has the signature library (signatures then have their own section). */
+  libraryLabel?: string;
   /** Extra words the command palette matches. */
   keywords?: string;
 }
@@ -21,7 +25,8 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "security", label: N_("Security"), group: "You", keywords: "two-step verification passkeys 2fa" },
   { id: "devices", label: N_("Devices"), group: "You", keywords: "phone computer sessions" },
   { id: "mailboxes", label: N_("Mailboxes"), group: "Mail", keywords: "accounts gmail outlook imap" },
-  { id: "identities", label: N_("Identities & signatures"), group: "Mail", keywords: "alias from address" },
+  { id: "identities", label: N_("Identities & signatures"), libraryLabel: N_("Identities"), group: "Mail", keywords: "alias from address" },
+  { id: "signatures", label: N_("Signatures"), capability: "signatureLibrary", group: "Mail", keywords: "signature sign-off unterschrift signaturen handwritten company" },
   { id: "certificates", label: N_("Digital signatures"), group: "Mail", keywords: "digital signature signatures smime s/mime p12 pfx zertifikat signatur signieren" },
   { id: "spaces", label: N_("Spaces"), group: "Mail" },
   { id: "tags", label: N_("Tags"), group: "Mail", keywords: "labels" },
@@ -43,3 +48,9 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "ai", label: N_("AI assist"), group: "App" },
   { id: "admin", label: N_("Admin"), group: "Hub", admin: true, keywords: "users invites hub updates version upgrade" },
 ];
+
+/** The sections a Hub with these capabilities has, under the names they have there (`any`: those some Hub has). */
+export function settingsSections(capabilities: readonly string[] | undefined, any = false): SettingsSection[] {
+  const library = !!capabilities?.includes("signatureLibrary");
+  return SETTINGS_SECTIONS.filter((s) => any || !s.capability || capabilities?.includes(s.capability)).map((s) => (library && s.libraryLabel ? { ...s, label: s.libraryLabel } : s));
+}

@@ -384,6 +384,27 @@ func (s *Service) existingDraft(ctx context.Context, userID, id string) (*mailap
 	return &d, true, nil
 }
 
+// codeAlreadySending (409): the draft is in the outbox (scheduled, sending,
+// failed or recently sent). details.item is that OutboxItem, so a composer
+// that never heard the answer to its send closes as sent instead of saving
+// the same message as a second draft.
+const codeAlreadySending = "already_sending"
+
+// inOutbox is the already_sending answer for a draft in the outbox, nil for
+// any other draft.
+func (s *Service) inOutbox(ctx context.Context, q querier, userID, draftID string) error {
+	item, err := scanOutbox(q.QueryRowContext(ctx, `SELECT `+outboxCols+` FROM compose_outbox
+		WHERE user_id = ? AND draft_id = ? AND status <> ? ORDER BY created_at DESC LIMIT 1`, userID, draftID, statusCanceled))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return httpx.Internal(err)
+	}
+	return &httpx.Error{Status: http.StatusConflict, Code: codeAlreadySending, Message: "This message is already being sent",
+		Details: map[string]any{"item": item.toAPI()}}
+}
+
 func (s *Service) createDraft(ctx context.Context, userID, deviceID string, in *mailapi.DraftInput) (*mailapi.Draft, error) {
 	id, err := clientID(in.ID, ids.Draft)
 	if err != nil {
@@ -392,6 +413,10 @@ func (s *Service) createDraft(ctx context.Context, userID, deviceID string, in *
 	if id != "" {
 		if d, ok, err := s.existingDraft(ctx, userID, id); err != nil || ok {
 			return d, err
+		}
+		// Sent since (the draft row is gone): never brought back to life.
+		if err := s.inOutbox(ctx, s.d.Store.R, userID, id); err != nil {
+			return nil, err
 		}
 	} else {
 		id = s.newID(ids.Draft)
@@ -433,9 +458,13 @@ type conflictError struct{ draft mailapi.Draft }
 func (e *conflictError) Error() string { return "draft conflict" }
 
 func (s *Service) updateDraft(ctx context.Context, userID, deviceID, id string, in *mailapi.DraftInput) (*mailapi.Draft, error) {
-	if cur, err := s.loadDraft(ctx, s.d.Store.R, userID, id); err != nil {
-		return nil, err
-	} else if cur.State != "draft" {
+	if cur, err := s.loadDraft(ctx, s.d.Store.R, userID, id); err != nil || cur.State != "draft" {
+		if queued := s.inOutbox(ctx, s.d.Store.R, userID, id); queued != nil {
+			return nil, queued
+		}
+		if err != nil {
+			return nil, err
+		}
 		return nil, httpx.NotFound("Draft")
 	}
 	v, err := s.validateDraftInput(ctx, userID, in)
@@ -449,10 +478,14 @@ func (s *Service) updateDraft(ctx context.Context, userID, deviceID, id string, 
 	var out mailapi.Draft
 	err = s.d.Store.Tx(ctx, func(tx *store.Tx) error {
 		cur, err := s.loadDraft(ctx, tx, userID, id)
-		if err != nil {
-			return err
-		}
-		if cur.State != "draft" {
+		if err != nil || cur.State != "draft" {
+			// Queued or sent between the check above and here.
+			if queued := s.inOutbox(ctx, tx, userID, id); queued != nil {
+				return queued
+			}
+			if err != nil {
+				return err
+			}
 			return httpx.NotFound("Draft")
 		}
 		if in.BaseUpdatedAt != "" && !sameTime(in.BaseUpdatedAt, cur.UpdatedAt) {

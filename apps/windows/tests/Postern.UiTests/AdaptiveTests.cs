@@ -164,6 +164,7 @@ public partial class MailActionTests
         _useEngine = false;
         List(app);
         Resize(app, 1400, 900);
+        app.Window.SetForeground();
         foreach (var id in new[] { "RefreshButton", "FilterButton" })
         {
             var r = app.Find(id).BoundingRectangle;
@@ -174,10 +175,10 @@ public partial class MailActionTests
                 var c = shot.Bitmap.GetPixel(1, 1);
                 return (c.R + c.G + c.B) / 3.0;
             }
-            Mouse.MoveTo(new System.Drawing.Point(r.Left - 300, r.Bottom + 300));
+            App.Point(new System.Drawing.Point(r.Left - 300, r.Bottom + 300));
             App.Wait(500);
             var before = Light();
-            Mouse.MoveTo(new System.Drawing.Point(r.Left + r.Width / 2, r.Top + r.Height / 2));
+            App.Point(new System.Drawing.Point(r.Left + r.Width / 2, r.Top + r.Height / 2));
             App.Wait(500);
             var after = Light();
             Assert.True(Math.Abs(after - before) >= 12, $"{id} ({theme}): {before:0} without the pointer, {after:0} with it");

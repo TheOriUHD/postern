@@ -1,0 +1,22 @@
+From: Sender Person <sender@example.com>
+To: you@work.test
+Subject: C51b pgp mime signed
+Date: Tue, 22 Dec 2026 09:24:00 +0100
+Message-ID: <c51b@corpus.example>
+MIME-Version: 1.0
+Content-Type: multipart/signed; boundary="=_signed_70239511"; protocol="application/pgp-signature"; micalg=pgp-sha256
+
+--=_signed_70239511
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: quoted-printable
+
+PGP signed body pgpwort
+--=_signed_70239511
+Content-Type: application/pgp-signature; name="signature.asc"
+Content-Disposition: attachment; filename="signature.asc"
+
+-----BEGIN PGP SIGNATURE-----
+abc
+-----END PGP SIGNATURE-----
+
+--=_signed_70239511--

@@ -13,6 +13,8 @@ enum ColumnList {
     static let spacing: CGFloat = 8
     /// The rows' own margin, which the header matches.
     static let inset: CGFloat = 12
+    /// Behind the last column: the header's menu of columns.
+    static let trail: CGFloat = 24
 
     static func standard(_ c: ListColumn) -> CGFloat {
         switch c {
@@ -29,10 +31,10 @@ enum ColumnList {
     static func smallest(_ c: ListColumn) -> CGFloat {
         switch c {
         case .flag, .attachment: 18
-        case .from: 100
-        case .subject: 130
+        case .from: 90
+        case .subject: 120
         case .tags: 56
-        case .date: 88
+        case .date: 80
         case .mailbox: 80
         case .size: 56
         }
@@ -51,7 +53,7 @@ enum ColumnList {
     static func widths(_ columns: [ListColumn], total: CGFloat, stored: [String: Double]) -> [ListColumn: CGFloat] {
         var out: [ListColumn: CGFloat] = [:]
         for c in columns where c != .subject { out[c] = max(smallest(c), stored[c.rawValue].map { CGFloat($0) } ?? standard(c)) }
-        let room = total - inset * 2 - dotWidth - spacing * CGFloat(columns.count)
+        let room = total - inset * 2 - trail - dotWidth - spacing * CGFloat(columns.count)
         var left = room - out.values.reduce(0, +)
         let wish: CGFloat = 180
         if left < wish {
@@ -67,8 +69,8 @@ enum ColumnList {
     }
 }
 
-/// The header: tap to sort, drag to move a column, drag its edge to resize, hold (or
-/// secondary-click) to choose the columns.
+/// The header: tap to sort, drag a column to another place, drag its edge to resize; the button at
+/// its end chooses the columns.
 struct ColumnHeader: View {
     let model: MailModel
     /// The setting's columns, and those this width shows.
@@ -77,64 +79,160 @@ struct ColumnHeader: View {
     let widths: [ListColumn: CGFloat]
     let selecting: Bool
     @AppStorage(ColumnList.widthsKey) private var stored = ""
-    @State private var dragStart: CGFloat?
+    @State private var resizeStart: CGFloat?
+    /// The column in the hand, and the order it would leave behind.
+    @State private var lifted: Lifted?
+    @GestureState private var touching: ListColumn?
+
+    private struct Lifted: Equatable {
+        let column: ListColumn
+        /// The finger's place in the row of columns.
+        var x: CGFloat
+        var order: [ListColumn]
+    }
+
+    private static let space = "columnHeader"
+
+    private var order: [ListColumn] { lifted?.order ?? shown }
 
     var body: some View {
         HStack(spacing: ColumnList.spacing) {
-            Color.clear.frame(width: ColumnList.dotWidth, height: 1)
-            ForEach(shown) { column in
-                cell(column)
-                    .frame(width: widths[column], alignment: .leading)
-                    .overlay(alignment: .trailing) { handle(column) }
+            // Unread: the column of the dots.
+            Image(systemName: "circle")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: ColumnList.dotWidth, alignment: .leading)
+                .accessibilityLabel("Unread")
+            HStack(spacing: ColumnList.spacing) {
+                ForEach(order) { column in
+                    cell(column)
+                        .frame(width: widths[column], alignment: .leading)
+                        .overlay(alignment: .trailing) { if lifted == nil { handle(column) } }
+                }
             }
+            .coordinateSpace(name: Self.space)
+            .overlay(alignment: .leading) { hand }
+            ColumnMenu(model: model, columns: columns)
         }
         .padding(.leading, ColumnList.inset + (selecting ? 40 : 0))
-        .padding(.trailing, ColumnList.inset)
+        .padding(.trailing, ColumnList.inset - ColumnList.spacing)
         .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
-        .contentShape(Rectangle())
-        .contextMenu { menu }
-        .background(.bar)
+        .background(Color(uiColor: .systemBackground))
         .overlay(alignment: .bottom) { Divider() }
-        .clipped()
+        .sensoryFeedback(.selection, trigger: lifted?.order) { _, new in new != nil }
+        .onChange(of: touching) { if touching == nil, lifted != nil { drop() } }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("columnHeader")
     }
 
-    private func cell(_ column: ListColumn) -> some View {
-        let sort = model.store.settings.sortBy
-        let order = model.store.settings.sortOrder
-        let sorted = model.listPower && column.sort == sort
-        let title = column.title(recipients: model.view == "sent")
-        return Button {
-            guard model.listPower, let by = column.sort else { return }
-            model.sort(by: by, order: sorted ? (order == .asc ? .desc : .asc) : by.naturalOrder)
-        } label: {
-            HStack(spacing: 3) {
-                if let symbol = column.symbol {
-                    Image(systemName: symbol)
-                } else {
-                    Text(title).lineLimit(1)
-                }
-                if sorted { Image(systemName: order == .asc ? "chevron.up" : "chevron.down").font(.caption2.weight(.bold)) }
+    private func title(_ column: ListColumn) -> String { column.title(recipients: model.view == "sent") }
+
+    private func sorted(_ column: ListColumn) -> Bool { model.listPower && column.sort == model.store.settings.sortBy }
+
+    private func label(_ column: ListColumn) -> some View {
+        HStack(spacing: 3) {
+            if let symbol = column.symbol {
+                Image(systemName: symbol)
+            } else {
+                Text(title(column)).lineLimit(1)
             }
-            .font(.footnote.weight(sorted ? .semibold : .medium))
-            .foregroundStyle(sorted ? .primary : .secondary)
+            if sorted(column) { Image(systemName: model.store.settings.sortOrder == .asc ? "chevron.up" : "chevron.down").font(.caption2.weight(.bold)) }
+        }
+        .font(.footnote.weight(sorted(column) ? .semibold : .medium))
+        .foregroundStyle(sorted(column) ? .primary : .secondary)
+    }
+
+    private func cell(_ column: ListColumn) -> some View {
+        let gap = lifted?.column == column
+        return label(column)
+            .opacity(gap ? 0 : 1)
             .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+            // Where the column in the hand would go.
+            .background {
+                if gap { RoundedRectangle(cornerRadius: Radius.control).fill(.tint.opacity(0.16)).padding(.horizontal, -Gap.xs).padding(.vertical, Gap.xxs) }
+            }
             .contentShape(Rectangle())
+            .hoverEffect(.highlight, isEnabled: lifted == nil)
+            .gesture(press(column))
+            .accessibilityElement()
+            .accessibilityLabel(title(column))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityValue(sorted(column) ? (model.store.settings.sortOrder == .asc ? String(localized: "Sorted ascending") : String(localized: "Sorted descending")) : "")
+            .accessibilityAction { sort(column) }
+            .accessibilityAction(named: Text("Move Left")) { step(column, -1) }
+            .accessibilityAction(named: Text("Move Right")) { step(column, 1) }
+    }
+
+    /// One touch does it all: let go at once and it sorts; move and the column comes along.
+    private func press(_ column: ListColumn) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
+            .updating($touching) { _, state, _ in state = column }
+            .onChanged { value in
+                if lifted == nil {
+                    guard abs(value.translation.width) > 6, shown.count > 1 else { return }
+                    withAnimation(.snappy(duration: 0.18)) { lifted = Lifted(column: column, x: value.location.x, order: shown) }
+                }
+                lifted?.x = value.location.x
+                let next = target(for: column, at: value.location.x)
+                if next != lifted?.order { withAnimation(.snappy(duration: 0.22)) { lifted?.order = next } }
+            }
+            .onEnded { value in
+                if lifted != nil { drop() } else if abs(value.translation.width) <= 6, abs(value.translation.height) < 24 { sort(column) }
+            }
+    }
+
+    /// The order with `column` under the finger: it goes behind every column whose middle it passed.
+    private func target(for column: ListColumn, at x: CGFloat) -> [ListColumn] {
+        var rest = shown.filter { $0 != column }
+        var edge: CGFloat = 0
+        var at = 0
+        for c in rest {
+            let w = widths[c] ?? 0
+            if x > edge + w / 2 { at += 1 }
+            edge += w + ColumnList.spacing
         }
-        .buttonStyle(.plain)
-        .hoverEffect(.highlight)
-        .accessibilityLabel(title)
-        .accessibilityValue(sorted ? (order == .asc ? String(localized: "Sorted ascending") : String(localized: "Sorted descending")) : "")
-        .draggable(column.rawValue)
-        .dropDestination(for: String.self) { items, _ in
-            guard let from = items.first.flatMap(ListColumn.init(rawValue:)), from != column,
-                  var order = Optional(shown), let a = order.firstIndex(of: from), let b = order.firstIndex(of: column) else { return false }
-            order.remove(at: a)
-            order.insert(from, at: b)
-            model.setColumns(ColumnLayout.reordered(order, in: columns))
-            return true
+        rest.insert(column, at: at)
+        return rest
+    }
+
+    private func drop() {
+        guard let lifted else { return }
+        withAnimation(.snappy(duration: 0.22)) {
+            if lifted.order != shown { model.setColumns(ColumnLayout.reordered(lifted.order, in: columns)) }
+            self.lifted = nil
         }
+    }
+
+    /// The title in the hand, over the row.
+    @ViewBuilder
+    private var hand: some View {
+        if let lifted {
+            label(lifted.column)
+                .foregroundStyle(.primary)
+                .padding(.horizontal, Gap.m)
+                .frame(height: 32)
+                .background(Color(uiColor: .secondarySystemBackground), in: Capsule())
+                .overlay { Capsule().strokeBorder(.tint, lineWidth: 1) }
+                .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
+                .fixedSize()
+                .frame(width: 0)
+                .offset(x: lifted.x)
+                .transition(.scale(scale: 0.9).combined(with: .opacity))
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func sort(_ column: ListColumn) {
+        guard model.listPower, let by = column.sort else { return }
+        model.sort(by: by, order: sorted(column) ? (model.store.settings.sortOrder == .asc ? .desc : .asc) : by.naturalOrder)
+    }
+
+    private func step(_ column: ListColumn, _ by: Int) {
+        guard let i = shown.firstIndex(of: column), shown.indices.contains(i + by) else { return }
+        var next = shown
+        next.swapAt(i, i + by)
+        model.setColumns(ColumnLayout.reordered(next, in: columns))
     }
 
     /// Between two columns: drag to resize the one on the left (Subject's edge gives to the next).
@@ -151,13 +249,16 @@ struct ColumnHeader: View {
                 .hoverEffect(.highlight)
                 .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
                     .onChanged { value in
-                        let start = dragStart ?? widths[target] ?? ColumnList.standard(target)
-                        dragStart = start
+                        let start = resizeStart ?? widths[target] ?? ColumnList.standard(target)
+                        resizeStart = start
                         var all = ColumnList.stored(stored)
-                        all[target.rawValue] = Double(max(ColumnList.smallest(target), min(400, start + sign * value.translation.width)))
+                        // Never wider than Subject can give.
+                        let room = (widths[.subject] ?? 0) - ColumnList.smallest(.subject) + (widths[target] ?? 0)
+                        let wish = min(400, max(room, ColumnList.smallest(target)), start + sign * value.translation.width)
+                        all[target.rawValue] = Double(max(ColumnList.smallest(target), wish))
                         stored = ColumnList.encoded(all)
                     }
-                    .onEnded { _ in dragStart = nil })
+                    .onEnded { _ in resizeStart = nil })
                 .offset(x: 10 + ColumnList.spacing / 2)
                 .accessibilityLabel("Resize column")
                 .accessibilityValue(target.title())
@@ -169,20 +270,36 @@ struct ColumnHeader: View {
                 }
         }
     }
+}
 
-    @ViewBuilder
-    private var menu: some View {
-        Section("Show Columns") {
-            ForEach(ListColumn.standard + [.size]) { c in
-                Toggle(c.title(recipients: model.view == "sent"), isOn: Binding(get: { columns.contains(c) },
-                                                                               set: { _ in model.setColumns(ColumnLayout.toggled(c, in: columns)) }))
-                    .disabled(c == .subject)
+/// Which columns show: the button at the header's end.
+struct ColumnMenu: View {
+    let model: MailModel
+    let columns: [ListColumn]
+    @AppStorage(ColumnList.widthsKey) private var stored = ""
+
+    var body: some View {
+        Menu {
+            Section("Show Columns") {
+                ForEach(ListColumn.standard + [.size]) { c in
+                    Toggle(c.title(recipients: model.view == "sent"), isOn: Binding(get: { columns.contains(c) },
+                                                                                   set: { _ in model.setColumns(ColumnLayout.toggled(c, in: columns)) }))
+                        .disabled(c == .subject)
+                }
             }
+            Button("Reset Columns", systemImage: "arrow.counterclockwise") {
+                stored = ""
+                model.setColumns(ListColumn.standard)
+            }
+        } label: {
+            Image(systemName: "slider.horizontal.3")
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(.tint)
+                .frame(width: ColumnList.trail, height: 32)
+                .contentShape(Rectangle())
         }
-        Button("Reset Columns", systemImage: "arrow.counterclockwise") {
-            stored = ""
-            model.setColumns(ListColumn.standard)
-        }
+        .hoverEffect(.highlight)
+        .accessibilityLabel("Columns")
     }
 }
 
@@ -194,6 +311,8 @@ struct ColumnRow: View {
     let columns: [ListColumn]
     let widths: [ListColumn: CGFloat]
     var highlight: [String] = []
+    /// Marks whose column has no room here.
+    var beside: Set<ListColumn> = []
     @Environment(\.backgroundProminence) private var prominence
 
     var body: some View {
@@ -219,16 +338,8 @@ struct ColumnRow: View {
     @ViewBuilder
     private func cell(_ column: ListColumn) -> some View {
         switch column {
-        case .flag:
-            if thread.flagged {
-                if let c = thread.flagColor {
-                    Image(systemName: "flag.fill").font(.caption).foregroundStyle(Color(hex: FlagColors.hex(c)))
-                } else {
-                    Image(systemName: "star.fill").font(.caption).foregroundStyle(Color.star)
-                }
-            }
-        case .attachment:
-            if thread.hasAttachments { Image(systemName: "paperclip").font(.caption).foregroundStyle(.secondary) }
+        case .flag: flag
+        case .attachment: paperclip
         case .from:
             HStack(spacing: 4) {
                 if let risk = thread.risk { RiskMark(level: risk, showsWord: false) }
@@ -245,6 +356,8 @@ struct ColumnRow: View {
                 if thread.muted { Image(systemName: "speaker.slash").font(.caption2).foregroundStyle(.secondary) }
                 if thread.snoozedUntil != nil { Image(systemName: "clock").font(.caption2).foregroundStyle(.purple) }
                 if thread.followUpAt != nil { Image(systemName: "bell").font(.caption2).foregroundStyle(.orange) }
+                if beside.contains(.flag) { flag }
+                if beside.contains(.attachment) { paperclip }
             }
         case .tags:
             HStack(spacing: 4) {
@@ -266,6 +379,22 @@ struct ColumnRow: View {
             Text(thread.size.map(ByteSize.label) ?? "").monospacedDigit().foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
+    }
+
+    @ViewBuilder
+    private var flag: some View {
+        if thread.flagged {
+            if let c = thread.flagColor {
+                Image(systemName: "flag.fill").font(.caption).foregroundStyle(Color(hex: FlagColors.hex(c)))
+            } else {
+                Image(systemName: "star.fill").font(.caption).foregroundStyle(Color.star)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var paperclip: some View {
+        if thread.hasAttachments { Image(systemName: "paperclip").font(.caption).foregroundStyle(.secondary) }
     }
 
     private var subject: String { thread.subject.isEmpty ? String(localized: "(no subject)") : thread.subject }
@@ -292,36 +421,81 @@ struct ColumnRow: View {
     }
 }
 
-/// The list above and the conversation below, with a divider to drag (iPad, "Bottom").
-struct BottomSplit<Top: View, Bottom: View>: View {
-    @ViewBuilder let top: Top
-    @ViewBuilder let bottom: Bottom
-    @AppStorage("readingPaneShare") private var share = 0.45
+/// Where an open message goes in the column layout.
+enum ReadingPlace: Equatable {
+    /// Beside the list.
+    case beside
+    /// Under it.
+    case below
+    /// The list has all the room; the message takes its place.
+    case instead
+}
+
+/// The list and the open message with a divider to drag. The list is the same view in every
+/// arrangement, so it keeps its place when the window or the setting changes.
+struct ReadingSplit<List: View, Reader: View>: View {
+    let place: ReadingPlace
+    @ViewBuilder let list: List
+    @ViewBuilder let message: Reader
+    @AppStorage("readingPaneShare") private var below = ReadingSplitSize.below
+    @AppStorage("readingPaneShareBeside") private var beside = ReadingSplitSize.beside
 
     var body: some View {
         GeometryReader { geo in
-            let height = geo.size.height
-            VStack(spacing: 0) {
-                top.frame(height: min(max(height * share, 200), max(200, height - 260)))
-                Divider()
-                    .overlay {
-                        Capsule()
-                            .fill(.tertiary)
-                            .frame(width: 44, height: 5)
-                            .frame(width: 120, height: 24)
-                            .contentShape(Rectangle())
-                            .hoverEffect(.highlight)
-                            .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .named("readingSplit"))
-                                .onChanged { share = min(0.75, max(0.2, $0.location.y / height)) })
-                            .accessibilityElement()
-                            .accessibilityLabel("Reading pane size")
-                            .accessibilityValue(share.formatted(.percent.precision(.fractionLength(0))))
-                            .accessibilityAdjustableAction { share = min(0.75, max(0.2, share + ($0 == .increment ? 0.05 : -0.05))) }
-                    }
-                    .zIndex(1)
-                bottom.frame(maxWidth: .infinity, maxHeight: .infinity)
+            let sideways = place == .beside
+            let total = sideways ? geo.size.width : geo.size.height
+            let listMin = sideways ? ReadingSplitSize.listMin : 200
+            let messageMin: CGFloat = sideways ? ReadingSplitSize.messageMin : 260
+            let size = min(max(total * (sideways ? beside : below), listMin), max(listMin, total - messageMin))
+            let layout = sideways ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+            layout {
+                list.frame(width: sideways ? size : nil, height: place == .below ? size : nil)
+                if place != .instead {
+                    divider(sideways: sideways, total: total, listMin: listMin, messageMin: messageMin)
+                    message.frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
             .coordinateSpace(name: "readingSplit")
         }
     }
+
+    private func divider(sideways: Bool, total: CGFloat, listMin: CGFloat, messageMin: CGFloat) -> some View {
+        func set(_ at: CGFloat) {
+            let share = Double(min(max(at, listMin), max(listMin, total - messageMin)) / max(total, 1))
+            if sideways { beside = share } else { below = share }
+        }
+        return Rectangle()
+            .fill(Color(.separator))
+            .frame(width: sideways ? 1 : nil, height: sideways ? nil : 1)
+            .overlay {
+                Capsule()
+                    .fill(.tertiary)
+                    .frame(width: sideways ? 5 : 44, height: sideways ? 44 : 5)
+                    .frame(width: sideways ? 24 : 120, height: sideways ? 120 : 24)
+                    .contentShape(Rectangle())
+                    .hoverEffect(.highlight)
+                    .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .named("readingSplit"))
+                        .onChanged { set(sideways ? $0.location.x : $0.location.y) })
+                    // Back to the usual division.
+                    .onTapGesture(count: 2) {
+                        withAnimation(.snappy) { if sideways { beside = ReadingSplitSize.beside } else { below = ReadingSplitSize.below } }
+                    }
+                    .accessibilityElement()
+                    .accessibilityIdentifier("readingDivider")
+                    .accessibilityLabel("Reading pane size")
+                    .accessibilityValue((sideways ? beside : below).formatted(.percent.precision(.fractionLength(0))))
+                    .accessibilityAdjustableAction { set(total * ((sideways ? beside : below) + ($0 == .increment ? 0.05 : -0.05))) }
+            }
+            .zIndex(1)
+    }
+}
+
+enum ReadingSplitSize {
+    static let below = 0.45
+    static let beside = 0.5
+    /// A table never gets narrower than its smallest columns, a message never too narrow to read.
+    static let listMin = CGFloat(ColumnLayout.tableMinWidth)
+    static let messageMin: CGFloat = 380
+    /// Less room than this: the message takes the list's place instead.
+    static let besideMin = listMin + messageMin + 1
 }

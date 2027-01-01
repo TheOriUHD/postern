@@ -14,7 +14,7 @@ import { notificationSound, notificationTag, notifyChannel, windowTitle } from "
 import { playSound } from "../lib/sounds";
 import { bodyFromText, sentByMe } from "./compose/shared";
 import { openCompose } from "./compose/store";
-import { SETTINGS_SECTIONS } from "./settings/sections";
+import { settingsSections } from "./settings/sections";
 
 const VERB: Record<string, string> = {
   "thread.archive": N_("archive that"),
@@ -91,6 +91,7 @@ function usePlaceTitle(): string {
   const tags = useCollection("tag");
   const splits = useCollection("split");
   const path = route.location.pathname;
+  const hubCapabilities = useSingleton("hub")?.capabilities;
   return useMemo(() => {
     if (route.inMail) {
       const v = route.view;
@@ -100,11 +101,11 @@ function usePlaceTitle(): string {
       return t(VIEW_TITLE[v] ?? N_("Inbox"));
     }
     if (path.startsWith("/settings")) {
-      const section = SETTINGS_SECTIONS.find((s) => path === `/settings/${s.id}`);
+      const section = settingsSections(hubCapabilities).find((s) => path === `/settings/${s.id}`);
       return section ? `${t("Settings")}: ${t(section.label)}` : t("Settings");
     }
     return "";
-  }, [route.inMail, route.view, path, folders, tags, splits]);
+  }, [route.inMail, route.view, path, folders, tags, splits, hubCapabilities]);
 }
 
 /**

@@ -273,7 +273,8 @@ func (s *Service) importCustody(ctx context.Context, userID, id string) (*custod
 		if errors.Is(err, mailapi.ErrNotFound) {
 			return nil, httpx.Conflict("The mailbox no longer exists. Download the message instead.", nil)
 		}
-		return nil, &httpx.Error{Status: http.StatusBadGateway, Code: httpx.CodeProviderError, Message: "The mailbox did not take the message back: " + clip(err.Error(), 300), Err: err}
+		return nil, (&httpx.Error{Status: http.StatusBadGateway, Code: httpx.CodeProviderError,
+			Message: "The mailbox didn't take the message back. The copy is still kept: try again, or download it."}).WithDetail(err)
 	}
 	return done()
 }

@@ -4,7 +4,7 @@ import SwiftUI
 /// Every settings screen, grouped like the web app's settings (features/settings/sections.ts).
 enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
     case account, security, devices
-    case mailboxes, outOfOffice, identities, signing, spaces, tags, senders, splitInbox, templates, importExport
+    case mailboxes, outOfOffice, identities, signatures, signing, spaces, tags, senders, splitInbox, templates, importExport
     case rules, ruleActivity, captured, queue, importRules
     case notifications, appearance, reading, shortcuts, ai, thisMac
     case hubStatus, hubUpdates, hubSettings, hubPeople, hubInvites, hubSignIn, hubMailboxes
@@ -28,7 +28,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
     var group: Group {
         switch self {
         case .account, .security, .devices: .you
-        case .mailboxes, .outOfOffice, .identities, .signing, .spaces, .tags, .senders, .splitInbox, .templates, .importExport: .mail
+        case .mailboxes, .outOfOffice, .identities, .signatures, .signing, .spaces, .tags, .senders, .splitInbox, .templates, .importExport: .mail
         case .rules, .ruleActivity, .captured, .queue, .importRules: .rules
         case .notifications, .appearance, .reading, .shortcuts, .ai, .thisMac: .app
         case .hubStatus, .hubUpdates, .hubSettings, .hubPeople, .hubInvites, .hubSignIn, .hubMailboxes: .hub
@@ -44,6 +44,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .outOfOffice: String(localized: "Out of Office")
         case .importRules: String(localized: "Switching to Postern")
         case .identities: String(localized: "Identities & Signatures")
+        case .signatures: String(localized: "Signatures")
         case .signing: String(localized: "Digital Signatures")
         case .spaces: String(localized: "Spaces")
         case .tags: String(localized: "Tags")
@@ -79,7 +80,8 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .mailboxes: "tray.2.fill"
         case .outOfOffice: "airplane"
         case .importRules: "square.and.arrow.down.fill"
-        case .identities: "signature"
+        case .identities: "at"
+        case .signatures: "signature"
         case .signing: "checkmark.seal.fill"
         case .spaces: "square.stack.3d.up.fill"
         case .tags: "tag.fill"
@@ -117,6 +119,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .outOfOffice: Color(red: 0.8, green: 0.32, blue: 0.52)
         case .importRules: Color(red: 0.14, green: 0.46, blue: 0.62)
         case .identities: Color(red: 0.36, green: 0.36, blue: 0.78)
+        case .signatures: Color(red: 0.14, green: 0.46, blue: 0.62)
         case .signing: Color(red: 0.16, green: 0.55, blue: 0.4)
         case .spaces: Color(red: 0.58, green: 0.33, blue: 0.75)
         case .tags: Color(red: 0.88, green: 0.5, blue: 0.14)
@@ -199,9 +202,17 @@ struct SettingsWindowContent: View {
         Binding(get: { SettingsPane(rawValue: paneRaw) ?? .account }, set: { paneRaw = ($0 ?? .account).rawValue })
     }
 
+    /// With the signature library, signatures have their own screen.
+    private var hasSignatureLibrary: Bool { store.hub?.has(MailCapability.signatureLibrary) == true }
+
+    private func title(_ p: SettingsPane) -> String {
+        p == .identities && hasSignatureLibrary ? String(localized: "Identities") : p.title
+    }
+
     private var visiblePanes: [SettingsPane] {
         SettingsPane.allCases.filter { p in
-            (p.group != .hub || store.isAdmin) && (search.isEmpty || p.title.localizedCaseInsensitiveContains(search) || p.group.title.localizedCaseInsensitiveContains(search))
+            (p.group != .hub || store.isAdmin) && (p != .signatures || hasSignatureLibrary)
+                && (search.isEmpty || title(p).localizedCaseInsensitiveContains(search) || p.group.title.localizedCaseInsensitiveContains(search))
         }
     }
 
@@ -214,7 +225,7 @@ struct SettingsWindowContent: View {
                         Section(g.title) {
                             ForEach(items) { p in
                                 Label {
-                                    Text(p.title)
+                                    Text(title(p))
                                 } icon: {
                                     SettingsIconTile(symbol: p.symbol, tint: p.tint)
                                 }
@@ -230,7 +241,7 @@ struct SettingsWindowContent: View {
             .toolbar(removing: .sidebarToggle)
         } detail: {
             detail
-                .navigationTitle(pane.wrappedValue?.title ?? String(localized: "Settings"))
+                .navigationTitle(pane.wrappedValue.map(title) ?? String(localized: "Settings"))
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if let e = store.changeError {
                         SettingsErrorBanner(message: e) { store.changeError = nil }
@@ -267,6 +278,7 @@ struct SettingsWindowContent: View {
             case .outOfOffice: OutOfOfficePane()
             case .importRules: RuleImportPane()
             case .identities: IdentitiesPane()
+            case .signatures: SignaturesPane()
             case .signing: SigningPane()
             case .spaces: SpacesPane()
             case .tags: TagsPane()

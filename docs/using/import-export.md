@@ -39,6 +39,16 @@ What to know:
   restarts. A restart ends a running import; messages stored until then stay, so import only the
   rest or the whole file again (and remove the duplicates).
 
+If your Hub restarts while an import runs, the app says so: what was imported stays in the folder,
+so check it before importing again.
+
+### From Apple Mail
+
+Select the mailbox and choose **Mailbox → Export Mailbox**. Apple Mail saves a folder ending in
+`.mbox` that holds a file called `mbox`. In the Mac, iPhone and iPad apps, pick that folder (or a
+folder with several exports). In the web app and on Windows, open it and pick the file `mbox`
+inside.
+
 ### Outlook .pst files
 
 Postern doesn't import `.pst` files directly. A `.pst` is Outlook's internal database rather

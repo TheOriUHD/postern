@@ -739,3 +739,36 @@ func TestHelpers(t *testing.T) {
 		t.Errorf("editCategories remove = %v %v", next, changed)
 	}
 }
+
+// An object-specific refusal must not disable the entire mailbox. Graph can
+// reject a move to Deleted Items or a permanent delete with this exact 403.
+func TestCannotDeleteObjectIsPermanent(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		kind provider.OpKind
+		path string
+	}{
+		{"trash", provider.OpTrash, "/me/messages/refused/move"},
+		{"delete", provider.OpDelete, "/me/messages/refused/permanentDelete"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFakeGraph(t)
+			installFolders(f)
+			f.handle(http.MethodPost, tc.path, func(w http.ResponseWriter, r *http.Request, _ []byte) {
+				writeJSON(w, http.StatusForbidden, graphErr("ErrorCannotDeleteObject", "Object cannot be deleted."))
+			})
+			a := newTestAdapter(t, f, "test-token")
+			ctx := context.Background()
+			_, err := a.Apply(ctx, provider.Operation{Kind: tc.kind, Refs: []provider.MessageRef{{RemoteID: "refused"}}})
+			if !provider.IsPermanent(err) || provider.IsAuthError(err) {
+				t.Fatalf("object-specific refusal: want PermanentError, not AuthError, got %v", err)
+			}
+			if !strings.Contains(err.Error(), "ErrorCannotDeleteObject") {
+				t.Fatalf("provider error code lost: %v", err)
+			}
+			if err := a.Check(ctx); err != nil {
+				t.Fatalf("mailbox authentication should still work: %v", err)
+			}
+		})
+	}
+}
