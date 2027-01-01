@@ -694,6 +694,16 @@ func (s *Service) tagsFor(ctx context.Context, tx *store.Tx, env *mbxEnv, folder
 	return sortedUniq(out), nil
 }
 
+// warningsFor are the fake-mail hints of a received message.
+func (s *Service) warningsFor(ctx context.Context, tx *store.Tx, env *mbxEnv, row *msgRow, hdr textproto.MIMEHeader, firstTime bool, impersonates string) ([]mailapi.SecurityWarning, error) {
+	known, err := s.knownDomains(ctx, tx, env)
+	if err != nil {
+		return nil, err
+	}
+	return localWarnings(s.warnLang(ctx, env), phish.Check(phish.Input{From: mailapi.Address{Name: row.FromName, Email: row.FromEmail}, ReplyTo: row.ReplyTo,
+		Headers: hdr, KnownDomains: known, MyDomains: env.myDomains, FirstTime: firstTime, ContactEmail: impersonates})), nil
+}
+
 func (w *worker) upsertOne(ctx context.Context, tx *store.Tx, env *mbxEnv, pm *provider.Message) (*upsertResult, error) {
 	s := w.s
 	if pm.Ref.RemoteID == "" {
@@ -815,6 +825,18 @@ func (w *worker) upsertOne(ctx context.Context, tx *store.Tx, env *mbxEnv, pm *p
 			return nil, nil
 		}
 		row.setRoles(env.roles(row.FolderIDs, row.Draft))
+		if row.Outgoing && !s.isOwnMail(ctx, tx, env, row, row.Headers) {
+			row.Outgoing = false
+			if existing.Outgoing {
+				// Stored as the user's own before this was checked: no warnings yet.
+				if row.Warnings, err = s.warningsFor(ctx, tx, env, row, textproto.MIMEHeader(canonicalHeaders(row.Headers)), false, ""); err != nil {
+					return nil, err
+				}
+				if _, err := tx.Exec(`UPDATE mail_messages SET warnings = ? WHERE id = ?`, jsonString(row.Warnings), row.ID); err != nil {
+					return nil, err
+				}
+			}
+		}
 		res.changed = existing.Seen != row.Seen || existing.Flagged != row.Flagged || existing.Answered != row.Answered ||
 			existing.Draft != row.Draft || strings.Join(existing.FolderIDs, ",") != strings.Join(row.FolderIDs, ",") ||
 			strings.Join(existing.TagIDs, ",") != strings.Join(tags, ",") || existing.Subject != row.Subject
@@ -856,6 +878,7 @@ func (w *worker) upsertOne(ctx context.Context, tx *store.Tx, env *mbxEnv, pm *p
 	// New message.
 	row.TagIDs = tags
 	row.setRoles(env.roles(row.FolderIDs, row.Draft))
+	row.Outgoing = row.Outgoing && s.isOwnMail(ctx, tx, env, row, hdr)
 	if w.watch && (!row.InInbox || received.Before(env.now.Add(-watchWindow))) {
 		// Watch mode keeps only recent inbox headers (DIRECT-MODE.md §7).
 		return nil, nil
@@ -921,14 +944,11 @@ func (w *worker) upsertOne(ctx context.Context, tx *store.Tx, env *mbxEnv, pm *p
 	if row.Outgoing {
 		row.Warnings = []mailapi.SecurityWarning{}
 	} else {
-		known, err := s.knownDomains(ctx, tx, env)
-		if err != nil {
+		if row.Warnings, err = s.warningsFor(ctx, tx, env, row, hdr, firstTime, impersonates); err != nil {
 			return nil, err
 		}
-		row.Warnings = localWarnings(s.warnLang(ctx, env), phish.Check(phish.Input{From: from, ReplyTo: row.ReplyTo, Headers: hdr, KnownDomains: known,
-			MyDomains: env.myDomains, FirstTime: firstTime, ContactEmail: impersonates}))
 	}
-	res.rescue = live && notSpam && !known && !duplicate && row.InSpam && !row.Draft && !row.Outgoing && genuineSender(from.Email, hdr, row.Warnings)
+	res.rescue = live && notSpam && !known && !duplicate && row.InSpam && !row.Draft && !row.Outgoing && s.genuineSender(ctx, tx, env.mbx, from.Email, hdr, row.Warnings)
 	tid, merged, err := s.assignThread(ctx, tx, w.userID, w.id, row)
 	if err != nil {
 		return nil, err

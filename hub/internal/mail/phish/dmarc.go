@@ -6,7 +6,7 @@ import (
 )
 
 // DMARCPassed reports whether the receiving provider's topmost
-// Authentication-Results (which a sender can't forge) says DMARC passed for
+// Authentication-Results (whether it is the provider's own is the caller's check) says DMARC passed for
 // the From domain reg. Brand logos need this; DKIM alone is not enough.
 func DMARCPassed(h textproto.MIMEHeader, reg string) bool {
 	if h == nil || reg == "" {
@@ -26,4 +26,24 @@ func DMARCPassed(h textproto.MIMEHeader, reg string) bool {
 		}
 	}
 	return false
+}
+
+// AuthservID is the name of the server that wrote the topmost
+// Authentication-Results, "" when there is none or it gives no name
+// (Exchange starts with the results).
+func AuthservID(h textproto.MIMEHeader) string {
+	vals := h.Values("Authentication-Results")
+	if len(vals) == 0 {
+		return ""
+	}
+	id := authservID(vals[0])
+	if strings.Contains(id, "=") {
+		return ""
+	}
+	return id
+}
+
+// DMARCFailed reports whether the receiving server says DMARC failed.
+func DMARCFailed(h textproto.MIMEHeader) bool {
+	return receiverAuthResults(h)["dmarc"]["fail"]
 }

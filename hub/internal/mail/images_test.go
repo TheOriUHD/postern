@@ -21,7 +21,7 @@ func TestRemoteImagesForEstablishedSenders(t *testing.T) {
 	acct := imapAccount("me@example.com")
 	e := newTestEnv(t, acct)
 	now := e.clock.now()
-	pass := authHeader(`mx.google.com; dkim=pass header.i=@amazon.de header.s=x; spf=pass smtp.mailfrom=bounces.amazon.de; dmarc=pass (p=QUARANTINE) header.from=amazon.de`)
+	pass := authHeader(`mx.example.com; dkim=pass header.i=@amazon.de header.s=x; spf=pass smtp.mailfrom=bounces.amazon.de; dmarc=pass (p=QUARANTINE) header.from=amazon.de`)
 	// amazon.de: verified, 4 messages over 10 days from different addresses.
 	acct.Deliver("INBOX", msg("a1@x", "Order", addr("Amazon", "bestellbestaetigung@amazon.de"), now.Add(-10*24*time.Hour), pass))
 	acct.Deliver("INBOX", msg("a2@x", "Shipped", addr("Amazon", "versandbestaetigung@amazon.de"), now.Add(-6*24*time.Hour), pass))
@@ -31,15 +31,15 @@ func TestRemoteImagesForEstablishedSenders(t *testing.T) {
 	acct.Deliver("INBOX", msg("a5@x", "Unsigned", addr("Amazon", "order-update@amazon.de"), now.Add(-30*time.Minute)))
 	// A verified newcomer: one message only.
 	acct.Deliver("INBOX", msg("n1@x", "Hello", addr("New", "hi@newshop.example"), now.Add(-time.Hour),
-		authHeader(`mx.google.com; dmarc=pass header.from=newshop.example`)))
+		authHeader(`mx.example.com; dmarc=pass header.from=newshop.example`)))
 	// Unknown person on Gmail, verified by Gmail, several messages.
 	for i, d := range []time.Duration{240, 120, 1} {
 		acct.Deliver("INBOX", msg("g"+string(rune('1'+i))+"@x", "Hi", addr("Stranger", "stranger123@gmail.com"), now.Add(-d*time.Hour),
-			authHeader(`mx.google.com; dkim=pass header.i=@gmail.com; dmarc=pass header.from=gmail.com`)))
+			authHeader(`mx.example.com; dkim=pass header.i=@gmail.com; dmarc=pass header.from=gmail.com`)))
 	}
 	// A forged-looking authentication line added below the provider's (ignored).
 	acct.Deliver("INBOX", msg("f1@x", "Forged", addr("Shop", "deals@amazon.de"), now.Add(-time.Hour), func(m *provider.Message) {
-		m.Headers = textproto.MIMEHeader{"Authentication-Results": {`mx.google.com; dmarc=fail header.from=amazon.de`, `evil; dmarc=pass header.from=amazon.de`}}
+		m.Headers = textproto.MIMEHeader{"Authentication-Results": {`mx.example.com; dmarc=fail header.from=amazon.de`, `evil; dmarc=pass header.from=amazon.de`}}
 	}))
 	mbx := e.addMailbox(userA, acct)
 	e.sync(mbx.ID)

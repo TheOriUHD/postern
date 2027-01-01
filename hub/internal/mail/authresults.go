@@ -1,0 +1,160 @@
+package mail
+
+import (
+	"context"
+	"net/textproto"
+	"net/url"
+	"time"
+
+	"postern/hub/internal/mail/phish"
+	"postern/hub/internal/provider"
+)
+
+// Whose sender check it is. Authentication-Results say that a mail really came
+// from its sender, but only those of the mailbox's own server count. Most
+// servers add theirs on top; one that adds none leaves what the sender wrote,
+// "dmarc=pass" included. So a pass counts only from a name that belongs to the
+// mailbox's server, or that most of this mailbox's mail carries. A failed check
+// needs no such trust: nobody forges one against themselves.
+
+const (
+	authHistory = 200 // newest received messages looked at
+	authMin     = 10  // and at least this many of them with the name
+	authKeep    = time.Hour
+	authRetry   = time.Minute // while no name stands out (a new mailbox)
+)
+
+// authNames: registrable domains under which a provider's servers name
+// themselves, where that isn't the domain of its IMAP host.
+var authNames = map[string][]string{
+	"gmail.com":      {"google.com"},
+	"googlemail.com": {"google.com"},
+	"me.com":         {"icloud.com", "apple.com"},
+	"icloud.com":     {"me.com", "apple.com"},
+	"aol.com":        {"yahoo.com"},
+	"fastmail.com":   {"messagingengine.com"},
+}
+
+type authName struct {
+	name string // "" when none stands out
+	at   time.Time
+}
+
+// trustsAuthResults reports whether the topmost Authentication-Results of a
+// message in mbx were written by the mailbox's own server.
+func (s *Service) trustsAuthResults(ctx context.Context, q querier, mbx *mailboxRow, hdr map[string][]string) bool {
+	h := textproto.MIMEHeader(canonicalHeaders(hdr))
+	if mbx == nil || len(h.Values("Authentication-Results")) == 0 {
+		return false
+	}
+	id := phish.AuthservID(h)
+	switch provider.Kind(mbx.Provider) {
+	case provider.KindMicrosoft:
+		return true // Exchange always adds its own, mostly without a name
+	case provider.KindGmail:
+		return phish.Registrable(id) == "google.com"
+	}
+	if id == "" {
+		return false
+	}
+	own := []string{phish.Registrable(lower(mbx.Email))}
+	if phish.Freemail(own[0]) || mbx.Config.IMAP != nil {
+		own = append(own, authNames[own[0]]...)
+	}
+	if mbx.Config.IMAP != nil {
+		host := phish.Registrable(lower(mbx.Config.IMAP.Host))
+		own = append(append(own, host), authNames[host]...)
+	}
+	if u, err := url.Parse(mbx.Config.JMAPSessionURL); err == nil && u.Hostname() != "" {
+		host := phish.Registrable(lower(u.Hostname()))
+		own = append(append(own, host), authNames[host]...)
+	}
+	reg := phish.Registrable(id)
+	for _, o := range own {
+		if o != "" && (reg == o || id == o) {
+			return true
+		}
+	}
+	return id == s.usualAuthName(ctx, q, mbx.ID)
+}
+
+// usualAuthName is the name at least half of the mailbox's recent mail carries
+// in its topmost Authentication-Results.
+func (s *Service) usualAuthName(ctx context.Context, q querier, mailboxID string) string {
+	now := s.nowUTC()
+	s.authMu.Lock()
+	c, ok := s.authUsual[mailboxID]
+	s.authMu.Unlock()
+	if keep := authKeep; ok {
+		if c.name == "" {
+			keep = authRetry
+		}
+		if d := now.Sub(c.at); d >= 0 && d < keep {
+			return c.name
+		}
+	}
+	rows, err := queryStrings(ctx, q, `SELECT headers FROM mail_messages WHERE mailbox_id = ? AND outgoing = 0 AND draft = 0 AND in_spam = 0
+		ORDER BY received_at DESC LIMIT ?`, mailboxID, authHistory)
+	if err != nil {
+		return ""
+	}
+	count, best := map[string]int{}, ""
+	for _, raw := range rows {
+		id := phish.AuthservID(textproto.MIMEHeader(canonicalHeaders(parseJSON[map[string][]string](raw))))
+		if id == "" {
+			continue
+		}
+		if count[id]++; count[id] > count[best] || best == "" {
+			best = id
+		}
+	}
+	if count[best] < authMin || count[best]*2 < len(rows) {
+		best = ""
+	}
+	s.authMu.Lock()
+	if s.authUsual == nil {
+		s.authUsual = map[string]authName{}
+	}
+	s.authUsual[mailboxID] = authName{name: best, at: now}
+	s.authMu.Unlock()
+	return best
+}
+
+// verifiedSender reports mail that the mailbox's server checked to come from
+// reg (DMARC, or a DKIM signature of that domain).
+func (s *Service) verifiedSender(ctx context.Context, q querier, mbx *mailboxRow, hdr map[string][]string, reg string) bool {
+	return phish.AuthenticatedDomain(textproto.MIMEHeader(canonicalHeaders(hdr)), reg) && s.trustsAuthResults(ctx, q, mbx, hdr)
+}
+
+// verifiedSenderOf is verifiedSender for a stored message.
+func (s *Service) verifiedSenderOf(ctx context.Context, m *msgRow, hdr map[string][]string, reg string) bool {
+	mbx, err := s.loadMailbox(ctx, s.d.Store.R, m.UserID, m.MailboxID)
+	return err == nil && s.verifiedSender(ctx, s.d.Store.R, mbx, hdr, reg)
+}
+
+// isOwnMail decides whether a message with one of the user's own addresses as
+// its sender is really theirs. Anyone can write that address into From; such
+// mail must not pass as sent by the user (no warnings, images load, its
+// recipients become contacts). It is theirs in Sent and Drafts, when their
+// server verified it, and when they have the same message in Sent. Without any
+// check by the server, mail outside Inbox and Spam counts as filed by them.
+func (s *Service) isOwnMail(ctx context.Context, q querier, env *mbxEnv, row *msgRow, hdr map[string][]string) bool {
+	if row.Draft || row.InSent || row.InDrafts {
+		return true
+	}
+	if s.verifiedSender(ctx, q, env.mbx, hdr, phish.Registrable(row.FromEmail)) {
+		return true
+	}
+	h := textproto.MIMEHeader(canonicalHeaders(hdr))
+	checked := len(h.Values("Authentication-Results")) > 0
+	if !checked && !row.InInbox && !row.InSpam {
+		return true
+	}
+	if row.MessageIDHeader == "" || phish.DMARCFailed(h) {
+		return false
+	}
+	var x int
+	return q.QueryRowContext(ctx, `SELECT 1 FROM mail_messages WHERE user_id = ? AND message_id_header = ? AND in_sent = 1
+		UNION ALL SELECT 1 FROM mail_sent_log WHERE user_id = ? AND message_id_header = ? LIMIT 1`,
+		row.UserID, row.MessageIDHeader, row.UserID, row.MessageIDHeader).Scan(&x) == nil
+}

@@ -3,7 +3,6 @@ package mail
 import (
 	"context"
 	"errors"
-	"net/textproto"
 	"time"
 
 	"postern/hub/internal/mail/mailapi"
@@ -23,9 +22,9 @@ import (
 
 // genuineSender reports mail that verifiably comes from its sender's domain
 // and isn't probably fake.
-func genuineSender(email string, h textproto.MIMEHeader, ws []mailapi.SecurityWarning) bool {
+func (s *Service) genuineSender(ctx context.Context, q querier, mbx *mailboxRow, email string, h map[string][]string, ws []mailapi.SecurityWarning) bool {
 	reg := phish.Registrable(lower(email))
-	return reg != "" && phish.Risk(ws) != phish.RiskDangerous && (phish.AuthenticatedDomain(h, reg) || phish.DMARCPassed(h, reg))
+	return reg != "" && phish.Risk(ws) != phish.RiskDangerous && s.verifiedSender(ctx, q, mbx, h, reg)
 }
 
 func msgTime(v string) time.Time {

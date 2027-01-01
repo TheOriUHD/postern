@@ -20,7 +20,7 @@ func TestNotSpamIsRemembered(t *testing.T) {
 		n++
 		id := string(rune('a'+n)) + "@x"
 		acc.Deliver("Junk", msg(id, "Mail "+id, addr("Shop", from), e.clock.now().Add(-time.Second), func(m *provider.Message) {
-			m.Headers = textproto.MIMEHeader{"Authentication-Results": {"mx.test; dkim=pass header.d=" + auth + "; dmarc=pass header.from=" + auth}}
+			m.Headers = textproto.MIMEHeader{"Authentication-Results": {"mx.example.com; dkim=pass header.d=" + auth + "; dmarc=pass header.from=" + auth}}
 		}))
 		e.sync(mb.ID)
 		return id

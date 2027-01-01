@@ -93,6 +93,9 @@ type Service struct {
 	// pgpGen counts the OpenPGP keys learned (signatures.go): a cached body
 	// whose signature was checked before a new key arrived is checked again.
 	pgpGen atomic.Int64
+
+	authMu    sync.Mutex
+	authUsual map[string]authName // mailbox id → who signs its sender checks (authresults.go)
 	// smimeRoots are the trusted S/MIME roots (nil: the system's; tests).
 	smimeRoots *x509.CertPool
 	// imports are the import jobs (importexport.go).

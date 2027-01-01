@@ -83,7 +83,7 @@ func (s *Service) addBrands(ctx context.Context, userID string, rows []*msgRow, 
 		if hdr == nil {
 			hdr = s.messageHeaders(ctx, m.ID)
 		}
-		if !phish.DMARCPassed(textproto.MIMEHeader(canonicalHeaders(hdr)), reg) {
+		if !phish.DMARCPassed(textproto.MIMEHeader(canonicalHeaders(hdr)), reg) || !s.verifiedSenderOf(ctx, m, hdr, reg) {
 			continue
 		}
 		u := s.signer.UserURL(brandURLPrefx+reg, userID, exp)

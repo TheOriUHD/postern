@@ -3,7 +3,6 @@ package mail
 import (
 	"bytes"
 	"context"
-	"net/textproto"
 	"strings"
 
 	"github.com/ProtonMail/go-crypto/openpgp"
@@ -148,9 +147,17 @@ func (s *Service) learnPGPKeys(ctx context.Context, userID string, m *msgRow, ra
 		return
 	}
 	from := strings.ToLower(strings.TrimSpace(m.FromEmail))
-	genuine := genuineSender(from, textproto.MIMEHeader(m.Headers), m.Warnings)
+	mbx, err := s.loadMailbox(ctx, s.d.Store.R, userID, m.MailboxID)
+	if err != nil {
+		return
+	}
+	hdr := m.Headers
+	if hdr == nil {
+		hdr = s.messageHeaders(ctx, m.ID)
+	}
+	genuine := s.genuineSender(ctx, s.d.Store.R, mbx, from, hdr, m.Warnings)
 	changed := false
-	err := s.d.Store.Tx(ctx, func(tx *store.Tx) error {
+	err = s.d.Store.Tx(ctx, func(tx *store.Tx) error {
 		now := store.Now()
 		for _, k := range keys {
 			var old []byte
