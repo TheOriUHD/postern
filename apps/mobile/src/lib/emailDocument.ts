@@ -70,6 +70,8 @@ img{max-width:100%!important;height:auto!important;box-sizing:border-box;}
 ${PLACEHOLDER_CSS}
 table{max-width:100%!important;}
 td,th{word-break:normal;}
+:where(th,thead td){overflow-wrap:break-word}
+:where(th,thead td) :where(table,div,p,a){overflow-wrap:anywhere}
 pre,code{white-space:pre-wrap;}
 blockquote{margin:0 0 0 .6em;padding-left:.8em;border-left:3px solid ${themed ? "rgba(128,128,128,.45)" : "#d0d0d0"};color:inherit;}
 ${darkFix}

@@ -747,6 +747,13 @@ export function adaptElementForDark(el: Element): void {
 const PLACEHOLDER_CSS = `.mc-img-off{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:24px;min-height:24px;max-width:100%;padding:2px 8px;overflow:hidden;vertical-align:middle;border-radius:6px;border:1px dashed color-mix(in srgb,currentColor 30%,transparent);background:color-mix(in srgb,currentColor 6%,transparent);color:var(--m-muted,#5b5e68);font:500 12px/1.3 var(--font-ui,system-ui,sans-serif);text-align:center;text-decoration:none}`;
 
 /**
+ * "anywhere" lets a narrow column shrink to single letters ("Status" one letter per line), so the
+ * words of a table heading stay whole. Layout inside a heading cell, and links, still break.
+ */
+const HEADING_CSS = `:where(th,thead td){overflow-wrap:break-word}
+:where(th,thead td) :where(table,div,p,a){overflow-wrap:anywhere}`;
+
+/**
  * Base styles for a message drawn in the page. `:where()` keeps them weaker than anything the
  * message says itself. Colours follow the app's theme unless the message sits on "paper".
  */
@@ -758,6 +765,7 @@ export const MAIL_INLINE_CSS = `
 .mc-body{display:flow-root;font:14.5px/1.6 var(--font-ui,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif);color:var(--m-ink);overflow-wrap:anywhere;word-wrap:break-word;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 :where(.mc-body) img{max-width:100%;height:auto}
 :where(.mc-body) table{max-width:100%}
+${HEADING_CSS}
 :where(.mc-body) pre{white-space:pre-wrap}
 :where(.mc-body) blockquote{margin:12px 0;padding:0 0 0 12px;border-left:3px solid var(--m-line);color:var(--m-muted)}
 :where(.mc-body) a{color:var(--m-link)}
@@ -778,6 +786,7 @@ html{scrollbar-width:none}
 body{font:14.5px/1.6 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#17181c;word-wrap:break-word;overflow-wrap:anywhere;padding:2px 1px 6px}
 img{max-width:100%;height:auto}
 table{max-width:100%}
+${HEADING_CSS}
 pre{white-space:pre-wrap}
 blockquote{margin:12px 0;padding:0 0 0 12px;border-left:3px solid #d8d9de;color:#5b5e68}
 a{color:#2f5bd3}

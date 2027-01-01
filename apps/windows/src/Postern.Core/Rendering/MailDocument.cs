@@ -69,6 +69,12 @@ public static partial class MailDocument
         _ => "",
     };
 
+    /// <summary>
+    /// "anywhere" lets a narrow column shrink to single letters ("Status" one letter per line), so the
+    /// words of a table heading stay whole. Layout inside a heading cell, and links, still break.
+    /// </summary>
+    private const string HeadingCss = ":where(th,thead td){overflow-wrap:break-word;}:where(th,thead td) :where(table,div,p,a){overflow-wrap:anywhere;}";
+
     /// <summary>The full document, or null when it would be too large for the WebView (show the text instead).</summary>
     /// <param name="zoom">Text size (1 = 100 %), from Ctrl+plus / Ctrl+minus.</param>
     /// <param name="header">Printed above the message (hidden on screen).</param>
@@ -111,7 +117,7 @@ public static partial class MailDocument
         sb.Append("html{scrollbar-width:thin;}html,body{margin:0;padding:0;}");
         if (Math.Abs(zoom - 1) > 0.001) sb.Append("html{zoom:").Append(zoom.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)).Append(";}");
         sb.Append("body{font-family:'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;font-size:14px;line-height:1.5;word-wrap:break-word;overflow-wrap:anywhere;padding:16px 24px;}");
-        sb.Append("img{max-width:100%!important;height:auto!important;}table{max-width:100%!important;}");
+        sb.Append("img{max-width:100%!important;height:auto!important;}table{max-width:100%!important;}").Append(HeadingCss);
         sb.Append("pre,code{white-space:pre-wrap;}blockquote{margin:0 0 0 .6em;padding-left:.8em;border-left:3px solid #d0d0d0;}");
         sb.Append(".mc-text{font:inherit;margin:0;white-space:pre-wrap;}.mc-encrypted{opacity:.75;margin:0 0 12px;}");
         sb.Append(".mc-ph{display:none;}@media print{html,body{background:#fff!important;color:#000!important;} a{color:#1a47c0!important;} body{padding:0;} .mc-ph{display:block;font-size:12px;line-height:1.45;color:#000;border-bottom:1px solid #999;padding:0 0 8px;margin:0 0 12px;} .mc-ph h1{font-size:18px;margin:0 0 6px;}}");
@@ -176,7 +182,7 @@ public static partial class MailDocument
             sb.Append(".mc-head{font-size:13px;line-height:1.45;margin:0 0 8px;} .mc-head b{font-size:14px;font-weight:600;} .mc-date{float:right;margin-left:12px;}");
             sb.Append(".mc-sheet{background:#ffffff;color:#1b1b1b;border-radius:8px;padding:16px 20px;box-shadow:0 0 0 1px rgba(0,0,0,.08);}");
             sb.Append(".mc-sheet a{color:#2f5fe8;} .mc-att{margin-top:4px;} .mc-missing{color:#6b6b6b;font-style:italic;}");
-            sb.Append("img{max-width:100%!important;height:auto!important;}table{max-width:100%!important;}");
+            sb.Append("img{max-width:100%!important;height:auto!important;}table{max-width:100%!important;}").Append(HeadingCss);
             sb.Append("pre,code{white-space:pre-wrap;}blockquote{margin:0 0 0 .6em;padding-left:.8em;border-left:3px solid #d0d0d0;}");
             sb.Append(".mc-text{font:inherit;margin:0;white-space:pre-wrap;}");
             sb.Append("@media print{html,body{background:#fff!important;color:#000!important;padding:0;} .mc-head,.mc-head b{color:#000!important;}");

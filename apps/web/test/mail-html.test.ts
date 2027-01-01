@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COPY_LEND_MS, frameFocusStep, shouldLendForCopy } from "../src/features/mail/frameFocus";
-import { frameDarkCss, frameDocument, keepBackgroundOnDark, keepTextColorOnDark, mailCssIsSafe, mailTraits, mediaVerdict, safeHref, safeImageSrc, scopeMailCss, tidyBlockedImages, wantsFrame } from "../src/features/mail/mailHtml";
+import { frameDarkCss, frameDocument, MAIL_INLINE_CSS, keepBackgroundOnDark, keepTextColorOnDark, mailCssIsSafe, mailTraits, mediaVerdict, safeHref, safeImageSrc, scopeMailCss, tidyBlockedImages, wantsFrame } from "../src/features/mail/mailHtml";
 
 describe("message HTML", () => {
   it("WB-01: a simple message in the frame takes the dark theme's colours, and only plain colour values reach its CSS", () => {
@@ -10,6 +10,14 @@ describe("message HTML", () => {
     expect(css).toContain("a{color:color-mix(in oklab, #3b6cf6 70%, white)}");
     expect(frameDarkCss({ ink: "red}body{background:url(x)", muted: "", line: "", link: "" })).not.toContain("url(");
     expect(frameDocument("<p>hi</p>", "https://hub.example", css)).toContain("body{color:#ececf0}");
+  });
+
+  it("keeps the words of a table heading whole, in the page and in the frame", () => {
+    for (const css of [MAIL_INLINE_CSS, frameDocument("", "https://hub.example")]) {
+      expect(css).toContain(":where(th,thead td){overflow-wrap:break-word}");
+      // A heading cell used for layout, or holding a long link, must still fit the pane.
+      expect(css).toContain(":where(th,thead td) :where(table,div,p,a){overflow-wrap:anywhere}");
+    }
   });
 
   it("R-16: blocked images become a quiet box, spacers disappear", () => {
