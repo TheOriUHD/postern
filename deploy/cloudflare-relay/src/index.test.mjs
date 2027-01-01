@@ -392,7 +392,7 @@ test('a sealed preview and a wake reason reach the device unchanged', async () =
   assert.equal(apple.calls.length, 2);
   const byToken = Object.fromEntries(apple.calls.map((c) => [c.url.split('/').pop(), c.body]));
   assert.equal(byToken[TOKEN_A].sealed, sealed);
-  assert.deepEqual(byToken[TOKEN_A].aps.alert, { title: 'New mail' });
+  assert.deepEqual(byToken[TOKEN_A].aps.alert, { title: 'New mail', body: 'Open Postern to view your mail.' });
   assert.equal(byToken[TOKEN_B].reason, 'unlock');
 });
 

@@ -5,6 +5,7 @@ export const PRODUCTION_URL = 'https://api.push.apple.com';
 export const SANDBOX_URL = 'https://api.sandbox.push.apple.com';
 export const MAX_PAYLOAD_BYTES = 4096;
 export const DEFAULT_ALERT_TITLE = 'New mail';
+export const SEALED_ALERT_BODY = 'Open Postern to view your mail.';
 
 // Apple accepts a provider token for an hour and refuses new ones more often than every 20 minutes.
 export const TOKEN_LIFETIME_MS = 40 * 60 * 1000;
@@ -62,7 +63,10 @@ export function buildPayload(hubId, m) {
   if (p.type === 'mail') {
     const alert = { title: p.title || DEFAULT_ALERT_TITLE };
     if (p.subtitle) alert.subtitle = p.subtitle;
-    if (p.body) alert.body = p.body;
+    // Apple hands a push to the notification extension only for sure with a title and a body. A sealed preview has
+    // no readable body, so a generic one stands in until the extension replaces it.
+    const body = p.body || (p.sealed ? SEALED_ALERT_BODY : '');
+    if (body) alert.body = body;
     aps = { alert };
     if (p.badge !== undefined && p.badge !== null) aps.badge = p.badge;
     const sound = apnsSound(p.sound);
