@@ -192,6 +192,7 @@ func isThrottleCode(code string) bool {
 
 // Codes on 403 that are permanent but unrelated to credentials.
 var permanent403 = map[string]bool{
+	"errorcannotdeleteobject":       true,
 	"errorquotaexceeded":            true,
 	"errorsendasdenied":             true,
 	"errormessagesizeexceeded":      true,
