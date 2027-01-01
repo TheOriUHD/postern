@@ -9,11 +9,16 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"strings"
+	"syscall"
+	"time"
 
+	"postern/hub/internal/core"
 	"postern/hub/internal/httpx"
 	"postern/hub/internal/mail/compose"
 	"postern/hub/internal/mail/compose/mimebuild"
@@ -107,6 +112,46 @@ func validBaseURL(raw string) (string, error) {
 	return raw, nil
 }
 
+// newAIClient reaches servers in the local network too (Ollama on the Hub or
+// another machine), but never link-local addresses, where cloud machines offer
+// their own credentials, and follows no redirect to another host.
+func newAIClient(dev bool) *http.Client {
+	dialer := &net.Dialer{Timeout: 10 * time.Second, Control: func(_, address string, _ syscall.RawConn) error {
+		host, _, err := net.SplitHostPort(address)
+		if err != nil {
+			return err
+		}
+		ip, err := netip.ParseAddr(host)
+		if err != nil || !dev && (ip.Unmap().IsLinkLocalUnicast() || ip.IsUnspecified()) {
+			return fmt.Errorf("%w (%s)", ErrBlockedAddress, host)
+		}
+		return nil
+	}}
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.DialContext = dialer.DialContext
+	return &http.Client{Timeout: 90 * time.Second, Transport: tr, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 3 || req.URL.Hostname() != via[0].URL.Hostname() {
+			return errors.New("redirected to another server")
+		}
+		return nil
+	}}
+}
+
+// aiMayUseLAN reports whether a user may name an AI server inside the Hub's
+// own network: the Hub's admins on a Hub of their own. Anyone else could use
+// the Hub to knock on machines they can't reach themselves.
+func (s *Service) aiMayUseLAN(ctx context.Context, userID string) bool {
+	if s.d.Config != nil && s.d.Config.Dev {
+		return true
+	}
+	if s.d.Config != nil && s.d.Config.Hosted.Enabled {
+		return false
+	}
+	var role string
+	err := s.d.Store.R.QueryRowContext(ctx, `SELECT role FROM users WHERE id = ?`, userID).Scan(&role)
+	return err == nil && role == core.RoleAdmin
+}
+
 func (s *Service) handlePutAIConfig(w http.ResponseWriter, r *http.Request) error {
 	p := httpx.MustPrincipal(r)
 	var in aiConfigInput
@@ -134,6 +179,9 @@ func (s *Service) handlePutAIConfig(w http.ResponseWriter, r *http.Request) erro
 	if in.BaseURL != nil {
 		if next.BaseURL, err = validBaseURL(*in.BaseURL); err != nil {
 			return err
+		}
+		if u, err := url.Parse(next.BaseURL); err == nil && next.BaseURL != "" && !s.aiMayUseLAN(r.Context(), p.UserID) && checkHostLiteral(u, false) != nil {
+			return httpx.E(http.StatusForbidden, httpx.CodeForbidden, "Only an admin of this Hub can use an AI server in its own network.")
 		}
 	}
 	if next.Provider == ProviderOpenAICompatible {
@@ -182,6 +230,7 @@ const (
 )
 
 type aiClientConfig struct {
+	client                        *http.Client
 	provider, model, baseURL, key string
 	maxTokens                     int // 0: aiMaxTokens
 	// newParams: the endpoint refused max_tokens or temperature, as OpenAI's
@@ -215,7 +264,10 @@ func (s *Service) aiClientFor(ctx context.Context, userID string, task aiTask) (
 	if c == nil || c.Provider == "" {
 		return nil, notConfigured("AI assist is not configured. Add a provider and API key in settings.")
 	}
-	out := &aiClientConfig{provider: c.Provider, model: c.Model, baseURL: c.BaseURL}
+	out := &aiClientConfig{provider: c.Provider, model: c.Model, baseURL: c.BaseURL, client: s.aiPublic}
+	if s.aiMayUseLAN(ctx, userID) {
+		out.client = s.aiClient
+	}
 	if len(c.key) > 0 {
 		k, err := s.d.Vault.Open(ctx, userID, c.key, aiKeyAAD(userID))
 		if err != nil {
@@ -310,7 +362,7 @@ func (s *Service) complete(ctx context.Context, c *aiClientConfig, system, user 
 		req.Header.Set(k, v)
 	}
 	req.Header.Set("User-Agent", s.userAgent)
-	res, err := s.aiClient.Do(req)
+	res, err := c.client.Do(req)
 	if err != nil {
 		s.log.Warn("ai request failed", "provider", c.provider, "err", err)
 		return "", httpx.E(http.StatusBadGateway, httpx.CodeProviderError, "The AI provider could not be reached")

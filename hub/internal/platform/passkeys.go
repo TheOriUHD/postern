@@ -125,6 +125,11 @@ func (p *Platform) handlePasskeyRegisterBegin(w http.ResponseWriter, r *http.Req
 	if err != nil {
 		return internal(err)
 	}
+	// A passkey signs in by itself, also after the password was changed and this
+	// device removed: adding one needs the same proof as changing the password.
+	if err := p.confirmFromBody(w, r, pr, u); err != nil {
+		return err
+	}
 	wu, err := p.loadWAUser(ctx, u)
 	if err != nil {
 		return internal(err)

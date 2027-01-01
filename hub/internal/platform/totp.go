@@ -119,6 +119,10 @@ func (p *Platform) handleTOTPSetup(w http.ResponseWriter, r *http.Request) error
 	if u.totpEnabled() {
 		return httpx.Conflict("Two-factor authentication is already enabled. Disable it first to set up a new authenticator.", nil)
 	}
+	// Whoever sets this up decides who can sign in from then on.
+	if err := p.confirmFromBody(w, r, pr, u); err != nil {
+		return err
+	}
 	key, err := totp.Generate(totp.GenerateOpts{
 		Issuer:      p.hubName(ctx),
 		AccountName: u.Email,

@@ -43,8 +43,9 @@ type Service struct {
 
 	// unsubscribeClient performs RFC 8058 one-click POSTs (SSRF-guarded).
 	unsubscribeClient *http.Client
-	// aiClient talks to the configured AI provider.
-	aiClient *http.Client
+	// aiClient talks to the configured AI provider, aiPublic for users who may
+	// not reach into the Hub's own network (aiMayUseLAN).
+	aiClient, aiPublic *http.Client
 	// anthropicBaseURL is the Messages API origin (overridable in tests).
 	anthropicBaseURL string
 
@@ -109,7 +110,8 @@ func New(d *deps.Deps, core mailapi.Core) (*Service, error) {
 		newMessageID:      func(domain string) string { return toLowerULID() + "@" + domain },
 		userAgent:         version.ProductName + "/" + version.Version,
 		unsubscribeClient: NewGuardedClient(dev, 15*time.Second),
-		aiClient:          &http.Client{Timeout: 90 * time.Second},
+		aiClient:          newAIClient(dev),
+		aiPublic:          NewGuardedClient(dev, 90*time.Second),
 		anthropicBaseURL:  "https://api.anthropic.com",
 		steps:             map[string]StepRunner{},
 		rulesCache:        map[string][]mailapi.Rule{},

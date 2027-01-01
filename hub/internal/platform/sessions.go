@@ -91,12 +91,36 @@ func (p *Platform) Authenticate(r *http.Request) (*core.Principal, error) {
 		}
 		return nil, err
 	}
+	if pr.Client == core.ClientWatchOS && !watchMay(r) {
+		if isLenient(r.URL.Path) {
+			return nil, nil
+		}
+		return nil, errNotOnWatch
+	}
 	p.noteLocale(pr.DeviceID, r)
 	// The web app and the watch app both read mail from the Hub, so both need its full copy.
 	if pr.ReadsThroughHub() && isWebAppUse(r.URL.Path) {
 		p.noteWebActivity(pr.UserID)
 	}
 	return pr, nil
+}
+
+var errNotOnWatch = httpx.E(http.StatusForbidden, httpx.CodeForbidden, "This can't be done from Apple Watch. Use the iPhone app or the web app.")
+
+// watchMay reports what an Apple Watch may ask for: mail. Its sign-in hangs on
+// the iPhone's and is the easiest to lose, so it can't connect devices, change
+// how the account is protected, or send mail elsewhere by rule.
+func watchMay(r *http.Request) bool {
+	path := r.URL.Path
+	if path == "/api/v1/mailboxes" || strings.HasPrefix(path, "/api/v1/mailboxes/") {
+		return r.Method == http.MethodGet
+	}
+	for _, p := range []string{"account", "pairing", "devices", "auth/app-code", "admin", "rules"} {
+		if path == "/api/v1/"+p || strings.HasPrefix(path, "/api/v1/"+p+"/") {
+			return false
+		}
+	}
+	return true
 }
 
 var errSessionExpired = httpx.Unauthorized("Your session has expired. Please sign in again.")
@@ -142,6 +166,11 @@ func (p *Platform) resolveToken(ctx context.Context, token string, viaCookie boo
 	}
 	if disabled != 0 || delReq != 0 {
 		return nil, httpx.Unauthorized("This account has been disabled.")
+	}
+	if pr.Client == core.ClientWeb && !viaCookie {
+		// A browser's session lives in its cookie. Sent as a bearer token it
+		// would pass for an app's and skip what browsers have to confirm.
+		return nil, errSessionExpired
 	}
 	pr.ViaCookie = viaCookie
 	pr.CreatedAt, _ = store.ParseTime(created)

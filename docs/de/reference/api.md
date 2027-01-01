@@ -243,8 +243,8 @@ Zugriff: **public** (keine Anmeldung), **user** (jeder angemeldete Nutzer), **ad
 | `PATCH /account` | user | Namen oder Anmelde-E-Mail-Adresse ändern. |
 | `DELETE /account` | user | Das eigene Konto löschen. |
 | `POST /account/password` | user | Das Passwort ändern. |
-| `POST /account/totp/setup`, `.../enable`, `.../disable` | user | TOTP einrichten, einschalten oder ausschalten. |
-| `GET /account/passkeys`, `POST /account/passkeys/register/begin`, `.../finish`, `DELETE /account/passkeys/{id}` | user | Passkeys auflisten, hinzufügen und entfernen. |
+| `POST /account/totp/setup`, `.../enable`, `.../disable` | user | TOTP einrichten, einschalten oder ausschalten. `setup` braucht `password` (oder `code`), wenn die Anmeldung länger als 10 Minuten her ist. |
+| `GET /account/passkeys`, `POST /account/passkeys/register/begin`, `.../finish`, `DELETE /account/passkeys/{id}` | user | Passkeys auflisten, hinzufügen und entfernen. `begin` braucht `password` (oder `code`), wenn die Anmeldung länger als 10 Minuten her ist. |
 | `GET /account/security-events` | user | Dein Sicherheitsprotokoll. |
 | `GET /account/export` | user | Die Daten deines Kontos exportieren. |
 | `GET /devices` | user | Deine angemeldeten Geräte. |

@@ -101,7 +101,7 @@ MESSAGE") and S/MIME, and shows a badge next to the sender. The signature file i
 |---|---|
 | **Signed** | The signature is correct, the message was not changed, and the signer is the sender. |
 | **Signature invalid** | The message was changed after it was signed, or the signature is broken. Be careful with it. |
-| **Signature not trusted** | The signature is correct, but the certificate is self-signed, expired, not issued by a known authority, or belongs to another address than the sender's. |
+| **Signature not trusted** | The signature is correct, but the certificate is self-signed, expired, not issued by a known authority, or belongs to another address than the sender's. Also when only a part of the message is signed (a mailing list added a footer, or somebody wrote text beside it), when it has several signatures, or when a PGP key isn't confirmed to be the sender's. |
 | **Signed, key unknown** | A PGP signature for a key your Hub doesn't know yet. |
 
 Click the badge for the details: PGP or S/MIME, the signer, the key or certificate fingerprint
@@ -111,7 +111,9 @@ S/MIME certificates are checked against the authorities Mozilla trusts for email
 into Postern, and then against those your Hub or device trusts itself.
 PGP keys are learned from mail you receive: from the `Autocrypt` header that many mail programs
 add, and from public keys attached to a message (`application/pgp-keys`). A key from an
-Autocrypt header is only taken for the address the message comes from. Keys are stored for your
+Autocrypt header is only taken for the address the message comes from. A key counts as the sender's only
+when it came in a message whose sender your mail server verified (DMARC or DKIM), because anyone can
+make a key with somebody else's address in it. Keys are stored for your
 account only, in the encrypted mail database on your Hub, and removed with your account.
 Postern doesn't look keys up on key servers, and it doesn't decrypt encrypted mail.
 

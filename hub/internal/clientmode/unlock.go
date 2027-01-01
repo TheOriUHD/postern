@@ -270,7 +270,7 @@ func (e *Engine) handleUnlockWithPassword(w http.ResponseWriter, r *http.Request
 
 // passwordFields are the request bodies whose "password" / "currentPassword"
 // the Hub checks against the sign-in password (packages/core PASSWORD_PATHS).
-var passwordPath = regexp.MustCompile(`^/api/v1/(account|account/totp/disable|account/encryption(/key|/password)?|pairing/claims/[^/]+/approve)$`)
+var passwordPath = regexp.MustCompile(`^/api/v1/(account|account/totp/(setup|disable)|account/passkeys/register/begin|account/encryption(/key|/password)?|pairing/claims/[^/]+/approve)$`)
 
 // withPasswordProof rewrites a typed password in r's JSON body into the
 // derived sign-in key when the account has an encryption password (the Hub

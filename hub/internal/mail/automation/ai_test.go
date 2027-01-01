@@ -135,6 +135,7 @@ func TestAIConfigAndNotConfigured(t *testing.T) {
 
 func TestAIAnthropic(t *testing.T) {
 	h := newHarness(t, false)
+	h.makeAdmin(user1)
 	h.seedThread()
 	f := &fakeAI{reply: func(r capturedReq) any {
 		text := "- Carol asks about delivery by Dec 1\nAction items:\n- Confirm date"
@@ -204,6 +205,7 @@ func TestAIAnthropic(t *testing.T) {
 
 func TestAIOpenAICompatible(t *testing.T) {
 	h := newHarness(t, false)
+	h.makeAdmin(user1)
 	h.seedThread()
 	f := &fakeAI{reply: func(r capturedReq) any {
 		return map[string]any{"choices": []map[string]any{{"message": map[string]any{"role": "assistant", "content": "- summary"}}}}
@@ -253,6 +255,7 @@ func TestStripQuoted(t *testing.T) {
 
 func TestAITranslate(t *testing.T) {
 	h := newHarness(t, false)
+	h.makeAdmin(user1)
 	h.seedThread()
 	var e apiErr
 	if c := h.do(user1, "POST", "/api/v1/ai/translate", map[string]any{"messageId": "msg_a2", "target": "de"}, &e); c != 400 || e.Error.Code != "not_configured" {

@@ -369,7 +369,8 @@ export interface PasskeyBeginResponse {
   flowId: ID;
   options: { publicKey: Record<string, unknown> };
 }
-/** POST /api/v1/account/passkeys/register/begin (authed) → PasskeyBeginResponse */
+/** POST /api/v1/account/passkeys/register/begin (authed) {password?, code?} → PasskeyBeginResponse. 403 reauth_required
+ *  when the session proved no credential in the last 10 minutes; ask for the password (details.password) and repeat. */
 /** POST /api/v1/account/passkeys/register/finish (authed) → Passkey */
 export interface PasskeyRegisterFinishRequest {
   flowId: ID;
@@ -518,7 +519,7 @@ export interface ChangePasswordRequest {
   newPassword: string;
   code?: string;
 }
-/** POST /api/v1/account/totp/setup → TotpSetup */
+/** POST /api/v1/account/totp/setup {password?, code?} → TotpSetup (403 reauth_required as for a new passkey) */
 export interface TotpSetup {
   secret: string; // base32
   otpauthUrl: string; // render as QR

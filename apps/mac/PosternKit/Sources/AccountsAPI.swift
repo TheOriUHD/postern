@@ -31,8 +31,10 @@ extension APIClient {
         try await sendNoContent("DELETE", "/api/v1/account", json: ["password": password])
     }
 
-    public func totpSetup() async throws -> AccountsTotpSetup {
-        try await send("POST", "/api/v1/account/totp/setup")
+    /// `password`: needed when the Hub answers 403 `reauth_required` (signed in a while ago).
+    public func totpSetup(password: String? = nil) async throws -> AccountsTotpSetup {
+        guard let password else { return try await send("POST", "/api/v1/account/totp/setup") }
+        return try await send("POST", "/api/v1/account/totp/setup", json: ["password": password])
     }
 
     public func totpEnable(code: String) async throws -> AccountsRecoveryCodes {

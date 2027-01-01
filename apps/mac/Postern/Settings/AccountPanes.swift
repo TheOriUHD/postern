@@ -411,6 +411,9 @@ struct TotpSetupSheet: View {
     @State private var code = ""
     @State private var action = SettingsAction()
     @State private var recovery: [String]?
+    /// The Hub wants the password first: this Mac signed in a while ago.
+    @State private var needPassword = false
+    @State private var password = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -433,6 +436,17 @@ struct TotpSetupSheet: View {
             } else {
                 Text("Set up an authenticator app").font(.title3.weight(.semibold))
                 switch setup {
+                case .loading where needPassword:
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Enter your password to continue.").foregroundStyle(.secondary)
+                        SecureField("Password", text: $password).textContentType(.password).frame(width: 280).onSubmit(begin)
+                        SettingsFieldError(message: action.error)
+                    }
+                    HStack {
+                        Spacer()
+                        Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                        Button("Continue", action: begin).keyboardShortcut(.defaultAction).disabled(password.isEmpty || action.busy)
+                    }
                 case .loading: SettingsPaneLoading()
                 case .failed(let m):
                     SettingsErrorBanner(message: m)
@@ -464,10 +478,31 @@ struct TotpSetupSheet: View {
         }
         .padding(22)
         .frame(width: 520)
-        .task {
-            do { setup = .loaded(try await store.api.totpSetup()) } catch { setup = .failed(SettingsErrorText.describe(error)) }
-        }
+        .task { await load() }
         .interactiveDismissDisabled(recovery != nil)
+    }
+
+    private func begin() {
+        guard !password.isEmpty, !action.busy else { return }
+        Task { await load() }
+    }
+
+    private func load() async {
+        action.busy = true
+        action.error = nil
+        defer { action.busy = false }
+        do {
+            setup = .loaded(try await store.api.totpSetup(password: password.isEmpty ? nil : password))
+            password = ""
+        } catch {
+            if SettingsErrorText.code(error) == "reauth_required" {
+                // The Hub's words: a wrong password, or that this account has none and has to sign in again.
+                if needPassword { action.error = SettingsErrorText.describe(error) }
+                needPassword = true
+                return
+            }
+            setup = .failed(SettingsErrorText.describe(error))
+        }
     }
 
     private func confirm() {

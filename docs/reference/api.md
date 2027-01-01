@@ -237,8 +237,8 @@ paths start with `/api/v1`.
 | `PATCH /account` | user | Change name or sign-in email. |
 | `DELETE /account` | user | Delete your own account. |
 | `POST /account/password` | user | Change the password. |
-| `POST /account/totp/setup`, `.../enable`, `.../disable` | user | Set up, turn on or turn off TOTP. |
-| `GET /account/passkeys`, `POST /account/passkeys/register/begin`, `.../finish`, `DELETE /account/passkeys/{id}` | user | List, add and remove passkeys. |
+| `POST /account/totp/setup`, `.../enable`, `.../disable` | user | Set up, turn on or turn off TOTP. `setup` needs `password` (or `code`) when the sign-in is older than 10 minutes. |
+| `GET /account/passkeys`, `POST /account/passkeys/register/begin`, `.../finish`, `DELETE /account/passkeys/{id}` | user | List, add and remove passkeys. `begin` needs `password` (or `code`) when the sign-in is older than 10 minutes. |
 | `GET /account/security-events` | user | Your security log. |
 | `GET /account/export` | user | Export your account data. |
 | `GET /devices` | user | Your signed-in devices. |

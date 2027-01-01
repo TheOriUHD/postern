@@ -109,7 +109,7 @@ MESSAGE“) und S/MIME und zeigt neben dem Absender ein Abzeichen. Die Signaturd
 |---|---|
 | **Signiert** | Die Signatur stimmt, die Nachricht wurde nicht verändert, und der Unterzeichner ist der Absender. |
 | **Signatur ungültig** | Die Nachricht wurde nach dem Signieren verändert, oder die Signatur ist beschädigt. Sei vorsichtig mit ihr. |
-| **Signatur nicht vertrauenswürdig** | Die Signatur stimmt, aber das Zertifikat ist selbst signiert, abgelaufen, nicht von einer bekannten Stelle ausgestellt oder gehört zu einer anderen Adresse als der des Absenders. |
+| **Signatur nicht vertrauenswürdig** | Die Signatur stimmt, aber das Zertifikat ist selbst signiert, abgelaufen, nicht von einer bekannten Stelle ausgestellt oder gehört zu einer anderen Adresse als der des Absenders. Auch wenn nur ein Teil der Nachricht signiert ist (eine Mailingliste hat eine Fußzeile angehängt, oder jemand hat Text daneben geschrieben), wenn sie mehrere Signaturen hat oder wenn nicht bestätigt ist, dass ein PGP-Schlüssel dem Absender gehört. |
 | **Signiert, Schlüssel unbekannt** | Eine PGP-Signatur mit einem Schlüssel, den dein Hub noch nicht kennt. |
 
 Ein Klick auf das Abzeichen zeigt die Einzelheiten: PGP oder S/MIME, den Unterzeichner, den
@@ -120,7 +120,9 @@ vertraut (sie sind in Postern eingebaut), und dann gegen die, denen dein Hub ode
 vertraut. PGP-Schlüssel lernt Postern aus Mails, die du bekommst: aus der Kopfzeile `Autocrypt`,
 die viele Mailprogramme mitschicken, und aus öffentlichen Schlüsseln im Anhang
 (`application/pgp-keys`). Ein Schlüssel aus einer Autocrypt-Kopfzeile gilt nur für die Adresse,
-von der die Nachricht kommt. Schlüssel werden nur für dein Konto gespeichert, in der
+von der die Nachricht kommt. Als Schlüssel des Absenders zählt er nur, wenn er mit einer Nachricht kam,
+deren Absender dein Mailserver geprüft hat (DMARC oder DKIM), denn jeder kann einen Schlüssel mit
+einer fremden Adresse erstellen. Schlüssel werden nur für dein Konto gespeichert, in der
 verschlüsselten Maildatenbank deines Hubs, und mit deinem Konto gelöscht. Postern fragt keine
 Schlüsselserver ab und entschlüsselt keine verschlüsselten Mails.
 

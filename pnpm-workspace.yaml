@@ -11,3 +11,18 @@ minimumReleaseAgeExclude:
 
 # React Native / Expo resolve packages most reliably from a flat node_modules.
 nodeLinker: hoisted
+
+# Build tools of the website and the Expo app that pin versions with known holes.
+# Remove an entry once what needs it asks for a fixed version itself.
+overrides:
+  'css-select@<7': ^7.0.0
+  'css-what@<8.1.0': ^8.1.0
+  'domutils@<4.0.3': ^4.0.3
+  'js-yaml@>=4 <4.3.3': ^4.3.3
+  'minimatch@>=10 <11.0.25': ^11.0.25
+  'node-forge@<1.5.0': ^1.5.0
+  'terser@>=5 <5.51.3': ^5.51.3
+  'ua-parser-js@<0.7.42': ~0.7.42
+  'ua-parser-js@>=1 <1.0.42': ~1.0.42
+  'ws@>=7 <7.5.16': ~7.5.16
+  'ws@>=8 <8.23.4': ^8.23.4

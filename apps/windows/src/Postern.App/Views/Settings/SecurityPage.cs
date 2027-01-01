@@ -149,11 +149,16 @@ public sealed class SecurityPage : SettingsPage
         _busyTotp = true;
         JsonNode? setup = null;
         Exception? failed = null;
+        var askPassword = false;
         async Task Fetch()
         {
             try
             {
                 setup = await Ctx.Api.SendJsonAsync(HttpMethod.Post, "/api/v1/account/totp/setup");
+            }
+            catch (PosternApiException e) when (PlusSignIn.StepUp(e) is { Password: true })
+            {
+                askPassword = true; // signed in a while ago
             }
             catch (Exception e)
             {
@@ -163,6 +168,7 @@ public sealed class SecurityPage : SettingsPage
         var btn = (_totpCard.Content as Border)?.Child is Panel g ? g.Children.OfType<Button>().FirstOrDefault() : null;
         if (btn is not null) await AccountKit.Busy(btn, Fetch);
         else await Fetch();
+        if (askPassword) setup = await ConfirmTotpSetupAsync();
         _busyTotp = false;
         RenderTotp();
         if (failed is not null)
@@ -170,6 +176,7 @@ public sealed class SecurityPage : SettingsPage
             Ctx.Toast(Loc.Format("Security_SetupFailed", SettingsText.ErrorText(failed)), error: true);
             return;
         }
+        if (setup is null) return;
         var secret = AccountKit.Str(setup, "secret") ?? "";
         var url = AccountKit.Str(setup, "otpauthUrl") ?? "";
         var recovery = await ShowTotpSetupAsync(secret, url);
@@ -177,6 +184,50 @@ public sealed class SecurityPage : SettingsPage
         _totpEnabled = true;
         RenderTotp();
         await ShowRecoveryCodesAsync(recovery);
+    }
+
+    /// <summary>Asks for the password and starts the setup with it; null when cancelled.</summary>
+    private async Task<JsonNode?> ConfirmTotpSetupAsync()
+    {
+        var pw = AccountKit.Password(Loc.Get("Security_Password"), "security-totp-setup-password");
+        pw.Width = double.NaN;
+        var err = SettingsUi.FieldError(null, "security-totp-setup-error");
+        var content = SettingsUi.VStack(12, AccountKit.Field(Loc.Get("PairApprove_Password"), pw), err);
+        var d = SettingsUi.Dialog(Loc.Get("Security_SetupTitle"), content, Loc.Get("AddMailbox_Continue"));
+        SettingsUi.WithId(d, "security-totp-setup-password-dialog");
+        d.IsPrimaryButtonEnabled = false;
+        var busy = false;
+        pw.PasswordChanged += (s, e) =>
+        {
+            if (!busy) d.IsPrimaryButtonEnabled = pw.Password.Length > 0;
+        };
+        d.Closing += (s, e) =>
+        {
+            if (busy) e.Cancel = true;
+        };
+        d.Opened += (s, e) => pw.Focus(FocusState.Programmatic);
+        JsonNode? setup = null;
+        SettingsUi.OnPrimary(d, async () =>
+        {
+            if (pw.Password.Length == 0) return false;
+            busy = true;
+            SettingsUi.SetError(err, null);
+            try
+            {
+                setup = await Ctx.Api.SendJsonAsync(HttpMethod.Post, "/api/v1/account/totp/setup", new JsonObject { ["password"] = pw.Password });
+                return true;
+            }
+            catch (Exception e)
+            {
+                SettingsUi.SetError(err, PlusSignIn.StepUp(e) is not null ? Loc.Get("PairApprove_WrongPassword") : SettingsText.ErrorText(e));
+                return false;
+            }
+            finally
+            {
+                busy = false;
+            }
+        });
+        return await Ctx.ShowDialogAsync(d) == ContentDialogResult.Primary ? setup : null;
     }
 
     /// <summary>The QR code, the key, and the 6-digit code; returns the recovery codes once it is on.</summary>

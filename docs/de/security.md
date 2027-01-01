@@ -109,7 +109,8 @@ Bei manchen Aktionen musst du erneut beweisen, dass du es bist, obwohl du angeme
 
 - dein Passwort ändern oder erstmals ein Passwort für ein Konto setzen, das noch keines hat;
 - deine Anmelde-E-Mail-Adresse ändern;
-- die Bestätigung in zwei Schritten ausschalten;
+- die Bestätigung in zwei Schritten einrichten oder ausschalten;
+- einen Passkey hinzufügen;
 - dein Konto löschen;
 - ein Gerät freigeben, das deine Zugangsdaten für die Postfächer abruft (Verbinden oder
   Anmeldung einer App über den Browser).
@@ -140,8 +141,8 @@ oben genannte Kontosperre mit.
   muss kein anderes Gerät sie freigeben, und es ist kein aktuelles Passwort nötig. Dafür bekommt
   die Watch weniger als jedes andere Gerät:
   - Sie erhält nie Zugangsdaten für Postfächer (der Tresor für Zugangsdaten lehnt sie ab);
-  - sie hat keine eigene aktuelle Anmeldung, sensible Änderungen fragen sie also nach deinem
-    Passwort;
+  - sie kann nur Mail lesen, senden und einsortieren: Sie kann keine Geräte verbinden, weder dein Konto
+    noch Postfächer oder Regeln ändern und die Verwaltung nicht nutzen;
   - sie wird zusammen mit ihrem Handy abgemeldet, egal ob das Handy abgemeldet, von einem
     anderen Gerät gesperrt wird oder seine Sitzung abläuft.
 

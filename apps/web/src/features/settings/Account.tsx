@@ -1,3 +1,4 @@
+import { ApiError } from "@postern/core";
 import type { Device, Passkey, SecurityEvent, TotpSetup } from "@postern/protocol";
 import { Copy, Download, ExternalLink, Fingerprint, KeyRound, Laptop, Monitor, Plus, Smartphone, Trash2, Watch } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -263,6 +264,14 @@ export function SecuritySettings() {
   const hubOffline = useHubOffline();
   const isOfflineErr = useIsHubOfflineError();
   const [confirm, confirmDialog] = useConfirm();
+  // A new passkey and two-step verification need the password when the sign-in is not recent.
+  const [proof, setProof] = useState<{ run: (password: string) => Promise<void>; pw: string; error: string | null } | null>(null);
+  /** True when the Hub asked for the password: the dialog is open and repeats the action with it. */
+  const askPassword = (e: unknown, run: (password: string) => Promise<void>, tried?: string) => {
+    if (!ApiError.is(e, "reauth_required") || (e.details as { password?: unknown } | undefined)?.password !== true) return false;
+    setProof({ run, pw: "", error: tried ? t("That password isn't right.") : null });
+    return true;
+  };
 
   // Passkeys are tied to the Hub's own web address, so apps that aren't served from it manage them there.
   const passkeys = useLoad<Passkey[]>(() => (engine ? Promise.resolve([]) : mc.api.account.passkeys().then((r) => r.passkeys)), [mc, !!engine]);
@@ -273,16 +282,18 @@ export function SecuritySettings() {
   };
   useReloadWhenHubBack(reloadAll);
 
-  const addPasskey = async () => {
+  const addPasskey = async (password?: string) => {
     setBusy("passkey");
     try {
-      const begin = await mc.api.account.passkeyRegisterBegin();
+      const begin = await mc.api.account.passkeyRegisterBegin(password);
+      setProof(null);
       const { startRegistration } = await import("@simplewebauthn/browser");
       const credential = await startRegistration({ optionsJSON: begin.options.publicKey as never });
       const pk = await mc.api.account.passkeyRegisterFinish({ flowId: begin.flowId, credential, name: deviceName() });
       passkeys.setData((p) => [...p, pk]);
       toast(t("Passkey added"));
     } catch (e) {
+      if (askPassword(e, addPasskey, password)) return;
       // Closing the system dialog is not an error.
       const name = (e as { name?: string }).name;
       if (name !== "NotAllowedError" && name !== "AbortError") toast.error(t("The passkey wasn't added. {reason}", { reason: errorMessage(e) }));
@@ -291,12 +302,14 @@ export function SecuritySettings() {
     }
   };
 
-  const startTotp = async () => {
+  const startTotp = async (password?: string) => {
     setBusy("totp-start");
     try {
       setCode("");
-      setTotp(await mc.api.account.totpSetup());
+      setTotp(await mc.api.account.totpSetup(password));
+      setProof(null);
     } catch (e) {
+      if (askPassword(e, startTotp, password)) return;
       toast.error(t("Couldn't start the setup. {reason}", { reason: errorMessage(e) }));
     } finally {
       setBusy(null);
@@ -519,6 +532,46 @@ export function SecuritySettings() {
         <div className="field">
           <label htmlFor="totp-off-pw">{t("Password")}</label>
           <input id="totp-off-pw" className="input" type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" autoFocus />
+        </div>
+      </Dialog>
+      <Dialog
+        open={!!proof}
+        onOpenChange={(o) => !o && setProof(null)}
+        outsideClose={false}
+        onSubmit={() => {
+          if (proof?.pw && !busy) void proof.run(proof.pw);
+        }}
+        title={t("Confirm it's you")}
+        description={t("Enter your password to continue.")}
+        footer={
+          <>
+            <button type="button" className="btn" onClick={() => setProof(null)}>
+              {t("Cancel")}
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={!proof?.pw || !!busy}>
+              {busy ? <Spinner size={12} /> : null} {t("Continue")}
+            </button>
+          </>
+        }
+      >
+        <div className="field">
+          <label htmlFor="proof-pw">{t("Password")}</label>
+          <input
+            id="proof-pw"
+            className="input"
+            type="password"
+            value={proof?.pw ?? ""}
+            onChange={(e) => setProof((p) => p && { ...p, pw: e.target.value, error: null })}
+            aria-invalid={!!proof?.error}
+            aria-describedby={proof?.error ? "proof-error" : undefined}
+            autoComplete="current-password"
+            autoFocus
+          />
+          {proof?.error && (
+            <span id="proof-error" className="error-text" role="alert">
+              {proof.error}
+            </span>
+          )}
         </div>
       </Dialog>
       {confirmDialog}

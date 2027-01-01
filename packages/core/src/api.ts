@@ -563,6 +563,8 @@ export class ApiClient {
     /^\/account\/totp\/disable$/,
     /^\/account\/encryption(\/key|\/password)?$/,
     /^\/pairing\/claims\/[^/]+\/approve$/,
+    /^\/account\/totp\/setup$/,
+    /^\/account\/passkeys\/register\/begin$/,
   ];
 
   private async withPasswordProof(path: string, body: unknown): Promise<unknown> {
@@ -764,7 +766,8 @@ export class ApiClient {
     update: (req: UpdateAccountRequest) => this.patch<User>("/account", req),
     delete: (password: string) => this.del("/account", { password }),
     changePassword: (req: ChangePasswordRequest) => this.post<void>("/account/password", req),
-    totpSetup: () => this.post<TotpSetup>("/account/totp/setup"),
+    /** `password`: asked for when the Hub answers `reauth_required` (signed in a while ago); also for a new passkey. */
+    totpSetup: (password?: string) => this.post<TotpSetup>("/account/totp/setup", password ? { password } : undefined),
     totpEnable: (code: string) => this.post<TotpEnableResponse>("/account/totp/enable", { code }),
     totpDisable: (password: string) => this.post<void>("/account/totp/disable", { password }),
     encryption: () => this.get<AccountEncryption>("/account/encryption"),
@@ -776,7 +779,7 @@ export class ApiClient {
     disableEncryption: (password: string, newPassword: string) => this.del<AccountEncryption>("/account/encryption", { password, newPassword }),
     unlock: (key: string) => this.post<void>("/account/unlock", { key }),
     passkeys: () => this.get<{ passkeys: Passkey[] }>("/account/passkeys"),
-    passkeyRegisterBegin: () => this.post<PasskeyBeginResponse>("/account/passkeys/register/begin"),
+    passkeyRegisterBegin: (password?: string) => this.post<PasskeyBeginResponse>("/account/passkeys/register/begin", password ? { password } : undefined),
     passkeyRegisterFinish: (req: PasskeyRegisterFinishRequest) => this.post<Passkey>("/account/passkeys/register/finish", req),
     deletePasskey: (id: ID) => this.del(`/account/passkeys/${enc(id)}`),
     securityEvents: (limit = 100) => this.get<{ events: SecurityEvent[] }>("/account/security-events", { limit }),

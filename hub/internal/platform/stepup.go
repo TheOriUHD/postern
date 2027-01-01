@@ -2,6 +2,9 @@ package platform
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"time"
 
@@ -115,6 +118,21 @@ func (p *Platform) confirmIdentity(ctx context.Context, w http.ResponseWriter, p
 		return errPasswordToConfirm
 	}
 	return errReauthRequired
+}
+
+// confirmFromBody is confirmIdentity with the password or code of an optional
+// JSON body, for requests that had none before.
+func (p *Platform) confirmFromBody(w http.ResponseWriter, r *http.Request, pr *core.Principal, u *userRow) error {
+	var in struct {
+		Password string `json:"password"`
+		Code     string `json:"code"`
+	}
+	if r.ContentLength != 0 {
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&in); err != nil && !errors.Is(err, io.EOF) {
+			return httpx.BadRequest("Invalid JSON")
+		}
+	}
+	return p.confirmIdentity(r.Context(), w, pr, u, in.Password, in.Code)
 }
 
 func boolInt(b bool) int {

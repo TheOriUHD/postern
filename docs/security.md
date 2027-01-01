@@ -103,7 +103,8 @@ Some actions ask you to prove again that it is you, even though you are signed i
 
 - changing your password, or setting a first password on an account that has none;
 - changing your sign-in email;
-- turning off two-step verification;
+- setting up or turning off two-step verification;
+- adding a passkey;
 - deleting your account;
 - approving a device that will fetch your mailbox credentials (pairing, or signing in an
   app through the browser).
@@ -134,7 +135,8 @@ lockout above.
   approve it, and no recent password is needed. In return the watch gets less than any other
   device:
   - it never receives mailbox credentials (the credentials vault refuses it);
-  - it has no recent sign-in of its own, so sensitive changes ask it for your password;
+  - it can only read, send and file mail: it cannot connect devices, change your account, mailboxes or
+    rules, or use the admin panel;
   - it is signed out together with its phone, whether the phone is signed out, revoked from
     another device or its session runs out.
 
