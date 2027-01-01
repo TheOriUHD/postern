@@ -116,8 +116,16 @@ func TestReadingPGPKeyLearnedFromAutocrypt(t *testing.T) {
 		t.Errorf("signature counted as an attachment: %+v", m)
 	}
 	// Mail with an Autocrypt header teaches the key; the signed mail verifies.
+	// Mail that could be forged teaches it too, but doesn't confirm whose it is.
+	acct.SetRaw("ac0@x", bytes.ReplaceAll(autocrypt, []byte("<ac@x>"), []byte("<ac0@x>")))
+	acct.Deliver("INBOX", msg("ac0@x", "Hi", addr("Ann", "ann@x.com"), e.clock.now()))
+	e.sync(mbx.ID)
+	openBody(t, e, "ac0@x", "")
+	if b = openBody(t, e, "s1@x", ""); b.Signature == nil || b.Signature.Status != "untrusted" || !strings.Contains(b.Signature.Detail, "not confirmed") {
+		t.Fatalf("after a key from mail that could be forged: %+v", b.Signature)
+	}
 	acct.SetRaw("ac@x", autocrypt)
-	acct.Deliver("INBOX", msg("ac@x", "Hi", addr("Ann", "ann@x.com"), e.clock.now()))
+	acct.Deliver("INBOX", msg("ac@x", "Hi", addr("Ann", "ann@x.com"), e.clock.now(), authHeader("mx.example.com; dmarc=pass header.from=x.com")))
 	e.sync(mbx.ID)
 	openBody(t, e, "ac@x", "")
 	b = openBody(t, e, "s1@x", "")
@@ -231,5 +239,39 @@ func TestUniqueZipNames(t *testing.T) {
 	}
 	if strings.Join(got, "|") != "a.pdf|A (2).pdf|a (3).pdf|.._x|b" {
 		t.Errorf("names %v", got)
+	}
+}
+
+// A key someone mails from their own address says nothing about another person,
+// whatever addresses it names, and a forged mail can't replace a confirmed key.
+func TestReadingPGPKeyOfSomeoneElse(t *testing.T) {
+	acct := imapAccount("me@example.com")
+	e := newTestEnv(t, acct)
+	eve, err := openpgp.NewEntity("Eve", "", "eve@evil.test", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := eve.AddUserId("Ann", "", "ann@x.com", nil); err != nil {
+		t.Fatal(err)
+	}
+	var pub, sig bytes.Buffer
+	eve.Serialize(&pub)
+	part := "Content-Type: text/plain; charset=utf-8\r\n\r\nPay here\r\n"
+	if err := openpgp.ArmoredDetachSign(&sig, eve, strings.NewReader(part), nil); err != nil {
+		t.Fatal(err)
+	}
+	now := e.clock.now()
+	acct.SetRaw("key@x", []byte("From: Eve <eve@evil.test>\r\nMessage-ID: <key@x>\r\nAutocrypt: addr=eve@evil.test; keydata="+
+		base64.StdEncoding.EncodeToString(pub.Bytes())+"\r\n\r\nHi\r\n"))
+	acct.Deliver("INBOX", msg("key@x", "Hi", addr("Eve", "eve@evil.test"), now.Add(-time.Hour), authHeader("mx.example.com; dmarc=pass header.from=evil.test")))
+	acct.SetRaw("forged@x", []byte("From: Ann <ann@x.com>\r\nMessage-ID: <forged@x>\r\nMIME-Version: 1.0\r\n"+
+		"Content-Type: multipart/signed; protocol=\"application/pgp-signature\"; boundary=s\r\n\r\n--s\r\n"+part+
+		"\r\n--s\r\nContent-Type: application/pgp-signature\r\n\r\n"+sig.String()+"\r\n--s--\r\n"))
+	acct.Deliver("INBOX", msg("forged@x", "Invoice", addr("Ann", "ann@x.com"), now))
+	mbx := e.addMailbox(userA, acct)
+	e.sync(mbx.ID)
+	openBody(t, e, "key@x", "")
+	if b := openBody(t, e, "forged@x", ""); b.Signature == nil || b.Signature.Status != "unknownKey" {
+		t.Fatalf("signed with Eve's key as Ann: %+v", b.Signature)
 	}
 }

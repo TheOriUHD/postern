@@ -25,6 +25,13 @@ func parseEntity(raw []byte) *entity {
 	e := &entity{raw: raw, header: textproto.MIMEHeader{}}
 	rest := raw
 	var last string
+	var value []string // the lines of last's current value
+	flush := func() {
+		if last != "" {
+			e.header[last] = append(e.header[last], strings.Join(value, " "))
+		}
+		last, value = "", value[:0]
+	}
 	for len(rest) > 0 {
 		i := bytes.IndexByte(rest, '\n')
 		var line []byte
@@ -38,17 +45,18 @@ func parseEntity(raw []byte) *entity {
 			break
 		}
 		if (line[0] == ' ' || line[0] == '\t') && last != "" {
-			vs := e.header[last]
-			vs[len(vs)-1] += " " + strings.TrimSpace(string(line))
+			value = append(value, strings.TrimSpace(string(line)))
 			continue
 		}
 		k, v, ok := strings.Cut(string(line), ":")
 		if !ok {
 			continue
 		}
+		flush()
 		last = textproto.CanonicalMIMEHeaderKey(strings.TrimSpace(k))
-		e.header[last] = append(e.header[last], strings.TrimSpace(v))
+		value = append(value, strings.TrimSpace(v))
 	}
+	flush()
 	e.body = rest
 	ct := e.header.Get("Content-Type")
 	if ct == "" {

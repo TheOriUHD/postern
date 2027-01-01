@@ -3,6 +3,7 @@ package mail
 import (
 	"bytes"
 	"context"
+	"net/textproto"
 	"strings"
 
 	"github.com/ProtonMail/go-crypto/openpgp"
@@ -84,12 +85,19 @@ func (s *Service) messageSignature(ctx context.Context, userID string, m *msgRow
 
 // verifySignature checks raw's signature (from: the sender's address).
 func (s *Service) verifySignature(ctx context.Context, userID string, raw []byte, from, text string) *MessageSignature {
+	// Only what was learned for this very address counts, and only a key that
+	// came in authenticated mail is confirmed to be the sender's.
+	var confirmed map[string]bool
 	sig := msgsig.Verify(raw, msgsig.Options{
-		From:  from,
-		Keys:  func() openpgp.EntityList { return s.pgpKeys(ctx, userID) },
-		Roots: s.smimeRoots,
-		Text:  text,
-		Now:   s.now(),
+		From: from,
+		Keys: func() (ring openpgp.EntityList) {
+			ring, confirmed = s.pgpKeys(ctx, userID, from)
+			return ring
+		},
+		Confirmed: func(fingerprint string) bool { return confirmed[fingerprint] },
+		Roots:     s.smimeRoots,
+		Text:      text,
+		Now:       s.now(),
 	})
 	if sig != nil && sig.Detail != "" {
 		lang, ok := httpx.LanguageFrom(ctx)
@@ -101,27 +109,33 @@ func (s *Service) verifySignature(ctx context.Context, userID string, raw []byte
 	return sig
 }
 
-// pgpKeys returns the user's known OpenPGP public keys.
-func (s *Service) pgpKeys(ctx context.Context, userID string) openpgp.EntityList {
-	rows, err := s.d.Store.R.QueryContext(ctx, `SELECT key_data FROM mail_pgp_keys WHERE user_id = ?`, userID)
+// pgpKeys returns the OpenPGP public keys known for a sender, and the
+// fingerprints of those confirmed to be theirs.
+func (s *Service) pgpKeys(ctx context.Context, userID, email string) (openpgp.EntityList, map[string]bool) {
+	rows, err := s.d.Store.R.QueryContext(ctx, `SELECT fingerprint, key_data, confirmed FROM mail_pgp_keys WHERE user_id = ? AND email = ?`,
+		userID, lower(email))
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	defer rows.Close()
 	var data [][]byte
-	seen := map[string]bool{}
+	confirmed := map[string]bool{}
 	for rows.Next() {
+		var fp string
 		var b []byte
-		if rows.Scan(&b) == nil && !seen[string(b)] {
-			seen[string(b)] = true
+		var ok bool
+		if rows.Scan(&fp, &b, &ok) == nil {
 			data = append(data, b)
+			confirmed[fp] = ok
 		}
 	}
-	return msgsig.ReadKeys(data...)
+	return msgsig.ReadKeys(data...), confirmed
 }
 
 // learnPGPKeys stores the public keys a message from someone else announces
-// for its sender (Autocrypt, an attached key).
+// for its sender (Autocrypt, an attached key). A key is confirmed when the
+// mail provably came from that sender's domain; one from mail that could be
+// forged never replaces a confirmed one.
 func (s *Service) learnPGPKeys(ctx context.Context, userID string, m *msgRow, raw []byte) {
 	if m.Outgoing || m.FromEmail == "" {
 		return
@@ -134,26 +148,29 @@ func (s *Service) learnPGPKeys(ctx context.Context, userID string, m *msgRow, ra
 		return
 	}
 	from := strings.ToLower(strings.TrimSpace(m.FromEmail))
+	genuine := genuineSender(from, textproto.MIMEHeader(m.Headers), m.Warnings)
 	changed := false
 	err := s.d.Store.Tx(ctx, func(tx *store.Tx) error {
 		now := store.Now()
 		for _, k := range keys {
 			var old []byte
-			err := tx.QueryRowContext(ctx, `SELECT key_data FROM mail_pgp_keys WHERE user_id = ? AND email = ? AND fingerprint = ?`,
-				userID, from, k.Fingerprint).Scan(&old)
+			var confirmed bool
+			err := tx.QueryRowContext(ctx, `SELECT key_data, confirmed FROM mail_pgp_keys WHERE user_id = ? AND email = ? AND fingerprint = ?`,
+				userID, from, k.Fingerprint).Scan(&old, &confirmed)
 			switch {
 			case isNoRows(err):
-				if _, err := tx.Exec(`INSERT INTO mail_pgp_keys(user_id, email, fingerprint, key_data, source, created_at, updated_at)
-					VALUES (?, ?, ?, ?, ?, ?, ?)`, userID, from, k.Fingerprint, k.Data, k.Source, now, now); err != nil {
+				if _, err := tx.Exec(`INSERT INTO mail_pgp_keys(user_id, email, fingerprint, key_data, source, confirmed, created_at, updated_at)
+					VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, userID, from, k.Fingerprint, k.Data, k.Source, b2i(genuine), now, now); err != nil {
 					return err
 				}
 				changed = true
 			case err != nil:
 				return err
-			case !bytes.Equal(old, k.Data):
-				// A refreshed key (new expiry, new subkey).
-				if _, err := tx.Exec(`UPDATE mail_pgp_keys SET key_data = ?, source = ?, updated_at = ? WHERE user_id = ? AND email = ? AND fingerprint = ?`,
-					k.Data, k.Source, now, userID, from, k.Fingerprint); err != nil {
+			case confirmed && !genuine:
+			case genuine && !confirmed || !bytes.Equal(old, k.Data):
+				// A refreshed key (new expiry, new subkey), or now confirmed.
+				if _, err := tx.Exec(`UPDATE mail_pgp_keys SET key_data = ?, source = ?, confirmed = ?, updated_at = ? WHERE user_id = ? AND email = ? AND fingerprint = ?`,
+					k.Data, k.Source, b2i(genuine), now, userID, from, k.Fingerprint); err != nil {
 					return err
 				}
 				changed = true

@@ -49,6 +49,10 @@ type Options struct {
 	From string
 	// Keys returns the OpenPGP public keys known to the user (nil: none).
 	Keys func() openpgp.EntityList
+	// Confirmed reports whether the key with this fingerprint is known to be the
+	// sender's own (it came in a message whose sender was authenticated); nil:
+	// every key of Keys is.
+	Confirmed func(fingerprint string) bool
 	// Roots are the trusted S/MIME roots; nil uses the built-in list of email
 	// authorities, then the system's.
 	Roots *x509.CertPool
@@ -87,30 +91,45 @@ func Verify(raw []byte, opt Options) (res *Result) {
 			res = &Result{Kind: "pgp", Status: Invalid, Detail: "the signature could not be read"}
 		}
 	}()
-	if r := findSigned(parseEntity(raw), opt, 0); r != nil {
+	root := parseEntity(raw)
+	if r := findSigned(root, opt, 0); r != nil {
 		return r
 	}
-	if strings.Contains(opt.Text, "-----BEGIN PGP SIGNED MESSAGE-----") {
-		return verifyClearsigned([]byte(opt.Text), opt)
+	if strings.Contains(opt.Text, clearsignedStart) {
+		return verifyClearsigned(root, opt)
 	}
 	return nil
+}
+
+const clearsignedStart = "-----BEGIN PGP SIGNED MESSAGE-----"
+
+// partly is the result for a good signature that doesn't cover everything the
+// reader shows: a list's footer, or somebody's own text beside a signed message
+// of someone else's. It must not look like a signature of the whole.
+func partly(r *Result) *Result {
+	if r != nil && r.Status == Valid {
+		r.Status, r.Detail = Untrusted, "only a part of this message is signed"
+	}
+	return r
 }
 
 func findSigned(e *entity, opt Options, depth int) *Result {
 	switch e.mediaType {
 	case "multipart/signed":
 		ps := parts(e.body, e.params["boundary"])
-		if len(ps) < 2 {
+		if len(ps) != 2 {
 			return &Result{Kind: kindOf(e.params["protocol"]), Status: Invalid, Detail: "the signed message is malformed"}
 		}
 		sig := parseEntity(ps[1])
-		switch proto := strings.ToLower(e.params["protocol"]); {
-		case proto == "application/pgp-signature" || sig.mediaType == "application/pgp-signature":
+		// By the part's own type, not the protocol parameter: a reader would show
+		// a text part, which the signature does not cover.
+		switch sig.mediaType {
+		case "application/pgp-signature":
 			return verifyPGP(canonical(ps[0]), sig.decodedBody(), opt)
-		case strings.Contains(proto, "pkcs7-signature") || strings.Contains(sig.mediaType, "pkcs7-signature"):
+		case "application/pkcs7-signature", "application/x-pkcs7-signature":
 			return verifySMIME(canonical(ps[0]), sig.decodedBody(), false, opt)
 		}
-		return nil
+		return &Result{Kind: kindOf(e.params["protocol"]), Status: Invalid, Detail: "the signed message is malformed"}
 	case "application/pkcs7-mime", "application/x-pkcs7-mime":
 		if t := strings.ToLower(e.params["smime-type"]); t == "signed-data" || t == "" && !strings.Contains(strings.ToLower(e.params["name"]), "enveloped") {
 			return verifySMIME(nil, e.decodedBody(), true, opt)
@@ -120,7 +139,7 @@ func findSigned(e *entity, opt Options, depth int) *Result {
 	if strings.HasPrefix(e.mediaType, "multipart/") && depth < maxDepth {
 		for _, p := range parts(e.body, e.params["boundary"]) {
 			if r := findSigned(parseEntity(p), opt, depth+1); r != nil {
-				return r
+				return partly(r)
 			}
 		}
 	}
@@ -157,11 +176,18 @@ func verifyPGP(signed, sigData []byte, opt Options) *Result {
 	return pgpResult(res, sig, signer, err, opt)
 }
 
-func verifyClearsigned(text []byte, opt Options) *Result {
+func verifyClearsigned(root *entity, opt Options) *Result {
 	res := &Result{Kind: "pgp"}
-	b, _ := clearsign.Decode(text)
+	text := strings.TrimSpace(opt.Text)
+	b, rest := clearsign.Decode([]byte(text))
 	if b == nil {
 		return &Result{Kind: "pgp", Status: Invalid, Detail: "the signed text is malformed"}
+	}
+	// The signature covers the text inside the block only: nothing around it, no
+	// header line of the block, no HTML version beside it.
+	whole := root.mediaType == "text/plain" && strings.HasPrefix(text, clearsignedStart) && len(bytes.TrimSpace(rest)) == 0
+	for k := range b.Headers {
+		whole = whole && k == "Hash"
 	}
 	sigBody, err := io.ReadAll(b.ArmoredSignature.Body)
 	if err != nil {
@@ -170,7 +196,11 @@ func verifyClearsigned(text []byte, opt Options) *Result {
 	res.KeyID = issuer(sigBody)
 	cfg := pgpConfig(opt)
 	sig, signer, err := openpgp.VerifyDetachedSignature(keyring(opt), bytes.NewReader(b.Bytes), bytes.NewReader(sigBody), cfg)
-	return pgpResult(res, sig, signer, err, opt)
+	r := pgpResult(res, sig, signer, err, opt)
+	if !whole {
+		r = partly(r)
+	}
+	return r
 }
 
 // issuer returns the fingerprint (or key id) a signature names.
@@ -231,6 +261,12 @@ func pgpResult(res *Result, sig *packet.Signature, signer *openpgp.Entity, err e
 		res.Detail = fmt.Sprintf("the key belongs to %s, the message is from %s", res.Email, from)
 		return res
 	}
+	if opt.Confirmed != nil && !opt.Confirmed(res.KeyID) {
+		// Anyone can make a key with this address in it and mail it.
+		res.Status = Untrusted
+		res.Detail = fmt.Sprintf("it is not confirmed that this key belongs to %s", res.Email)
+		return res
+	}
 	res.Status = Valid
 	return res
 }
@@ -284,21 +320,25 @@ func verifySMIME(signed, der []byte, opaque bool, opt Options) *Result {
 	if !opaque {
 		p7.Content = signed
 	}
+	// The certificate of the one who signed, never just one that came along:
+	// anyone can enclose somebody else's public certificate.
 	cert := p7.GetOnlySigner()
-	if cert == nil && len(p7.Certificates) > 0 {
-		cert = p7.Certificates[0]
-	}
-	if cert != nil {
-		sum := sha256.Sum256(cert.Raw)
-		res.KeyID = strings.ToUpper(hex.EncodeToString(sum[:]))
-		res.Email = certEmail(cert, opt.From)
-		res.Signer = cert.Subject.CommonName
-		switch {
-		case res.Signer == "":
-			res.Signer = res.Email
-		case res.Email != "":
-			res.Signer += " <" + res.Email + ">"
+	if cert == nil {
+		res.Status, res.Detail = Invalid, "the signature has no certificate"
+		if len(p7.Signers) > 1 {
+			res.Status, res.Detail = Untrusted, "the message has more than one signature"
 		}
+		return res
+	}
+	sum := sha256.Sum256(cert.Raw)
+	res.KeyID = strings.ToUpper(hex.EncodeToString(sum[:]))
+	res.Email = certEmail(cert, opt.From)
+	res.Signer = cert.Subject.CommonName
+	switch {
+	case res.Signer == "":
+		res.Signer = res.Email
+	case res.Email != "":
+		res.Signer += " <" + res.Email + ">"
 	}
 	if err := p7.Verify(); err != nil {
 		var st *pkcs7.SigningTimeNotValidError
@@ -310,9 +350,6 @@ func verifySMIME(signed, der []byte, opaque bool, opt Options) *Result {
 		}
 		res.Status = Invalid
 		res.Detail = "the signature does not match the message: it was altered or the signature is broken"
-		if cert == nil {
-			res.Detail = "the signature has no certificate"
-		}
 		return res
 	}
 	now := opt.now()
