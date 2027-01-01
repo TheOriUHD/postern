@@ -293,9 +293,7 @@ func (p *Platform) handleWS(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	if ids, err := p.openPairings(ctx, pr.UserID); err == nil {
-		conn.enqueue(wsOut{data: marshalWS(wsPairingOpen{Type: "pairing.open", ClaimIDs: ids})})
-	}
+	p.sendOpenPairings(ctx, pr.UserID, func(m wsPairingOpen) { conn.enqueue(wsOut{data: marshalWS(m)}) })
 
 	writerDone := make(chan struct{})
 	go func() {

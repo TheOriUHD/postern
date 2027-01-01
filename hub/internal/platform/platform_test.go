@@ -412,6 +412,10 @@ func TestPairing(t *testing.T) {
 	if hello["type"] != "hello" || hello["deviceId"] != setup.Device.ID {
 		t.Fatalf("hello: %v", hello)
 	}
+	// The list sent on connect, before there is a request.
+	if m := readWSType(t, ctx, ws, "pairing.open"); len(m["claimIds"].([]any)) != 0 {
+		t.Fatalf("open requests on connect: %v", m)
+	}
 
 	var pc PairingCode
 	admin.call(200, "POST", "/api/v1/pairing", nil, &pc)

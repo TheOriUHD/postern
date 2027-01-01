@@ -43,6 +43,8 @@ type Platform struct {
 	ws     *wsHub
 	limits *limiters
 
+	pairingMu sync.Mutex // pairing.go: orders what devices hear about pairing requests
+
 	touchMu sync.Mutex
 	touched map[string]time.Time // session id → last persisted last-seen
 	locales deviceLocales

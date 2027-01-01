@@ -165,7 +165,9 @@ func (p *Platform) handlePairingClaim(w http.ResponseWriter, r *http.Request) er
 	if publicKey != nil {
 		req2.PublicKey = base64.StdEncoding.EncodeToString(publicKey)
 	}
+	p.pairingMu.Lock() // after any list read before this request existed
 	p.ws.sendUser(userID, req2, nil)
+	p.pairingMu.Unlock()
 	return httpx.OK(w, claim)
 }
 
@@ -326,10 +328,20 @@ func (p *Platform) decideClaim(w http.ResponseWriter, r *http.Request, status st
 	if err != nil {
 		return err
 	}
-	if ids, err := p.openPairings(ctx, pr.UserID); err == nil {
-		p.ws.sendUser(pr.UserID, wsPairingOpen{Type: "pairing.open", ClaimIDs: ids}, nil)
-	}
+	p.sendOpenPairings(ctx, pr.UserID, func(m wsPairingOpen) { p.ws.sendUser(pr.UserID, m, nil) })
 	return httpx.NoContent(w)
+}
+
+// sendOpenPairings reads the open requests and sends them as one step. Otherwise a
+// list read just before a request was made or answered could go out after the
+// news of it: a device would drop the new request, or keep asking about an
+// answered one.
+func (p *Platform) sendOpenPairings(ctx context.Context, userID string, send func(wsPairingOpen)) {
+	p.pairingMu.Lock()
+	defer p.pairingMu.Unlock()
+	if ids, err := p.openPairings(ctx, userID); err == nil {
+		send(wsPairingOpen{Type: "pairing.open", ClaimIDs: ids})
+	}
 }
 
 // openPairings returns the user's pairing requests that wait for an answer.
