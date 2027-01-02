@@ -215,7 +215,11 @@ func (s *Service) hUpdateFolder(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if s.automation != nil {
-		if err := s.automation.RemapFolders(ctx, p.UserID, idMap, pathMap); err != nil {
+		alsoIn, err := s.mailboxesWithPaths(ctx, p.UserID, f.MailboxID, pathMap)
+		if err == nil {
+			err = s.automation.RemapFolders(ctx, p.UserID, f.MailboxID, idMap, pathMap, alsoIn)
+		}
+		if err != nil {
 			s.d.Log.Warn("mail: rules after a folder rename", "err", err)
 		}
 	}
@@ -227,6 +231,33 @@ func (s *Service) hUpdateFolder(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return httpx.OK(w, api)
+}
+
+// mailboxesWithPaths returns the user's mailboxes other than mailboxID
+// that have a folder an in: term with one of the paths' old values would
+// match (same name or path, or below it).
+func (s *Service) mailboxesWithPaths(ctx context.Context, userID, mailboxID string, paths map[string]string) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(paths) == 0 {
+		return out, nil
+	}
+	all, err := s.listFolderRows(ctx, s.d.Store.R, userID, "")
+	if err != nil {
+		return nil, err
+	}
+	for _, o := range all {
+		if o.MailboxID == mailboxID {
+			continue
+		}
+		for old := range paths {
+			if strings.EqualFold(o.Name, old) || strings.EqualFold(o.Path, old) ||
+				strings.HasPrefix(strings.ToLower(o.Path), strings.ToLower(old)+"/") {
+				out[o.MailboxID] = true
+				break
+			}
+		}
+	}
+	return out, nil
 }
 
 // moveFolderPrefs carries favorite/hidden/order/colour over to new folder

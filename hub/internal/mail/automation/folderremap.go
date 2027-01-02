@@ -3,6 +3,7 @@ package automation
 import (
 	"context"
 	"regexp"
+	"slices"
 	"strings"
 
 	"postern/hub/internal/mail/mailapi"
@@ -12,9 +13,13 @@ import (
 // RemapFolders rewrites the folder references in the user's rules after
 // folders were renamed or moved: folder ids (an IMAP folder's id follows
 // its name) in "move to" and "copy" actions, and folder paths in the
-// queries' in: terms. ids and paths map old to new values; either may be
-// empty. Changed rules are emitted like any rule edit.
-func (s *Service) RemapFolders(ctx context.Context, userID string, ids, paths map[string]string) error {
+// queries' in: terms. The folders belong to mailbox mailboxID; ids and
+// paths map old to new values, either may be empty. alsoIn holds the
+// user's other mailboxes that still have folders at the old paths: rules
+// scoped to other mailboxes keep their queries, and rules that also cover
+// one of alsoIn search both the old and the new path. Changed rules are
+// emitted like any rule edit.
+func (s *Service) RemapFolders(ctx context.Context, userID, mailboxID string, ids, paths map[string]string, alsoIn map[string]bool) error {
 	if len(ids) == 0 && len(paths) == 0 {
 		return nil
 	}
@@ -26,7 +31,7 @@ func (s *Service) RemapFolders(ctx context.Context, userID string, ids, paths ma
 	err = s.d.Store.Tx(ctx, func(tx *store.Tx) error {
 		for i := range rules {
 			r := &rules[i]
-			if !remapRule(r, ids, paths) {
+			if !remapRule(r, mailboxID, ids, paths, alsoIn) {
 				continue
 			}
 			changed = true
@@ -49,7 +54,7 @@ func (s *Service) RemapFolders(ctx context.Context, userID string, ids, paths ma
 }
 
 // remapRule applies the maps to one rule and reports whether it changed.
-func remapRule(r *mailapi.Rule, ids, paths map[string]string) bool {
+func remapRule(r *mailapi.Rule, mailboxID string, ids, paths map[string]string, alsoIn map[string]bool) bool {
 	changed := false
 	if n, ok := ids[r.Actions.MoveToFolderID]; ok && r.Actions.MoveToFolderID != "" {
 		r.Actions.MoveToFolderID, changed = n, true
@@ -59,7 +64,16 @@ func remapRule(r *mailapi.Rule, ids, paths map[string]string) bool {
 			r.Steps[i].FolderID, changed = n, true
 		}
 	}
-	if q := RemapInPaths(r.Query, paths); q != r.Query {
+	if len(r.MailboxIDs) > 0 && !slices.Contains(r.MailboxIDs, mailboxID) {
+		return changed
+	}
+	keep := len(r.MailboxIDs) == 0 && len(alsoIn) > 0
+	for _, id := range r.MailboxIDs {
+		if id != mailboxID && alsoIn[id] {
+			keep = true
+		}
+	}
+	if q := remapInPaths(r.Query, paths, keep); q != r.Query {
 		r.Query, changed = q, true
 	}
 	return changed
@@ -70,25 +84,59 @@ var inTerm = regexp.MustCompile(`(^|[\s(])(-?in:)("[^"]*"|[^\s()]+)`)
 // RemapInPaths rewrites in:<path> terms of a search query whose path is a
 // key of paths (or lies below one), case-insensitively.
 func RemapInPaths(q string, paths map[string]string) string {
+	return remapInPaths(q, paths, false)
+}
+
+// remapInPaths is RemapInPaths; with keep, a term is widened to search the
+// old and the new path, in:Old → (in:Old OR in:New) and -in:Old →
+// -(in:Old OR in:New), unless it already is.
+func remapInPaths(q string, paths map[string]string, keep bool) string {
 	if len(paths) == 0 || !strings.Contains(strings.ToLower(q), "in:") {
 		return q
 	}
-	return inTerm.ReplaceAllStringFunc(q, func(m string) string {
-		sub := inTerm.FindStringSubmatch(m)
-		lead, field, v := sub[1], sub[2], sub[3]
+	var b strings.Builder
+	last := 0
+	for _, loc := range inTerm.FindAllStringSubmatchIndex(q, -1) {
+		lead, field, v := q[loc[2]:loc[3]], q[loc[4]:loc[5]], q[loc[6]:loc[7]]
 		val := strings.Trim(v, `"`)
 		lv := strings.ToLower(val)
-		for old, nw := range paths {
+		nw, ok := "", false
+		for old, n := range paths {
 			lo := strings.ToLower(old)
 			switch {
 			case lv == lo:
-				return lead + field + quotePath(nw)
+				nw, ok = n, true
 			case strings.HasPrefix(lv, lo+"/"):
-				return lead + field + quotePath(nw+val[len(old):])
+				nw, ok = n+val[len(old):], true
+			}
+			if ok {
+				break
 			}
 		}
-		return m
-	})
+		if !ok {
+			continue
+		}
+		rep := lead + field + quotePath(nw)
+		if keep {
+			alt := " OR in:" + quotePath(nw) + ")"
+			if strings.HasSuffix(lead, "(") && strings.HasPrefix(strings.ToLower(q[loc[1]:]), strings.ToLower(alt)) {
+				continue // widened by an earlier remap
+			}
+			neg := ""
+			if strings.HasPrefix(field, "-") {
+				neg = "-"
+			}
+			rep = lead + neg + "(in:" + v + alt
+		}
+		b.WriteString(q[last:loc[0]])
+		b.WriteString(rep)
+		last = loc[1]
+	}
+	if last == 0 {
+		return q
+	}
+	b.WriteString(q[last:])
+	return b.String()
 }
 
 func quotePath(v string) string {
