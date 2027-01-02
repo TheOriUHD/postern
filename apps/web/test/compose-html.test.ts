@@ -69,6 +69,13 @@ describe("draft HTML: text, signature, quoted original", () => {
     expect(splitDraftHtml(bare)).toEqual({ body: bare, signature: null, quote: "" });
   });
 
+  it("keeps text typed below or between a quote moved into the text", () => {
+    const below = "<p>On Jan 1, Bob wrote:</p><blockquote><p>Hello</p></blockquote><p>Sure, see you then.</p>";
+    expect(splitDraftHtml(below, { reply: true })).toEqual({ body: below, signature: null, quote: "" });
+    const between = "<p>On Jan 1, Bob wrote:</p><blockquote><p>Hello</p></blockquote><p>Yes.</p><blockquote><p>Lunch?</p></blockquote>";
+    expect(splitDraftHtml(between, { reply: true })).toEqual({ body: between, signature: null, quote: "" });
+  });
+
   it("finds the German attribution line the Hub writes for German users", () => {
     const bare = "<p>Gerne.</p><p>Am Mo., 2. Nov. 2026 um 11:04 schrieb Bob &lt;bob@b.test&gt;:</p><blockquote><p>Hallo</p></blockquote>";
     const parts = splitDraftHtml(bare, { reply: true });
