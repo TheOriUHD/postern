@@ -62,6 +62,9 @@ func (s *Service) hExportCreate(w http.ResponseWriter, r *http.Request, p *princ
 	return writeJSON(w, http.StatusAccepted, map[string]string{"id": id, "status": "building"})
 }
 
+// maxExportSize caps what is kept of the Hub's export stream.
+var maxExportSize int64 = 2 << 30
+
 func (s *Service) buildExport(ctx context.Context, c *hubClient, hubUser, id string) (int64, error) {
 	resp, err := c.raw(ctx, "POST", "/hosted/v1/users/"+hubUser+"/export", nil, nil)
 	if err != nil {
@@ -76,9 +79,15 @@ func (s *Service) buildExport(ctx context.Context, c *hubClient, hubUser, id str
 	if err != nil {
 		return 0, err
 	}
-	n, err := io.Copy(f, io.LimitReader(resp.Body, 2<<30))
+	n, err := io.Copy(f, io.LimitReader(resp.Body, maxExportSize+1))
 	if cerr := f.Close(); err == nil {
 		err = cerr
+	}
+	if err == nil && n > maxExportSize {
+		err = fmt.Errorf("export too large (over %d bytes)", maxExportSize)
+	}
+	if err == nil && resp.ContentLength >= 0 && n != resp.ContentLength {
+		err = fmt.Errorf("export incomplete: got %d of %d bytes", n, resp.ContentLength)
 	}
 	if err != nil {
 		_ = os.Remove(tmp)
