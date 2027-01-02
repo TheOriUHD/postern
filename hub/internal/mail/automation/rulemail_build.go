@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"html"
+	"net/mail"
 	"net/textproto"
 	"strings"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"postern/hub/internal/mail/compose/mimebuild"
 	"postern/hub/internal/mail/mailapi"
 	"postern/hub/internal/mail/mailmime"
+	"postern/hub/internal/provider"
 )
 
 // Building rule mail from the kept original (RULES-PLAN §2.5): a redirect
@@ -107,10 +109,29 @@ var redirectDrop = map[string]bool{
 }
 
 func encodeAddress(a mailapi.Address) string {
-	if a.Name == "" {
-		return "<" + a.Email + ">"
+	name := strings.TrimSpace(strings.NewReplacer("\r", "", "\n", "").Replace(a.Name))
+	email := provider.ASCIIAddress(strings.TrimSpace(a.Email))
+	if name == "" {
+		return "<" + email + ">"
 	}
-	return mimebuild.EncodeHeader(a.Name) + " <" + a.Email + ">"
+	if plainPhrase(name) {
+		return name + " <" + email + ">"
+	}
+	// net/mail quotes names with specials and B-encodes non-ASCII ones, as
+	// forwards do: "Smith, John" must not read as two mailboxes.
+	return (&mail.Address{Name: name, Address: email}).String()
+}
+
+// plainPhrase reports whether s is printable ASCII without RFC 5322
+// specials, so it can stand unquoted as a display name.
+func plainPhrase(s string) bool {
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c < ' ' || c > '~' || strings.IndexByte("()<>[]:;@\\,.\"", c) >= 0 {
+			return false
+		}
+	}
+	return true
 }
 
 func encodeAddresses(list []mailapi.Address) string {
