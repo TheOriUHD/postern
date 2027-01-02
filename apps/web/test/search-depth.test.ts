@@ -1,8 +1,8 @@
-import type { Split } from "@postern/protocol";
+import type { Folder, Split, ThreadSummary } from "@postern/protocol";
 import { describe, expect, it } from "vitest";
 import { buildItems, itemIndexOf, rowRange, viewTotal, withSearchSections } from "../src/features/mail/listModel";
 import { inboxSplitsOf, savedSearchesOf } from "../src/features/mail/SavedSearches";
-import { hasFreeText } from "../src/features/mail/SearchResults";
+import { hasFreeText, visibleSearchResults } from "../src/features/mail/SearchResults";
 
 const labels = { top: "Top results", rest: "All results", server: "Found on the server" };
 
@@ -21,6 +21,22 @@ describe("search result sections", () => {
   it("leave a plain list alone", () => {
     const base = buildItems(["a"], 0, { pinned: "", rest: "" });
     expect(withSearchSections(base, [], [], labels)).toBe(base);
+  });
+
+  it("filters both top and server extra results from the live store without hiding mixed conversations", () => {
+    const folders = new Map<string, Folder>([["inbox", { role: "inbox" } as Folder], ["trash", { role: "trash" } as Folder], ["spam", { role: "spam" } as Folder]]);
+    const ctx = { folders, spaces: new Map(), now: Date.now() };
+    const row = (id: string, folderIds: string[], mailboxIds = ["work"]) => ({ id, folderIds, mailboxIds } as ThreadSummary);
+    const threads = new Map([
+      ["a", row("a", ["inbox"])], ["b", row("b", ["trash"])], ["c", row("c", ["inbox", "trash"])],
+      ["d", row("d", ["spam"])], ["e", row("e", ["unknown", "trash"])], ["other-mailbox", row("other-mailbox", ["inbox"], ["personal"])],
+    ]);
+    const ids = [...threads.keys(), "deleted"];
+    expect(visibleSearchResults(ids, "invoice", { mailbox: "work" }, threads, ctx)).toEqual(["a", "c", "e"]);
+    expect(visibleSearchResults(ids, "invoice in:trash", { mailbox: "work" }, threads, ctx)).toEqual(["a", "b", "c", "d", "e"]);
+    // Undo or rejected move: when the store restores the original summary, the extra returns.
+    threads.set("b", row("b", ["inbox"]));
+    expect(visibleSearchResults(ids, "invoice", { mailbox: "work" }, threads, ctx)).toContain("b");
   });
 
   it("rank only queries with words of their own", () => {

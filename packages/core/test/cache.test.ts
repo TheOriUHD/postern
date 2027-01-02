@@ -78,6 +78,16 @@ describe("view predicates", () => {
     expect(matchesQuery(thread(), { view: "search", q: "x" }, ctx)).toBeUndefined();
   });
 
+  it("excludes wholly junked ordinary search rows without guessing explicit junk or mixed folders", () => {
+    const junk = thread({ inInbox: false, folderIds: ["f_trash", "f_spam"] });
+    expect(matchesQuery(junk, { view: "search", q: "invoice" }, ctx)).toBe(false);
+    expect(matchesQuery(junk, { view: "search", q: "in:inbox invoice" }, ctx)).toBe(false);
+    for (const q of ["in:trash invoice", "IN:SPAM", "invoice OR in:junk", "-in:bin", "in:(trash OR sent)"])
+      expect(matchesQuery(junk, { view: "search", q }, ctx)).toBeUndefined();
+    for (const folderIds of [["f_inbox", "f_trash"], ["f_trash", "unknown"], []])
+      expect(matchesQuery(thread({ folderIds }), { view: "search", q: "invoice" }, ctx)).toBeUndefined();
+  });
+
   it("applies mailbox and space filters", () => {
     expect(matchesQuery(thread(), { view: "inbox", mailbox: "m2" }, ctx)).toBe(false);
     expect(matchesQuery(thread(), { view: "inbox", space: "s1" }, ctx)).toBe(true);

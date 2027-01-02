@@ -1,4 +1,4 @@
-import type { ClientKind, EdgeHeaders, HubInfo, ID, MailNotification, Message, MessageBody, ThreadDetail, ThreadListQuery, ThreadSummary } from "@postern/protocol";
+import type { Command, ClientKind, EdgeHeaders, HubInfo, ID, MailNotification, Message, MessageBody, ThreadDetail, ThreadListQuery, ThreadSummary } from "@postern/protocol";
 import { ApiClient, ApiError, type AuthMode } from "./api";
 import { Commands, Outbox } from "./outbox";
 import { resolveNotificationThread, type ResolveThreadOptions } from "./notifications";
@@ -12,6 +12,14 @@ import type { Unsubscribe } from "./util/emitter";
 import { sleep } from "./util/id";
 import { queryMailboxIds } from "./views";
 import { ZeroAccess } from "./zeroaccess";
+
+/** Moves can alter search membership even when the thread summary is unchanged. */
+export function changesSearchMembership(command: Command): boolean {
+  return command.type === "thread.trash" || command.type === "message.trash" ||
+    command.type === "thread.move" || command.type === "message.move" ||
+    command.type === "thread.moveToInbox" || command.type === "message.moveToInbox" ||
+    command.type === "command.restore";
+}
 
 export interface MailClientOptions {
   baseUrl?: string;
@@ -208,6 +216,13 @@ export class MailClient {
     // "Always load images from this sender" changes what the server renders for their mail.
     this.outbox.events.on("confirmed", ({ command }) => {
       if (command.type === "sender.allowImages") this.refreshBodiesFrom(command.email);
+      if (changesSearchMembership(command)) this.cache.invalidate({ match: (q) => q.view === "search", replace: true });
+    });
+    // A canceled or rejected optimistic move must also restore search membership.
+    this.outbox.events.on("enqueued", ({ command, handle }) => {
+      if (changesSearchMembership(command)) void handle.done.then((result) => {
+        if (!result.ok) this.cache.invalidate({ match: (q) => q.view === "search", replace: true });
+      });
     });
     // So does the account's "Pictures in messages", whichever device changes it.
     this.unsubs.push(this.store.subscribe("settings", () => this.onImagesSetting()));
