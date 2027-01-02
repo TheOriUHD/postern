@@ -191,6 +191,7 @@ export function splitDraftHtml(html: string, opts: { reply?: boolean } = {}): Dr
   let quoteStart = -1;
   let prev: TopNode | null = null;
   let attributed = -1;
+  let attributedEnd = -1;
 
   eachTopNode(html, (node) => {
     if (node.tag === null) {
@@ -217,7 +218,10 @@ export function splitDraftHtml(html: string, opts: { reply?: boolean } = {}): Dr
       // The demo's format without a signature: "On … wrote:" line, then a bare blockquote.
       // A blockquote the user typed themselves has no such line and stays in the text.
       const before = prev as TopNode | null;
-      if (before && before.end >= 0 && ATTRIBUTION.test(stripTags(html.slice(before.start, before.end)))) attributed = before.start;
+      if (before && before.end >= 0 && ATTRIBUTION.test(stripTags(html.slice(before.start, before.end)))) {
+        attributed = before.start;
+        attributedEnd = node.end;
+      }
     }
     prev = node;
     return;
@@ -248,7 +252,9 @@ export function splitDraftHtml(html: string, opts: { reply?: boolean } = {}): Dr
     // Everything after the signature is the quoted original (demo format, very old drafts).
     const rest = html.slice(sigEnd).trim();
     if (rest) quote = `${QUOTE_OPEN}${rest}</div>`;
-  } else if (attributed >= 0) {
+  } else if (attributed >= 0 && !html.slice(attributedEnd).trim()) {
+    // Only when the blockquote ends the draft: text typed below or between the quoted
+    // parts (a quote moved into the text) is the user's own and stays in the body.
     bodyEnd = attributed;
     quote = `${QUOTE_OPEN}${html.slice(attributed).trim()}</div>`;
   }
