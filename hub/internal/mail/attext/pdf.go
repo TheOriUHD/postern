@@ -607,52 +607,56 @@ func isDelim(c byte) bool {
 }
 
 func (l *lexer) next() tok {
-	for l.i < len(l.b) {
-		c := l.b[l.i]
-		if isSpace(c) {
-			l.i++
-			continue
+	for {
+		for l.i < len(l.b) {
+			c := l.b[l.i]
+			if isSpace(c) {
+				l.i++
+				continue
+			}
+			if c == '%' {
+				for l.i < len(l.b) && l.b[l.i] != '\n' && l.b[l.i] != '\r' {
+					l.i++
+				}
+				continue
+			}
+			break
 		}
-		if c == '%' {
-			for l.i < len(l.b) && l.b[l.i] != '\n' && l.b[l.i] != '\r' {
+		if l.i >= len(l.b) {
+			return tok{kind: tkEOF}
+		}
+		c := l.b[l.i]
+		switch {
+		case c == '[':
+			l.i++
+			return tok{kind: tkArrayOpen}
+		case c == ']':
+			l.i++
+			return tok{kind: tkArrayClose}
+		case c == '<' && l.i+1 < len(l.b) && l.b[l.i+1] == '<':
+			l.i += 2
+			return tok{kind: tkDictOpen}
+		case c == '>' && l.i+1 < len(l.b) && l.b[l.i+1] == '>':
+			l.i += 2
+			return tok{kind: tkDictClose}
+		case c == '<':
+			return tok{kind: tkString, str: l.hexString()}
+		case c == '(':
+			return tok{kind: tkString, str: l.literal()}
+		case c == '/':
+			l.i++
+			start := l.i
+			for l.i < len(l.b) && !isSpace(l.b[l.i]) && !isDelim(l.b[l.i]) {
 				l.i++
 			}
+			return tok{kind: tkName, s: unescapeName(string(l.b[start:l.i]))}
+		case c == '{' || c == '}' || c == ')' || c == '>':
+			l.i++
 			continue
 		}
 		break
 	}
-	if l.i >= len(l.b) {
-		return tok{kind: tkEOF}
-	}
 	c := l.b[l.i]
-	switch {
-	case c == '[':
-		l.i++
-		return tok{kind: tkArrayOpen}
-	case c == ']':
-		l.i++
-		return tok{kind: tkArrayClose}
-	case c == '<' && l.i+1 < len(l.b) && l.b[l.i+1] == '<':
-		l.i += 2
-		return tok{kind: tkDictOpen}
-	case c == '>' && l.i+1 < len(l.b) && l.b[l.i+1] == '>':
-		l.i += 2
-		return tok{kind: tkDictClose}
-	case c == '<':
-		return tok{kind: tkString, str: l.hexString()}
-	case c == '(':
-		return tok{kind: tkString, str: l.literal()}
-	case c == '/':
-		l.i++
-		start := l.i
-		for l.i < len(l.b) && !isSpace(l.b[l.i]) && !isDelim(l.b[l.i]) {
-			l.i++
-		}
-		return tok{kind: tkName, s: unescapeName(string(l.b[start:l.i]))}
-	case c == '{' || c == '}' || c == ')' || c == '>':
-		l.i++
-		return l.next()
-	}
 	start := l.i
 	for l.i < len(l.b) && !isSpace(l.b[l.i]) && !isDelim(l.b[l.i]) {
 		l.i++

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"compress/zlib"
 	"fmt"
+	"runtime/debug"
 	"strings"
 	"testing"
 )
@@ -166,5 +167,17 @@ func TestAttachedMessageIsRead(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("%q missing in %q", want, got)
 		}
+	}
+}
+
+func TestPDFLexerStrayDelimiters(t *testing.T) {
+	defer debug.SetMaxStack(debug.SetMaxStack(1 << 20))
+	b := append(bytes.Repeat([]byte("}"), 1<<20), " foo"...)
+	lx := &lexer{b: b}
+	if tk := lx.next(); tk.kind != tkKeyword || tk.s != "foo" {
+		t.Fatalf("got %+v", tk)
+	}
+	if tk := lx.next(); tk.kind != tkEOF {
+		t.Fatalf("got %+v, want EOF", tk)
 	}
 }
