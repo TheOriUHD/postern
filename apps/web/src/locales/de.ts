@@ -2405,6 +2405,7 @@ export const de: Record<string, string> = {
   "Flag it": "Markieren",
   "Outlook's keys. They work whenever you're not typing in a text field.": "Die Tasten von Outlook. Sie funktionieren immer, wenn du nicht gerade in einem Textfeld schreibst.",
   "Deleting forever works in Trash and Spam. Elsewhere, move to Trash first.": "Endgültig löschen geht im Papierkorb und im Spam. Verschiebe es sonst zuerst in den Papierkorb.",
+  "Deleting forever works on whole conversations. Turn on conversation view first.": "Endgültig löschen geht nur für ganze Unterhaltungen. Schalte zuerst die Unterhaltungsansicht ein.",
   "Group messages into conversations": "Nachrichten zu Unterhaltungen gruppieren",
   "Turn off to list every message on its own. Opening one still shows the whole conversation.": "Ausschalten, um jede Nachricht einzeln aufzulisten. Beim Öffnen siehst du weiterhin die ganze Unterhaltung.",
   "Turn off to open every message of a conversation in full. Listing every message on its own needs a newer Hub.": "Ausschalten, um jede Nachricht einer Unterhaltung ganz zu öffnen. Für eine Liste einzelner Nachrichten braucht es einen neueren Hub.",
