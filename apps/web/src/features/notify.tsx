@@ -399,6 +399,8 @@ export function PairingApprovals() {
         return;
       }
       toast.error(approve ? t("Couldn't approve the sign-in. {reason}", { reason: errorText(e) }) : t("Couldn't deny the sign-in. {reason}", { reason: errorText(e) }));
+      // Keep the question open so it can be answered again; its expiry still removes it.
+      return;
     } finally {
       setBusy(false);
     }
