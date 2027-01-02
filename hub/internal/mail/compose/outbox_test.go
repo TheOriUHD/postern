@@ -19,6 +19,7 @@ import (
 	"postern/hub/internal/mail/mailapi"
 	"postern/hub/internal/provider"
 	"postern/hub/internal/store"
+	"postern/hub/internal/vault"
 )
 
 var update = flag.Bool("update", false, "rewrite golden files")
@@ -638,5 +639,51 @@ func TestSendHonoursBaseUpdatedAt(t *testing.T) {
 	d2 := simpleDraft(h)
 	if c, _ := h.send(d2.ID, map[string]any{"undoSeconds": 30}); c != 200 {
 		t.Fatalf("send without baseUpdatedAt: %d", c)
+	}
+}
+
+// A zero-access user whose data is locked when the scheduler runs (the Hub
+// restarted, no device has unlocked yet): the attachment can't be read, and
+// the message waits for an unlock instead of failing.
+func TestLockedAttachmentWaitsForUnlock(t *testing.T) {
+	h := newHarness(t)
+	ctx := context.Background()
+	_, up, _ := h.upload(user1, "a.txt", "text/plain", []byte("hello"), false)
+	d := h.createDraft(user1, mailapi.DraftInput{IdentityID: strp("idn_work"), To: []mailapi.Address{{Email: "bob@partner.test"}},
+		Subject: "File", AttachmentIDs: []string{up.ID}})
+
+	dek, err := h.env.Deps.Vault.DataKey(ctx, user1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrapped := append([]byte{1}, bytes.Repeat([]byte{7}, 60)...)
+	if err := h.env.Deps.Store.Tx(ctx, func(tx *store.Tx) error {
+		return h.env.Deps.Vault.WrapWithAccount(ctx, tx, user1, wrapped, vault.KCV(dek))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	restarted, err := vault.Open(h.env.Deps.Config.KeyFile, "", h.env.Deps.Store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.env.Deps.Vault = restarted
+	if !restarted.Locked(ctx, user1) {
+		t.Fatal("not locked")
+	}
+
+	stop := h.runScheduler()
+	defer stop()
+	if c, _ := h.send(d.ID, map[string]any{"undoSeconds": 0}); c != 200 {
+		t.Fatalf("send: %d", c)
+	}
+	waitFor(t, "retry scheduled", func() bool {
+		it := h.outbox()
+		return len(it) == 1 && it[0].Error != ""
+	})
+	if it := h.outbox()[0]; it.Status != "scheduled" || !strings.Contains(it.Error, "Waiting for one of your devices") {
+		t.Errorf("locked: %+v", it)
+	}
+	if len(h.core.Notified()) != 0 {
+		t.Error("notified while waiting for an unlock")
 	}
 }

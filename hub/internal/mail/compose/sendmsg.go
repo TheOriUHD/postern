@@ -44,7 +44,11 @@ type sendJob struct {
 func (s *Service) prepareSend(ctx context.Context, item *outboxRow) (*sendJob, error) {
 	row, err := s.loadDraft(ctx, s.d.Store.R, item.UserID, item.DraftID)
 	if err != nil {
-		return nil, permanentf("The draft for this message no longer exists.")
+		var he *httpx.Error
+		if errors.As(err, &he) && he.Status == http.StatusNotFound {
+			return nil, permanentf("The draft for this message no longer exists.")
+		}
+		return nil, err
 	}
 	ident, err := s.core.Identity(ctx, item.UserID, item.IdentityID)
 	if err != nil {
@@ -160,7 +164,11 @@ func (s *Service) prepareSend(ctx context.Context, item *outboxRow) (*sendJob, e
 		}
 		data, err := s.readUpload(ctx, item.UserID, u.ID)
 		if err != nil {
-			return nil, permanentf("The attachment %q is no longer available.", u.Filename)
+			var he *httpx.Error
+			if errors.As(err, &he) {
+				return nil, permanentf("The attachment %q is no longer available.", u.Filename)
+			}
+			return nil, err
 		}
 		m.Attachments = append(m.Attachments, mimebuild.Part{Filename: u.Filename, ContentType: u.ContentType, Data: data})
 	}
