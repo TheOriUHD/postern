@@ -64,6 +64,7 @@ describe("next and return paths", () => {
   it("only follows paths on this site", () => {
     expect(safeNext("/app/connect?x=1")).toBe("/app/connect?x=1");
     for (const bad of ["//evil.example", "https://evil.example", "/\\evil.example", "javascript:alert(1)", "/a\u0000b"]) expect(safeNext(bad)).toBe("/");
+    for (const bad of ["/.//evil.example", "/a/..//evil.example", "/./\\evil.example"]) expect(safeNext(bad)).toBe("/");
     expect(isServerPath("/oauth/authorize?client_id=x")).toBe(true);
     expect(isServerPath("/app/connect")).toBe(false);
     expect(withNext("/signin", "/plan")).toBe("/signin?next=%2Fplan");
