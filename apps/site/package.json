@@ -12,14 +12,14 @@
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",
-    "@iconify-json/tabler": "^1.2.53",
-    "astro": "^7.5.2"
+    "@iconify-json/tabler": "^1.2.55",
+    "astro": "^7.5.5"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "highlight.js": "^11.13.0",
-    "markdown-it": "^15.1.1",
+    "markdown-it": "^15.3.0",
     "typescript": "^5.9.3",
-    "vite": "^8.4.1"
+    "vite": "^8.4.6"
   }
 }
