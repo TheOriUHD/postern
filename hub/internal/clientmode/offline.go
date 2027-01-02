@@ -446,6 +446,12 @@ func (e *Engine) replayOne(ctx context.Context, it *queueItem) replayResult {
 		return replayStop
 	case status == http.StatusConflict && it.Kind == qDraftPut:
 		return e.draftConflict(ctx, it)
+	case status == http.StatusLocked:
+		// A zero-access Hub after a restart: unlock it, then replay again.
+		e.noteHubLocked()
+		return replayStop
+	case status == http.StatusRequestTimeout, status == http.StatusTooEarly, status == http.StatusTooManyRequests:
+		return replayStop
 	case status >= 500:
 		attempts := it.Attempts + 1
 		_ = e.st.Tx(ctx, func(tx *store.Tx) error {

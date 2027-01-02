@@ -609,3 +609,31 @@ func TestCachedSessionStartsWithoutWaiting(t *testing.T) {
 		t.Fatal("stopped without signing out")
 	}
 }
+
+func TestReplayKeepsChangeWhileHubBusyOrLocked(t *testing.T) {
+	for _, status := range []int{http.StatusRequestTimeout, http.StatusLocked, http.StatusTooEarly, http.StatusTooManyRequests} {
+		t.Run(strconv.Itoa(status), func(t *testing.T) {
+			hub := fakehub.New()
+			defer hub.Close()
+			var refusals atomic.Int32
+			eh := &echoHub{reply: func(r *http.Request, in map[string]any) (int, any) {
+				if r.URL.Path == "/api/v1/tags" && refusals.Add(1) <= 3 {
+					return status, map[string]any{"error": map[string]any{"code": "busy", "message": "Try again later"}}
+				}
+				return 0, nil
+			}}
+			hub.Handle(eh.handler)
+			e := startEngineOpts(t, hub, t.TempDir(), nil)
+			goOffline(t, hub, e)
+			tagID := clientID("tag")
+			call(t, e, "POST", "/api/v1/tags", e.Token(), map[string]any{"id": tagID, "name": "Kept"}, nil)
+			hub.SetDown(false)
+			waitFor(t, "queued tag replayed", 15*time.Second, func() bool {
+				return refusals.Load() > 0 && e.PendingChanges() == 0
+			})
+			if !strings.Contains(string(bootstrap(t, e)["tags"]), tagID) {
+				t.Fatalf("the queued tag was dropped after a %d", status)
+			}
+		})
+	}
+}
