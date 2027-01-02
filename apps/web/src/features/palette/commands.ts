@@ -12,7 +12,7 @@ import { undoLast } from "../../lib/undo";
 import { openCompose } from "../compose/store";
 import { useMarkAllRead, useThreadActions } from "../mail/actions";
 import { zoomReading } from "../mail/readingZoom";
-import { openRow, openRowKey } from "../mail/rows";
+import { canDeleteForever, isMessageRow, openRow, openRowKey } from "../mail/rows";
 import { settingsSections } from "../settings/sections";
 import { quickSteps } from "../settings/ruleModel";
 import { runQuickStep } from "../mail/QuickSteps";
@@ -186,9 +186,10 @@ export function useBuildRegistry(enabled = true): Registry {
         shortcut: "thread.deleteForever",
         keywords: "permanently remove",
         run: withIds((x) => {
-          // Only where mail is deleted for good anyway (Trash, Spam); it asks first.
+          // Only where mail is deleted for good anyway (Trash, Spam), on conversations; it asks first.
           const v = r().view;
-          if (v === "trash" || v === "spam") ui.set({ deleteForeverIds: x });
+          if (canDeleteForever(mc.store, v, x)) ui.set({ deleteForeverIds: x });
+          else if (x.some((id) => isMessageRow(mc.store, id))) toast(t("Deleting forever works on whole conversations. Turn on conversation view first."), { id: "delete-forever" });
           else toast(t("Deleting forever works in Trash and Spam. Elsewhere, move to Trash first."), { id: "delete-forever" });
         }),
       },

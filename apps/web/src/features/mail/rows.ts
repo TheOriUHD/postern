@@ -19,6 +19,14 @@ export function isMessageRow(store: EntityStore, key: ID | null | undefined): bo
   return !!key && !!store.get("messageRow", key);
 }
 
+/**
+ * Can these rows be deleted forever? Only in Trash and Spam, and only as conversations: the hub
+ * deletes whole conversations, so message rows (conversations off) don't get it.
+ */
+export function canDeleteForever(store: EntityStore, view: string, keys: readonly ID[]): boolean {
+  return (view === "trash" || view === "spam") && !keys.some((k) => isMessageRow(store, k));
+}
+
 /** The conversation a row belongs to. */
 export function rowThreadId(store: EntityStore, key: ID): ID {
   return store.get("messageRow", key)?.id ?? key;

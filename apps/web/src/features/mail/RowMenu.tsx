@@ -13,7 +13,7 @@ import { useThreadActions } from "./actions";
 import { useCleanUp } from "./cleanUp";
 import { ColorSubmenu } from "./colorMenu";
 import { FlagSubmenu } from "./flagMenu";
-import { rowSummary, rowThreadId } from "./rows";
+import { canDeleteForever, rowSummary, rowThreadId } from "./rows";
 import { useReportPhishing } from "./safety";
 
 /** Where the menu opened, and for which row. */
@@ -196,7 +196,7 @@ function RowMenuItems({ id, confirm, reportPhishing, cleanUp }: ItemsProps) {
           {t("Archive")}
         </MenuItem>
       )}
-      {view === "trash" || view === "spam" ? (
+      {canDeleteForever(mc.store, view, ids) ? (
         <MenuItem
           icon={<Trash2 />}
           danger
@@ -212,9 +212,11 @@ function RowMenuItems({ id, confirm, reportPhishing, cleanUp }: ItemsProps) {
           {t("Delete forever…")}
         </MenuItem>
       ) : (
-        <MenuItem icon={<Trash2 />} right={right(keys.trash)} onSelect={() => actions.trash(ids)}>
-          {t("Move to Trash")}
-        </MenuItem>
+        view !== "trash" && (
+          <MenuItem icon={<Trash2 />} right={right(keys.trash)} onSelect={() => actions.trash(ids)}>
+            {t("Move to Trash")}
+          </MenuItem>
+        )
       )}
       {view !== "spam" && (
         <>
