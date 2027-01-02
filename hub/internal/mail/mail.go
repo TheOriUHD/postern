@@ -266,7 +266,11 @@ func (s *Service) Run(ctx context.Context) error {
 		go func() {
 			defer wg.Done()
 			s.outOfOfficeLoop(ctx) // Sieve range edges (outofoffice.go)
-			s.contactsLoop(ctx)
+		}()
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			s.contactsLoop(ctx) // address books (provcontacts.go)
 		}()
 	}
 	wg.Add(1)
