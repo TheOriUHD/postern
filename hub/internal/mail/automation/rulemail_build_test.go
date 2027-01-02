@@ -1,6 +1,7 @@
 package automation
 
 import (
+	"net/mail"
 	"strings"
 	"testing"
 
@@ -53,5 +54,42 @@ func TestBuildRedirectSender(t *testing.T) {
 	}
 	if !strings.HasSuffix(string(orig), "\r\n\r\nBody stays.\r\n") {
 		t.Errorf("body changed: %q", orig)
+	}
+}
+
+func TestBuildRedirectAddressSpecials(t *testing.T) {
+	raw := []byte("From: \"Smith, John\" <john@corp.com>\r\nTo: me@example.net\r\nSubject: Hi\r\n\r\nBody\r\n")
+	row := func(from string) *obRow {
+		return &obRow{
+			Kind: kindRedirect, Recipients: []string{"fwd@example.org"}, Subject: "Hi", OutMessageID: "out1@postern",
+			CreatedAt: "2026-12-19T10:00:00Z", Step: mailapi.RuleStep{Type: mailapi.StepRedirect, From: from},
+			Source: obSource{From: mailapi.Address{Name: "Smith, John", Email: "john@corp.com"},
+				ReplyTo: []mailapi.Address{{Name: "Müller, Hans", Email: "hans@corp.com"}, {Name: "a <b>", Email: "list@corp.com"}}},
+		}
+	}
+	head := func(b []byte) string { h, _ := splitMessage(b); return string(h) }
+	me := mailapi.Address{Name: "Doe, Jane", Email: "jane@example.net"}
+
+	mine := head(buildRedirect(raw, me, row(""), "pid"))
+	if !strings.Contains(mine, "From: \"Doe, Jane\" <jane@example.net>\r\n") {
+		t.Errorf("from the mailbox: name not quoted:\n%s", mine)
+	}
+
+	h := head(buildRedirect(raw, me, row(mailapi.RedirectFromOriginal), "pid"))
+	for _, want := range []string{"From: \"Smith, John\" <john@corp.com>\r\n", "Resent-From: \"Doe, Jane\" <jane@example.net>\r\n"} {
+		if !strings.Contains(h, want) {
+			t.Errorf("from the original sender: missing %q in\n%s", want, h)
+		}
+	}
+	var replyTo string
+	for _, l := range strings.Split(h, "\r\n") {
+		if strings.HasPrefix(l, "Reply-To: ") {
+			replyTo = strings.TrimPrefix(l, "Reply-To: ")
+		}
+	}
+	list, err := mail.ParseAddressList(replyTo)
+	if err != nil || len(list) != 2 || list[0].Name != "Müller, Hans" || list[0].Address != "hans@corp.com" ||
+		list[1].Name != "a <b>" || list[1].Address != "list@corp.com" {
+		t.Errorf("reply-to %q parses as %v, %v", replyTo, list, err)
 	}
 }
