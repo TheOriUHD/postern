@@ -16,6 +16,7 @@ import { ZeroAccess } from "./zeroaccess";
 /** Moves can alter search membership even when the thread summary is unchanged. */
 export function changesSearchMembership(command: Command): boolean {
   return command.type === "thread.trash" || command.type === "message.trash" ||
+    command.type === "thread.archive" || command.type === "message.archive" ||
     command.type === "thread.move" || command.type === "message.move" ||
     command.type === "thread.moveToInbox" || command.type === "message.moveToInbox" ||
     command.type === "command.restore";

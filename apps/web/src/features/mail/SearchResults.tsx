@@ -1,5 +1,5 @@
-import { changesSearchMembership, matchesQuery, tokenizeQuery } from "@postern/core";
-import type { ID, ServerSearchResult, ThreadSummary } from "@postern/protocol";
+import { changesSearchMembership, matchesQuery, queryKey, tokenizeQuery } from "@postern/core";
+import type { Command, ID, ServerSearchResult, ThreadListQuery, ThreadSummary } from "@postern/protocol";
 import { CloudDownload, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCollection, useHasCapability } from "../../app/hooks";
@@ -80,6 +80,93 @@ export function useTopResults(q: string | undefined, scope: { space?: ID; mailbo
   }, [mc, wanted, key, revision]); // eslint-disable-line react-hooks/exhaustive-deps
   return useVisibleSearchResults(wanted && top?.key === key ? top.ids : NO_RESULTS, q, scope);
 }
+
+type ArchiveStore = ReturnType<typeof useMC>["store"];
+export interface ArchivedSearchRows { threads: Set<ID>; messages: Set<ID> }
+
+/** A normal search covers all mail, including Archive. Hide only mail archived while the user
+ * processes this particular search; a new search and explicit folder searches still find it. */
+export function hidesArchivedSearchRows(query: ThreadListQuery): boolean {
+  return query.view === "search" && !!query.q && !/\bin\s*:/i.test(query.q);
+}
+
+/** Capture only Inbox mail that Archive can actually move. Message-level actions never hide a
+ * multi-message conversation: its other messages may still match the query. */
+export function archivedRowsFor(store: ArchiveStore, command: Command): ArchivedSearchRows {
+  const threads = new Set<ID>();
+  const messages = new Set<ID>();
+  if (command.type === "thread.archive") {
+    for (const id of command.threadIds) if (store.baseThread(id)?.inInbox) threads.add(id);
+  } else if (command.type === "message.archive") {
+    for (const id of command.messageIds) {
+      const row = store.get("messageRow", id);
+      const base = store.baseMessage(id);
+      if (!row?.inInbox && !base?.folderIds.some((folder) => store.get("folder", folder)?.role === "inbox")) continue;
+      messages.add(id);
+      const tid = row?.id ?? base?.threadId;
+      if (tid && store.baseThread(tid)?.messageCount === 1) threads.add(tid);
+    }
+  }
+  return { threads, messages };
+}
+
+export function filterArchivedSearchRows(ids: readonly ID[], records: ReadonlyMap<ID, ArchivedSearchRows>, store: ArchiveStore, messageMode: boolean): readonly ID[] {
+  if (!records.size) return ids;
+  const visible = ids.filter((id) => ![...records.values()].some((record) => {
+    const row = messageMode ? store.get("messageRow", id) : undefined;
+    return record.messages.has(id) || record.threads.has(row?.id ?? id);
+  }));
+  return visible.length === ids.length ? ids : visible;
+}
+
+/** Transient presentation state, deliberately kept out of the global cache and persisted mail. */
+export function useArchivedSearchRows(query: ThreadListQuery): ReadonlyMap<ID, ArchivedSearchRows> {
+  const mc = useMC();
+  const key = queryKey(query);
+  const enabled = hidesArchivedSearchRows(query);
+  const [state, setState] = useState<{ key: string; records: Map<ID, ArchivedSearchRows> }>({ key, records: new Map() });
+  useEffect(() => {
+    let active = true;
+    const records = new Map<ID, ArchivedSearchRows>();
+    const publish = () => { if (active) setState({ key, records: new Map(records) }); };
+    publish();
+    if (!enabled) return;
+    const off = mc.outbox.events.on("enqueued", ({ command, handle }) => {
+      if (command.type === "thread.archive" || command.type === "message.archive") {
+        const record = archivedRowsFor(mc.store, command);
+        if (!record.threads.size && !record.messages.size) return;
+        records.set(command.id, record);
+        publish();
+        void handle.done.then((result) => { if (!result.ok && records.delete(command.id)) publish(); });
+      } else if (command.type === "command.restore") {
+        const previous = records.get(command.commandId);
+        if (!previous) return;
+        records.delete(command.commandId);
+        publish();
+        void handle.done.then((result) => { if (!result.ok) { records.set(command.commandId, previous); publish(); } });
+      } else if (command.type === "thread.moveToInbox" || command.type === "message.moveToInbox") {
+        // Older Hubs undo with inverse commands rather than command.restore.
+        const restored = new Map<ID, ArchivedSearchRows>();
+        for (const [id, record] of records) {
+          const threads = new Set(record.threads), messages = new Set(record.messages);
+          if (command.type === "thread.moveToInbox") command.threadIds.forEach((tid) => threads.delete(tid));
+          else command.messageIds.forEach((mid) => { messages.delete(mid); const tid = mc.store.baseMessage(mid)?.threadId ?? mc.store.get("messageRow", mid)?.id; if (tid) threads.delete(tid); });
+          if (threads.size !== record.threads.size || messages.size !== record.messages.size) {
+            restored.set(id, record);
+            if (threads.size || messages.size) records.set(id, { threads, messages }); else records.delete(id);
+          }
+        }
+        if (restored.size) {
+          publish();
+          void handle.done.then((result) => { if (!result.ok) { for (const [id, record] of restored) records.set(id, record); publish(); } });
+        }
+      }
+    });
+    return () => { active = false; off(); };
+  }, [mc, key, enabled]);
+  return enabled && state.key === key ? state.records : EMPTY_ARCHIVED_ROWS;
+}
+const EMPTY_ARCHIVED_ROWS = new Map<ID, ArchivedSearchRows>();
 
 export type ServerSearchState = { status: "idle" } | { status: "loading" } | { status: "done"; ids: ID[]; mailboxes: ServerSearchResult["mailboxes"] } | { status: "error"; message: string };
 

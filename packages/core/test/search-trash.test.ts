@@ -31,6 +31,24 @@ describe("search after moving mail to Trash", () => {
     expect(trash.threads.map((row) => row.id)).toContain(target);
   });
 
+  it("archives Inbox hits and refreshes explicit Inbox search without changing all-mail search semantics", async () => {
+    const inboxSearch = { view: "search", q: "invoice in:inbox" } as const;
+    const { client, ids, hub, store } = await ready(inboxSearch);
+    const target = ids.find((id) => store.baseThread(id)?.inInbox)!;
+    expect(target).toBeDefined();
+    const before = listRequests(hub);
+    const handle = client.commands.archive([target]);
+    expect(store.get("thread", target)?.inInbox).toBe(false);
+    expect((await handle.done).ok).toBe(true);
+    await until(() => listRequests(hub) > before && !client.cache.getState(inboxSearch).ids.includes(target));
+    const archive = await client.api.threads.list({ view: "archive" });
+    expect(archive.threads.map((row) => row.id)).toContain(target);
+    const allSearch = await client.api.threads.list(query);
+    expect(allSearch.threads.map((row) => row.id)).toContain(target);
+    await handle.undo();
+    await until(() => client.cache.getState(inboxSearch).ids.includes(target));
+  });
+
   it("restores a rejected optimistic move without a manual refresh", async () => {
     const { client, ids, q, hub } = await ready();
     const target = ids[0]!;

@@ -66,7 +66,7 @@ import { FlagSubmenu } from "./flagMenu";
 import { tagChipStyle } from "./ThreadRow";
 import { QuickStepsToolbar } from "./QuickSteps";
 import { neighbours, positionOf, replyBelongsTo, viewTotal } from "./listModel";
-import { openRow, openRowKey, rowThreadId } from "./rows";
+import { openRow, openRowKey, rowSummary, rowThreadId } from "./rows";
 import { MailBody, TextBody } from "./MailBody";
 import { printable, snapshot } from "./printReady";
 import { direct as canDragOut, downloadEml, dragMessageOut, MessageDetails, printMail, SignatureBadge, translateMessage, TranslationBar, useAiReady, useScreeningReady, checkWithAi, type Translation } from "./MessageTools";
@@ -767,7 +767,7 @@ function ThreadToolbar({ thread }: { thread: ThreadSummary }) {
       <IconButton className="reading-back" label={t("Back to list")} keys={k.back} onClick={() => route.closeThread()}>
         <ArrowLeft />
       </IconButton>
-      {thread.inInbox ? (
+      {(route.view === "search" ? (rowSummary(mc.store, rowKey)?.inInbox ?? thread.inInbox) : thread.inInbox) ? (
         <IconButton label={t("Archive")} keys={k.archive} onClick={() => actions.archive(ids)}>
           <Archive />
         </IconButton>

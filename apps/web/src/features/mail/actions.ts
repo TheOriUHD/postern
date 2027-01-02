@@ -148,6 +148,8 @@ export function useThreadActions() {
 
     return {
       archive: (ids: ID[]) => {
+        // Search includes archived and sent mail; the Hub only archives Inbox messages.
+        if (routeRef.current.view === "search") ids = ids.filter((id) => rowSummary(mc.store, id)?.inInbox);
         if (!ids.length) return;
         const { messageIds } = splitRows(mc.store, ids);
         if (messageIds.length) {

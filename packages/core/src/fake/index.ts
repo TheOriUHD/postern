@@ -1684,6 +1684,7 @@ export class FakeHub {
         break;
       case "thread.archive":
         forThreads(cmd.threadIds, (m) => {
+          if (!m.folderIds.some((f) => this.roleIs(f, "inbox"))) return m;
           const archive = this.folderByRole(m.mailboxId, "archive");
           const kept = m.folderIds.filter((f) => !this.roleIs(f, "inbox"));
           return { ...m, folderIds: [...new Set(archive ? [...kept, archive.id] : kept)] };
@@ -1872,6 +1873,7 @@ export class FakeHub {
           tids.add(m.threadId);
           let folderIds: ID[];
           if (cmd.type === "message.archive") {
+            if (!m.folderIds.some((f) => this.roleIs(f, "inbox"))) continue;
             const archive = this.folderByRole(m.mailboxId, "archive");
             const kept = m.folderIds.filter((f) => !this.roleIs(f, "inbox"));
             folderIds = archive ? [...kept, archive.id] : kept;

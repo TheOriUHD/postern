@@ -28,7 +28,7 @@ import { inboxSplitsOf, SaveSearchButton } from "./SavedSearches";
 import { SearchBar } from "./SearchBar";
 import { SearchChips } from "./SearchChips";
 import { hasScope, resultCount, searchTerms, unscopedQuery } from "./searchModel";
-import { ServerSearchFooter, useServerSearch, useTopResults } from "./SearchResults";
+import { filterArchivedSearchRows, ServerSearchFooter, useArchivedSearchRows, useServerSearch, useTopResults } from "./SearchResults";
 import { outboxSummary } from "./sidebarModel";
 import { ThreadRow, type RowContext } from "./ThreadRow";
 import { OutOfOfficeBanner } from "../settings/OutOfOffice";
@@ -220,6 +220,7 @@ function BulkBar({ ids, view, loaded, complete }: { ids: ID[]; view: string; loa
   const kTag = useShortcutKeys("thread.tag");
   const kStar = useShortcutKeys("thread.star");
   const kSpam = useShortcutKeys("thread.spam");
+  const canArchive = view !== "search" || ids.some((id) => rowSummary(mc.store, id)?.inInbox);
   const allUnread = ids.every((id) => (rowSummary(mc.store, id)?.unreadCount ?? 0) > 0);
   // The same rule as actions.star: all starred means the item takes the stars off.
   const allStarred = ids.length > 0 && ids.every((id) => rowSummary(mc.store, id)?.flagged);
@@ -230,7 +231,7 @@ function BulkBar({ ids, view, loaded, complete }: { ids: ID[]; view: string; loa
   return (
     <div className="bulk-bar" role="toolbar" aria-label={t("Selected conversations")}>
       {/* Actions on the left; the count and the X on the right, where the select button was. */}
-      {inTrashOrSpam ? (
+      {inTrashOrSpam || !canArchive ? (
         <IconButton label={t("Move to Inbox")} onClick={() => actions.moveToInbox(ids)}>
           <Inbox />
         </IconButton>
@@ -394,7 +395,9 @@ export function ThreadList({ maxPreviewLines }: { maxPreviewLines?: number } = {
   const myEmails = useMyEmails();
   const fmt = useDateFormat();
   const query: ThreadListQuery = useStableQuery(route.query);
-  const ids = useListIds(query);
+  const rawIds = useListIds(query);
+  const archived = useArchivedSearchRows(query);
+  const ids = useMemo(() => filterArchivedSearchRows(rawIds, archived, mc.store, query.unit === "message"), [rawIds, archived, mc, query.unit]);
   const meta = useListSelect(query, listMeta, shallowEqual);
   const selection = ui.useStore((s) => s.selection);
   const focusedId = ui.useStore((s) => s.focusedId);
@@ -459,13 +462,14 @@ export function ThreadList({ maxPreviewLines }: { maxPreviewLines?: number } = {
   // Search: "Top results" above the list, and what "Search on server" found below it.
   const isSearch = route.view === "search";
   const searchScopeArgs = { space: route.spaceId ?? undefined, mailbox: route.mailbox };
-  const topIds = useTopResults(isSearch ? route.q : undefined, searchScopeArgs);
+  const rawTopIds = useTopResults(isSearch ? route.q : undefined, searchScopeArgs);
+  const topIds = useMemo(() => filterArchivedSearchRows(rawTopIds, archived, mc.store, false), [rawTopIds, archived, mc]);
   const server = useServerSearch(isSearch ? route.q : undefined, searchScopeArgs);
   const serverExtra = useMemo(() => {
     if (server.state.status !== "done") return [];
     const have = new Set(ids);
-    return server.state.ids.filter((id) => !have.has(id));
-  }, [server.state, ids]);
+    return filterArchivedSearchRows(server.state.ids, archived, mc.store, false).filter((id) => !have.has(id));
+  }, [server.state, ids, archived, mc]);
   const navIds = useMemo(() => (serverExtra.length ? [...ids, ...serverExtra] : ids), [ids, serverExtra]);
 
   useEffect(() => {
@@ -505,13 +509,23 @@ export function ThreadList({ maxPreviewLines }: { maxPreviewLines?: number } = {
   itemsRef.current = items;
   const queryRef = useRef(query);
   queryRef.current = query;
+  const visibleIdsRef = useRef(ids), rawIdsRef = useRef(rawIds);
+  visibleIdsRef.current = ids;
+  rawIdsRef.current = rawIds;
 
   /** Tell the list cache which rows are on screen: it loads the next page and re-checks stale rows there. */
   const report = useCallback(
     (range: { startIndex: number; endIndex: number } | null) => {
       if (!range) return;
       const r = rowRange(itemsRef.current, range.startIndex, range.endIndex);
-      if (r) mc.cache.setViewport(queryRef.current, r.first, r.last);
+      if (r) {
+        const visible = visibleIdsRef.current, raw = rawIdsRef.current;
+        if (visible === raw) mc.cache.setViewport(queryRef.current, r.first, r.last);
+        else {
+          const first = raw.indexOf(visible[r.first]!), last = raw.indexOf(visible[r.last]!);
+          if (first >= 0 && last >= first) mc.cache.setViewport(queryRef.current, first, last);
+        }
+      }
     },
     [mc],
   );
@@ -532,6 +546,11 @@ export function ThreadList({ maxPreviewLines }: { maxPreviewLines?: number } = {
   useLayoutEffect(() => {
     virtualizer.measure();
   }, [rowH, headerH, virtualizer]);
+
+  // If a processed search page is entirely hidden, there may still be more hits to process.
+  useEffect(() => {
+    if (archived.size && rawIds.length && !ids.length && !meta.complete && !meta.loadingMore && !meta.loadMoreError) void mc.cache.loadMore(query);
+  }, [mc, query, archived.size, rawIds.length, ids.length, meta.complete, meta.loadingMore, meta.loadMoreError]);
 
   // New rows (a page arrived, a refresh): the range may not have moved, but what it covers did.
   useEffect(() => {
@@ -753,8 +772,9 @@ export function ThreadList({ maxPreviewLines }: { maxPreviewLines?: number } = {
         await mc.cache.loadMore(query);
       }
       const s = mc.cache.getState(query);
-      ui.set({ selection: new Set(s.ids) });
-      if (s.nextCursor) toast(t("Selected the first {n}. Select again for more.", { n: formatCount(s.ids.length) }));
+      const visible = filterArchivedSearchRows(s.ids, archived, mc.store, query.unit === "message");
+      ui.set({ selection: new Set(visible) });
+      if (s.nextCursor) toast(t("Selected the first {n}. Select again for more.", { n: formatCount(visible.length) }));
     } finally {
       setSelectingAll(false);
     }

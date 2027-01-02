@@ -1,8 +1,9 @@
+import { EntityStore } from "@postern/core";
 import type { Folder, Split, ThreadSummary } from "@postern/protocol";
 import { describe, expect, it } from "vitest";
 import { buildItems, itemIndexOf, rowRange, viewTotal, withSearchSections } from "../src/features/mail/listModel";
 import { inboxSplitsOf, savedSearchesOf } from "../src/features/mail/SavedSearches";
-import { hasFreeText, visibleSearchResults } from "../src/features/mail/SearchResults";
+import { archivedRowsFor, filterArchivedSearchRows, hasFreeText, hidesArchivedSearchRows, visibleSearchResults } from "../src/features/mail/SearchResults";
 
 const labels = { top: "Top results", rest: "All results", server: "Found on the server" };
 
@@ -37,6 +38,32 @@ describe("search result sections", () => {
     // Undo or rejected move: when the store restores the original summary, the extra returns.
     threads.set("b", row("b", ["inbox"]));
     expect(visibleSearchResults(ids, "invoice", { mailbox: "work" }, threads, ctx)).toContain("b");
+  });
+
+  it("only suppresses rows processed by Archive in this ordinary search, preserving explicit folders", () => {
+    const store = new EntityStore();
+    const row = (id: string, inInbox: boolean, messageCount = 1, messageId?: string) => ({ id, messageId, inInbox, messageCount } as ThreadSummary);
+    store.upsert("thread", row("a", true));
+    store.upsert("thread", row("already", false));
+    store.upsert("thread", row("mixed", true, 2));
+    store.upsert("messageRow", row("a", true, 1, "ma"));
+    store.upsert("messageRow", row("mixed", true, 1, "m1"));
+    store.upsert("messageRow", row("mixed", true, 1, "m2"));
+    const thread = archivedRowsFor(store, { type: "thread.archive", id: "command-1", threadIds: ["a", "already"] });
+    expect([...thread.threads]).toEqual(["a"]);
+    const message = archivedRowsFor(store, { type: "message.archive", id: "command-2", messageIds: ["m1"] });
+    expect([...message.messages]).toEqual(["m1"]);
+    expect([...message.threads]).toEqual([]); // other message stays searchable
+    expect([...archivedRowsFor(store, { type: "message.archive", id: "command-3", messageIds: ["ma"] }).threads]).toEqual(["a"]);
+    const records = new Map([["command-1", thread], ["command-2", message]]);
+    expect(filterArchivedSearchRows(["a", "already", "mixed"], records, store, false)).toEqual(["already", "mixed"]);
+    expect(filterArchivedSearchRows(["ma", "m1", "m2"], records, store, true)).toEqual(["m2"]);
+    records.delete("command-1");
+    expect(filterArchivedSearchRows(["a", "already", "mixed"], records, store, false)).toEqual(["a", "already", "mixed"]);
+    expect(hidesArchivedSearchRows({ view: "search", q: "invoice" })).toBe(true);
+    for (const q of ["invoice in:archive", "in:all invoice", "invoice OR in:inbox", "IN:sent invoice"])
+      expect(hidesArchivedSearchRows({ view: "search", q })).toBe(false);
+    expect(hidesArchivedSearchRows({ view: "archive", q: "invoice" })).toBe(false);
   });
 
   it("rank only queries with words of their own", () => {
