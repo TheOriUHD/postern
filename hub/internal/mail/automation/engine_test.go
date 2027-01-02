@@ -14,6 +14,7 @@ import (
 	"postern/hub/internal/mail/mailapi"
 	"postern/hub/internal/mail/rulematch"
 	"postern/hub/internal/store"
+	"postern/hub/internal/vault"
 )
 
 type activityList struct {
@@ -821,5 +822,71 @@ func TestApplyNothingToApply(t *testing.T) {
 	list, _ := h.svc.listRules(context.Background(), user1)
 	if list[0].MatchCount != 0 {
 		t.Errorf("match count inflated: %d", list[0].MatchCount)
+	}
+}
+
+func TestBodyRuleWaitsWhileLocked(t *testing.T) {
+	h := newHarness(t, false)
+	ctx := context.Background()
+	h.createRule(map[string]any{"name": "Body", "conditions": []any{
+		map[string]any{"kind": "text", "part": "body", "op": "contains", "value": "invoice"}}, "actions": map[string]any{"flag": true}})
+	h.core.AddMessage(user1, mailapi.Content{Message: mailapi.Message{ID: "msg_b", ThreadID: "thr_b", MailboxID: "mbx_work",
+		From: mailapi.Address{Email: "a@x.test"}, Subject: "Hi", Date: "2026-11-08T08:00:00.000Z"}, Text: "Your invoice"})
+	h.svc.OnNewMessages(ctx, user1, []string{"msg_b"})
+	// Zero-access: the data stays locked for days; no attempt is used up.
+	h.core.ContentErr = fmt.Errorf("content: %w", vault.ErrLocked)
+	now := t0
+	for i := 0; i < 2*pendingMaxAttempts; i++ {
+		now = now.Add(24 * time.Hour)
+		h.svc.now = func() time.Time { return now }
+		h.svc.runPending(ctx)
+	}
+	var attempts int
+	var next string
+	if err := h.env.Deps.Store.R.QueryRow(`SELECT attempts, next_attempt_at FROM rule_pending WHERE message_id = 'msg_b'`).Scan(&attempts, &next); err != nil {
+		t.Fatalf("pending row dropped: %v", err)
+	}
+	if attempts != 0 || next != store.FormatTime(now.Add(time.Minute)) {
+		t.Errorf("locked wait: attempts=%d next=%s", attempts, next)
+	}
+	// Once unlocked, the rule runs.
+	h.core.ContentErr = nil
+	now = now.Add(time.Minute)
+	h.svc.runPending(ctx)
+	if got := h.commandTypes(); got["rules:msg_b:flag"].Type != "message.flag" {
+		t.Errorf("commands: %+v", got)
+	}
+}
+
+func TestRuleMailWaitsWhileLocked(t *testing.T) {
+	h := newHarness(t, false)
+	ctx := context.Background()
+	var alerts []string
+	h.svc.RaiseAlert = func(_ context.Context, _, kind string, _ AlertDetail) { alerts = append(alerts, kind) }
+	ts := store.FormatTime(t0)
+	if err := h.env.Deps.Store.Tx(ctx, func(tx *store.Tx) error {
+		_, err := tx.Exec(`INSERT INTO rule_outbound (id, user_id, run_key, kind, mailbox_id, message_id, stage, status, attempts, next_attempt_at, created_at, updated_at)
+			VALUES ('rob_1', ?, 'k1', 'redirect', 'mbx_work', 'msg_1', ?, ?, ?, ?, ?, ?)`,
+			user1, mailapi.StagePending, mailapi.OutboundWaiting, len(retryDelays), ts, ts, ts)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	r, err := scanOB(h.env.Deps.Store.R.QueryRow(`SELECT ` + obCols + ` FROM rule_outbound WHERE id = 'rob_1'`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.svc.fail(ctx, r, fmt.Errorf("source: %w", vault.ErrLocked)); !errors.Is(err, errWait) {
+		t.Fatalf("fail: %v", err)
+	}
+	var status string
+	var attempts int
+	var next string
+	_ = h.env.Deps.Store.R.QueryRow(`SELECT status, attempts, next_attempt_at FROM rule_outbound WHERE id = 'rob_1'`).Scan(&status, &attempts, &next)
+	if status != mailapi.OutboundWaiting || attempts != len(retryDelays) || next != store.FormatTime(t0.Add(time.Minute)) {
+		t.Errorf("locked wait: status=%s attempts=%d next=%s", status, attempts, next)
+	}
+	if len(alerts) != 0 {
+		t.Errorf("alerts: %v", alerts)
 	}
 }

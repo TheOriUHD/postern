@@ -19,6 +19,7 @@ import (
 	"postern/hub/internal/mail/rulematch"
 	"postern/hub/internal/provider"
 	"postern/hub/internal/store"
+	"postern/hub/internal/vault"
 )
 
 // Rule mail (RULES-PLAN.md §3.3-3.6, docs/dev/rules/PHASE-B.md): the steps
@@ -848,8 +849,13 @@ func (s *Service) finish(ctx context.Context, r *obRow, status, msg, activityOut
 // fail handles an error of a stage: retry with backoff, then wait for the
 // user. Auth errors and permanent refusals wait for the user at once.
 func (s *Service) fail(ctx context.Context, r *obRow, err error) error {
-	class, retry := classifyErr(err)
 	msg := err.Error()
+	if errors.Is(err, vault.ErrLocked) {
+		// Zero-access: wait for a device to unlock the user's data, without
+		// using up an attempt.
+		return s.reschedule(ctx, r, mailapi.OutboundWaiting, errTemporary, msg, s.now().Add(time.Minute), false)
+	}
+	class, retry := classifyErr(err)
 	attempt := r.Attempts + 1
 	if retry && attempt <= len(retryDelays) {
 		d := retryDelays[attempt-1]

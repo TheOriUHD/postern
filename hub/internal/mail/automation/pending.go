@@ -8,6 +8,7 @@ import (
 
 	"postern/hub/internal/mail/mailapi"
 	"postern/hub/internal/store"
+	"postern/hub/internal/vault"
 )
 
 // The deferred body pass: rules that need the message body are finished
@@ -139,6 +140,19 @@ func (s *Service) finishPending(ctx context.Context, it pendingItem) {
 
 func (s *Service) retryPending(ctx context.Context, it pendingItem, cause error) {
 	if ctx.Err() != nil {
+		return
+	}
+	if errors.Is(cause, vault.ErrLocked) {
+		// Zero-access: wait for a device to unlock the user's data, without
+		// using up an attempt.
+		err := s.d.Store.Tx(ctx, func(tx *store.Tx) error {
+			_, err := tx.Exec(`UPDATE rule_pending SET next_attempt_at = ?, last_error = ? WHERE message_id = ?`,
+				store.FormatTime(s.now().Add(time.Minute)), clip(cause.Error(), 500), it.messageID)
+			return err
+		})
+		if err != nil {
+			s.log.Warn("rules: reschedule pending", "err", err)
+		}
 		return
 	}
 	it.attempts++
