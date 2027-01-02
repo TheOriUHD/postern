@@ -191,7 +191,7 @@ function RowMenuItems({ id, confirm, reportPhishing, cleanUp }: ItemsProps) {
           {view === "spam" ? t("Not spam") : t("Move to Inbox")}
         </MenuItem>
       )}
-      {!["archive", "trash", "spam", "sent"].includes(view) && (
+      {!["archive", "trash", "spam", "sent"].includes(view) && (view !== "search" || rows.some((r) => r.inInbox)) && (
         <MenuItem icon={<Archive />} right={right(keys.archive)} onSelect={() => actions.archive(ids)}>
           {t("Archive")}
         </MenuItem>

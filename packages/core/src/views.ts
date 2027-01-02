@@ -97,6 +97,18 @@ function matchesView(t: ThreadSummary, query: ThreadListQuery, ctx: PredicateCon
   if (v.kind === "folder") return t.folderIds.includes(v.id);
   if (v.kind === "tag") return t.tagIds.includes(v.id) && !trash && !spam;
   switch (v.id) {
+    case "search": {
+      // Ordinary Hub search excludes conversations wholly in Trash/Spam. The full-text
+      // predicate is still server-only. Be conservative with folder operators, including
+      // grouped/negated junk expressions, and with mixed or unknown folder memberships.
+      const q = query.q;
+      const mayIncludeJunk = !!q && /\bin\s*:/i.test(q) && /\b(?:trash|spam|junk|bin)\b/i.test(q);
+      if (q && !mayIncludeJunk && t.folderIds.length > 0 && t.folderIds.every((id) => {
+        const role = f.get(id)?.role;
+        return role === "trash" || role === "spam";
+      })) return false;
+      return undefined;
+    }
     case "inbox": {
       const inInbox = t.inInbox && !snoozed && !t.screened && !trash && !spam;
       if (!inInbox) return false;

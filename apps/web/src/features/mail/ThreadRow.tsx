@@ -219,7 +219,7 @@ const SWIPE_ICON: Record<SwipeKind, React.ReactNode> = {
  * option: pointer shortcuts only (the same actions are in the toolbar, the menus and on keys), so
  * a screen reader reads the option without them.
  */
-function RowActions({ id, unread, flagged, inTrashOrSpam, actions, onSnooze }: { id: ID; unread: boolean; flagged: boolean; inTrashOrSpam: boolean; actions: ThreadActions; onSnooze: (id: ID) => void }) {
+function RowActions({ id, unread, flagged, inTrashOrSpam, canArchive, actions, onSnooze }: { id: ID; unread: boolean; flagged: boolean; inTrashOrSpam: boolean; canArchive: boolean; actions: ThreadActions; onSnooze: (id: ID) => void }) {
   const kArchive = useShortcutKeys("thread.archive");
   const kTrash = useShortcutKeys("thread.trash");
   const kRead = useShortcutKeys(unread ? "thread.read" : "thread.unread");
@@ -227,7 +227,7 @@ function RowActions({ id, unread, flagged, inTrashOrSpam, actions, onSnooze }: {
   const kStar = useShortcutKeys("thread.star");
   return (
     <div className="row-hover" aria-hidden onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
-      {inTrashOrSpam ? (
+      {inTrashOrSpam || !canArchive ? (
         <IconButton size="sm" tabIndex={-1} label={t("Move to Inbox")} onClick={() => actions.moveToInbox([id])}>
           <Inbox />
         </IconButton>
@@ -298,7 +298,7 @@ export const ThreadRow = memo(function ThreadRow({ id, active, rowindex, posinse
   const swipe = (side: "left" | "right", long: boolean) => {
     const kind = swipeAction(side, long, ctx);
     if (!th) return;
-    if (kind === "archive") (ctx.inTrashOrSpam ? actions.moveToInbox : actions.archive)([id]);
+    if (kind === "archive") (ctx.inTrashOrSpam || (ctx.view === "search" && !th.inInbox) ? actions.moveToInbox : actions.archive)([id]);
     else if (kind === "trash") actions.trash([id]);
     else if (kind === "read") actions.markRead([id], th.unreadCount > 0);
     else if (kind === "flag") actions.star([id]);
@@ -435,7 +435,7 @@ export const ThreadRow = memo(function ThreadRow({ id, active, rowindex, posinse
         {SWIPE_ICON[swipeKind]}
       </div>
     ) : null;
-  const hoverActions = hot && <RowActions id={id} unread={unread} flagged={th.flagged} inTrashOrSpam={ctx.inTrashOrSpam} actions={actions} onSnooze={onSnooze} />;
+  const hoverActions = hot && <RowActions id={id} unread={unread} flagged={th.flagged} inTrashOrSpam={ctx.inTrashOrSpam} canArchive={ctx.view !== "search" || th.inInbox} actions={actions} onSnooze={onSnooze} />;
 
   if (ctx.columns) {
     const cell = (c: ListColumn) => {
@@ -654,7 +654,7 @@ export const ThreadRow = memo(function ThreadRow({ id, active, rowindex, posinse
             )}
           </div>
         </div>
-        {hot && <RowActions id={id} unread={unread} flagged={th.flagged} inTrashOrSpam={ctx.inTrashOrSpam} actions={actions} onSnooze={onSnooze} />}
+        {hot && <RowActions id={id} unread={unread} flagged={th.flagged} inTrashOrSpam={ctx.inTrashOrSpam} canArchive={ctx.view !== "search" || th.inInbox} actions={actions} onSnooze={onSnooze} />}
       </div>
     </div>
   );
